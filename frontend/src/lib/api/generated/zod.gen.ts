@@ -629,6 +629,15 @@ export const zIcpUpdate = z.object({
 });
 
 /**
+ * SearchResultsPublic
+ */
+export const zSearchResultsPublic = z.object({
+    query: z.string(),
+    products: z.array(zProductPublic).optional(),
+    campaigns: z.array(zCampaignPublic).optional()
+});
+
+/**
  * ShortPublic
  */
 export const zShortPublic = z.object({
@@ -1288,6 +1297,21 @@ export const zProductsUpdateProductPath = z.object({
  * Successful Response
  */
 export const zProductsUpdateProductResponse = zProductPublic;
+
+export const zSearchSearchQuery = z.object({
+    q: z.string().max(200).optional().default(''),
+    limit: z.int().gte(1).lte(20).optional().default(5)
+});
+
+/**
+ * Successful Response
+ */
+export const zSearchSearchResponse = zSearchResultsPublic;
+
+/**
+ * Successful Response
+ */
+export const zSearchReindexSearchResponse = zMessage;
 
 export const zShortsListShortsQuery = z.object({
     campaign_id: z.uuid().nullish()

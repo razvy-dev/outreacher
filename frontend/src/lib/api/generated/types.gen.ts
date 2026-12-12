@@ -1307,6 +1307,24 @@ export type ProductsPublic = {
 export type PurchasingPower = 'low' | 'low_medium' | 'medium' | 'medium_high' | 'high' | 'unknown';
 
 /**
+ * SearchResultsPublic
+ */
+export type SearchResultsPublic = {
+    /**
+     * Query
+     */
+    query: string;
+    /**
+     * Products
+     */
+    products?: Array<ProductPublic>;
+    /**
+     * Campaigns
+     */
+    campaigns?: Array<CampaignPublic>;
+};
+
+/**
  * ShortPublic
  */
 export type ShortPublic = {
@@ -4838,6 +4856,113 @@ export type ProductsUpdateProductResponses = {
 };
 
 export type ProductsUpdateProductResponse = ProductsUpdateProductResponses[keyof ProductsUpdateProductResponses];
+
+export type SearchSearchData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Q
+         */
+        q?: string;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/search/';
+};
+
+export type SearchSearchErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type SearchSearchError = SearchSearchErrors[keyof SearchSearchErrors];
+
+export type SearchSearchResponses = {
+    /**
+     * Successful Response
+     */
+    200: SearchResultsPublic;
+};
+
+export type SearchSearchResponse = SearchSearchResponses[keyof SearchSearchResponses];
+
+export type SearchReindexSearchData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/search/reindex';
+};
+
+export type SearchReindexSearchErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type SearchReindexSearchError = SearchReindexSearchErrors[keyof SearchReindexSearchErrors];
+
+export type SearchReindexSearchResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type SearchReindexSearchResponse = SearchReindexSearchResponses[keyof SearchReindexSearchResponses];
 
 export type ShortsListShortsData = {
     body?: never;
