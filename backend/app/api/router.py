@@ -10,6 +10,7 @@ from app.modules.icp.router import router as icp_router
 from app.modules.industry.router import router as industry_router
 from app.modules.language.router import router as language_router
 from app.modules.market.router import router as market_router
+from app.modules.onboarding.router import router as onboarding_router
 from app.modules.organization.router import router as organization_router
 from app.modules.organization_knowledge.router import (
     router as organization_knowledge_router,
@@ -32,6 +33,7 @@ api_router.include_router(industry_router)
 api_router.include_router(icp_router)
 api_router.include_router(language_router)
 api_router.include_router(market_router)
+api_router.include_router(onboarding_router)
 api_router.include_router(organization_router)
 api_router.include_router(organization_profile_router)
 api_router.include_router(research_router)

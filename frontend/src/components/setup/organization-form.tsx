@@ -194,7 +194,7 @@ export function OrganizationForm({
     <form
       noValidate
       onSubmit={handleSubmit}
-      className="space-y-5"
+      className="flex flex-col gap-5"
     >
       <fieldset
         disabled={disabled}
