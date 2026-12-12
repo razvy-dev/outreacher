@@ -71,6 +71,50 @@ export type ErrorResponse = {
 };
 
 /**
+ * IndustriesPublic
+ */
+export type IndustriesPublic = {
+    /**
+     * Data
+     */
+    data: Array<IndustryPublic>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
+ * IndustryPublic
+ */
+export type IndustryPublic = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Label
+     */
+    label: string;
+    /**
+     * Level
+     */
+    level: string;
+    /**
+     * Parent Code
+     */
+    parent_code: string | null;
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Language
+     */
+    language: string;
+};
+
+/**
  * Message
  */
 export type Message = {
@@ -1104,3 +1148,123 @@ export type UtilsHealthCheckResponses = {
 };
 
 export type UtilsHealthCheckResponse = UtilsHealthCheckResponses[keyof UtilsHealthCheckResponses];
+
+export type IndustriesReadIndustriesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/industries/';
+};
+
+export type IndustriesReadIndustriesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type IndustriesReadIndustriesError = IndustriesReadIndustriesErrors[keyof IndustriesReadIndustriesErrors];
+
+export type IndustriesReadIndustriesResponses = {
+    /**
+     * Successful Response
+     */
+    200: IndustriesPublic;
+};
+
+export type IndustriesReadIndustriesResponse = IndustriesReadIndustriesResponses[keyof IndustriesReadIndustriesResponses];
+
+export type IndustriesSearchIndustriesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Q
+         */
+        q: string;
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/industries/search';
+};
+
+export type IndustriesSearchIndustriesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type IndustriesSearchIndustriesError = IndustriesSearchIndustriesErrors[keyof IndustriesSearchIndustriesErrors];
+
+export type IndustriesSearchIndustriesResponses = {
+    /**
+     * Successful Response
+     */
+    200: IndustriesPublic;
+};
+
+export type IndustriesSearchIndustriesResponse = IndustriesSearchIndustriesResponses[keyof IndustriesSearchIndustriesResponses];
