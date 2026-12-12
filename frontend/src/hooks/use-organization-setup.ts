@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { client } from "@/lib/api/client";
 import {
   countriesReadCountriesOptions,
@@ -10,7 +10,9 @@ import {
   industriesSearchIndustriesOptions,
   languagesReadLanguagesOptions,
   languagesSearchLanguagesOptions,
+  organizationsCreateOrganizationMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
+import type { OrganizationCreate } from "@/lib/api/generated/types.gen";
 import { debounce } from "@/utils/debounce";
 
 const PAGE_SIZE = 50;
@@ -28,7 +30,30 @@ type UseOrganizationSetupOptions = {
   resource?: SetupResource;
 };
 
-/** Every API interaction needed by the organization setup form. */
+/**
+ * Saves the organization from the setup form (POST /organizations/).
+ *
+ * `saveOrganization` resolves with the created organization and rejects with
+ * an `ApiError` when the API refuses the payload.
+ */
+export function useSaveOrganization() {
+  const mutation = useMutation({
+    ...organizationsCreateOrganizationMutation({ client }),
+    retry: false,
+  });
+
+  return {
+    saveOrganization: (organization: OrganizationCreate) =>
+      mutation.mutateAsync({ body: organization }),
+    organization: mutation.data ?? null,
+    error: mutation.error,
+    isSaving: mutation.isPending,
+    isSaved: mutation.isSuccess,
+    reset: mutation.reset,
+  };
+}
+
+/** Read-only API interactions (list + search) used by the setup pickers. */
 export function useOrganizationSetup({
   enabled,
   resource = "industries",

@@ -16,15 +16,66 @@ import {
   LanguageMultiSelect,
   type SelectedLanguage,
 } from "@/components/inputs/language-multi-select";
+import { useSaveOrganization } from "@/hooks/use-organization-setup";
+import { ApiError } from "@/lib/api/api-error";
+
+/** The API stores one value per field, so a new pick replaces the old one. */
+function keepLast<T>(items: T[]): T[] {
+  return items.slice(-1);
+}
 
 export default function OrganizationSetupPage() {
   const [industries, setIndustries] = useState<SelectedIndustry[]>([]);
   const [countries, setCountries] = useState<SelectedCountry[]>([]);
   const [languages, setLanguages] = useState<SelectedLanguage[]>([]);
+  const [formError, setFormError] = useState<string | null>(null);
+  const { saveOrganization, organization, isSaving, isSaved } =
+    useSaveOrganization();
 
-  // Placeholder: the form intentionally submits nowhere yet.
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setFormError(null);
+
+    const formData = new FormData(event.currentTarget);
+    const name = String(formData.get("name") ?? "").trim();
+    const website = String(formData.get("website") ?? "").trim();
+
+    if (!name) {
+      setFormError("Enter the organization name.");
+      return;
+    }
+    if (!website) {
+      setFormError("Enter the organization website.");
+      return;
+    }
+    if (industries.length === 0) {
+      setFormError("Select an industry.");
+      return;
+    }
+    if (countries.length === 0) {
+      setFormError("Select the home country.");
+      return;
+    }
+    if (languages.length === 0) {
+      setFormError("Select the primary language.");
+      return;
+    }
+
+    try {
+      await saveOrganization({
+        name,
+        website,
+        industry_code: industries[0].code,
+        home_country_code: countries[0].code,
+        primary_language_code: languages[0].code,
+      });
+    } catch (error) {
+      setFormError(
+        error instanceof ApiError
+          ? error.message
+          : "Unable to save the organization. Try again.",
+      );
+    }
   };
 
   return (
@@ -40,6 +91,7 @@ export default function OrganizationSetupPage() {
           id="org-name"
           name="name"
           placeholder="Acme Inc."
+          disabled={isSaved}
         />
       </Field>
 
@@ -52,46 +104,73 @@ export default function OrganizationSetupPage() {
           name="website"
           type="url"
           placeholder="https://acme.com"
+          disabled={isSaved}
         />
       </Field>
 
       <Field
-        label="Industries"
+        label="Industry"
         htmlFor="org-industries"
       >
         <IndustryMultiSelect
+          placeholder="Select an industry"
           id="org-industries"
           name="industries"
           value={industries}
-          onChange={setIndustries}
+          onChange={(value) => setIndustries(keepLast(value))}
         />
       </Field>
 
       <Field
-        label="Countries"
+        label="Home country"
         htmlFor="org-countries"
       >
         <CountryMultiSelect
+          placeholder="Select a country"
           id="org-countries"
           name="countries"
           value={countries}
-          onChange={setCountries}
+          onChange={(value) => setCountries(keepLast(value))}
         />
       </Field>
 
       <Field
-        label="Languages"
+        label="Primary language"
         htmlFor="org-languages"
       >
         <LanguageMultiSelect
+          placeholder="Select a language"
           id="org-languages"
           name="languages"
           value={languages}
-          onChange={setLanguages}
+          onChange={(value) => setLanguages(keepLast(value))}
         />
       </Field>
 
-      <Button type="submit">Save organization</Button>
+      {formError && (
+        <p
+          role="alert"
+          className="text-sm text-danger"
+        >
+          {formError}
+        </p>
+      )}
+
+      {isSaved && organization && (
+        <p
+          role="status"
+          className="text-sm text-success"
+        >
+          Saved “{organization.name}”.
+        </p>
+      )}
+
+      <Button
+        type="submit"
+        disabled={isSaving || isSaved}
+      >
+        {isSaving ? "Saving…" : isSaved ? "Saved" : "Save organization"}
+      </Button>
     </form>
   );
 }
