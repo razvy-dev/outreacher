@@ -17,6 +17,7 @@ class ShortPublic(SQLModel):
     asset_id: uuid.UUID
     name: str
     date: datetime
+    transcript: str | None = None
     mime: str
     size: int
     processing_status: AssetProcessingStatus

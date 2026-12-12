@@ -1,6 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
+from sqlalchemy import Column, Text
 from sqlmodel import Field, SQLModel
 
 
@@ -18,3 +19,5 @@ class Short(SQLModel, table=True):
     asset_id: uuid.UUID = Field(foreign_key="asset.id", unique=True, ondelete="CASCADE")
     name: str = Field(max_length=255)
     date: datetime = Field(default_factory=get_datetime_utc)
+    # Speech-to-text of the video's audio; filled in by the shorts.transcribe task.
+    transcript: str | None = Field(default=None, sa_column=Column(Text, nullable=True))
