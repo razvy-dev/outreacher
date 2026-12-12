@@ -1,3 +1,4 @@
+import os
 import uuid
 
 from fastapi import APIRouter, Request, status
@@ -22,7 +23,8 @@ router = APIRouter(prefix="/chat", tags=["chat"])
 def _resolve_mcp_url(request: Request) -> str:
     if settings.MCP_SERVER_URL:
         return settings.MCP_SERVER_URL
-    port = request.url.port or 8000
+    # behind a proxy (Railway) request.url.port is empty; the app listens on $PORT
+    port = os.environ.get("PORT") or request.url.port or 8000
     return f"http://127.0.0.1:{port}/mcp/"
 
 
