@@ -40,11 +40,14 @@ class CountryGenerationInput(BaseModel):
     organization_owner_id: UUID
     original_text: str
     source_country_name: str
+    source_country_code: str = Field(pattern=r"^[A-Z]{2}$")
     source_language_name: str
+    source_language_code: str = Field(min_length=2, max_length=8)
     objective: str
     product_context: list[str]
     target_country_code: str
     target_country_name: str
+    target_language_code: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
     shorts: list[CountryShortInput]
     generation_id: UUID
     saved_draft: LocalizedCampaignDraft | None = None

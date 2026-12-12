@@ -77,6 +77,15 @@ from app.modules.organization_profile.models import (  # noqa: E402, F401
 from app.modules.product.models import Product, ProductPriceTier  # noqa: E402, F401
 from app.modules.research.models import RawPayload, SourceRecord  # noqa: E402, F401
 from app.modules.short.models import Short  # noqa: E402, F401
+from app.infrastructure.workflows.campaign_generation.models import (  # noqa: E402, F401
+    CampaignWorkflowApproval,
+    CampaignWorkflowArtifact,
+    CampaignWorkflowArtifactEvidence,
+    CampaignWorkflowAttempt,
+    CampaignWorkflowBudgetEntry,
+    CampaignWorkflowOutbox,
+    CampaignWorkflowRun,
+)
 from app.modules.users.models import User  # noqa: E402, F401
 
 target_metadata = SQLModel.metadata
