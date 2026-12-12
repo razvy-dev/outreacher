@@ -1,10 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/buttons/button";
-import { CampaignCalendar } from "@/components/campaigns/campaign-calendar";
+import {
+  CampaignCalendar,
+  shortDayKey,
+} from "@/components/campaigns/campaign-calendar";
 import { CampaignInternationalizationResults } from "@/components/campaigns/campaign-internationalization-results";
 import {
   CampaignDetailsForm,
@@ -37,6 +41,8 @@ import {
   useUploadCampaignFile,
 } from "@/hooks/use-campaigns";
 import { ApiError } from "@/lib/api/api-error";
+import { client } from "@/lib/api/client";
+import { shortsListShortsOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
 import type {
   CampaignPublic,
   CampaignUpdate,
@@ -151,6 +157,21 @@ function WizardBody({
   const [isUploading, setIsUploading] = useState(false);
 
   const isSaving = isCreating || isUpdating || isUploading;
+
+  // The schedule isn't stored yet: start it on the days of the saved shorts,
+  // so they show up on the calendar without picking dates by hand.
+  const { data: shortsRange } = useQuery({
+    ...shortsListShortsOptions({
+      client,
+      query: { campaign_id: saved?.id ?? null },
+    }),
+    enabled: Boolean(saved?.id),
+    select: (response): CampaignScheduleValues | null => {
+      const days = response.data.map((short) => shortDayKey(short.date)).sort();
+      if (days.length === 0) return null;
+      return { startDate: days[0], endDate: days[days.length - 1] };
+    },
+  });
 
   const uploadNewFiles = async (files: File[]): Promise<string[]> => {
     const ids: string[] = [];
@@ -371,7 +392,10 @@ function WizardBody({
 
       {step === 4 && (
         <CampaignForm
-          initialValues={schedule}
+          key={schedule.startDate || !shortsRange ? "schedule" : "shorts"}
+          initialValues={
+            schedule.startDate || !shortsRange ? schedule : shortsRange
+          }
           onBack={() => setStep(3)}
           isSaving={isUpdating}
           formError={scheduleError}

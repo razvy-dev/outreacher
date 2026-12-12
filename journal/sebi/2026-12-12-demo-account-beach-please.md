@@ -40,3 +40,11 @@ None introduced. Flag for Razvan: the backend `Dockerfile` CMD starts only uvico
 - Beach, Please! material moved to `demo_assets/beach-please/` (reels, guide, old credentials); the Beach, Please! account still exists in the local DB but the script no longer seeds it.
 - Browser check as the NIBIRU user: login, brand tab with logo.svg, organization languages (2), influencers, typo-tolerant search — no console errors.
 - Added Beach, Please! inside NIBIRU: product "Beach, Please! 2027" (7–11 Jul 2027, from €189 as shown on beach-please.ro) and campaign "Beach, Please! 2027 la NIBIRU"; campaigns flagged `reels: True` receive the reels in `demo_assets/reels/`. All 10 reels uploaded to that campaign, assets `ready`, signed URL serves `video/mp4`. Brand guide gained a Beach, Please! section and was re-uploaded.
+
+## Update — reels on the campaign calendar
+
+- Seeder: every reel gets a fixed posting date (1 Jun 2027, then every 4 days, to 7 Jul 2027 — the festival's first day), sent on upload and fixed with `PATCH /shorts/{id}` for reels already uploaded. No backend change: `Short.date` already existed (defaulted to upload time).
+- Frontend (`campaign-calendar.tsx`, `campaign-wizard.tsx`): when the campaign is saved, the calendar loads `GET /shorts/?campaign_id=` and draws each short on its local day (chip + mobile dot, counted in the aria-label). The day popover lists them; "Play" asks for the signed URL on click and plays the video inline. Step 3 pre-fills the date range from the shorts' first and last day when the user hasn't picked dates. Shorts are read-only here.
+- Calendar files, notes, tasks and the step-3 range are still not persisted — that is a separate backend feature (schema decision for Razvan), not done.
+- Checks: eslint and `tsc --noEmit` pass (run in the frontend container; files formatted with prettier `--single-attribute-per-line`). Browser: Beach, Please! campaign → step 3 pre-filled 2027-06-01→2027-07-07 → calendar shows reels on their days → reel 02 plays inline (720×1280, 40 s); Stardust (no shorts) renders with an empty calendar; no console errors.
+- Note: the dockerised Next dev server on macOS did not pick up file edits; `docker compose restart frontend` was needed.

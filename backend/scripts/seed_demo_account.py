@@ -29,6 +29,7 @@ prices in EUR, so official RON prices are converted at the BNR rate of
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import http.cookiejar
 import json
 import logging
@@ -635,8 +636,23 @@ def ensure_campaigns(api: Api, product_ids: dict[str, str]) -> dict[str, str]:
     return ids
 
 
+# Posting plan for the reels: one every 4 days from 1 June 2027, ending on the
+# festival's first day. Noon local time so the day never shifts across zones.
+REEL_FIRST_DAY = dt.date(2027, 6, 1)
+REEL_EVERY_DAYS = 4
+
+
+def _reel_date(index: int) -> str:
+    day = REEL_FIRST_DAY + dt.timedelta(days=index * REEL_EVERY_DAYS)
+    return f"{day.isoformat()}T12:00:00+03:00"
+
+
 def ensure_shorts(api: Api, campaign_ids: list[str]) -> None:
-    """Upload every reel as a short, spread round-robin over the given campaigns."""
+    """Upload every reel as a dated short, spread round-robin over the campaigns.
+
+    The date is what puts the reel on the campaign calendar; a reel uploaded
+    earlier with another date is moved with PATCH.
+    """
     videos = sorted({*ASSETS_DIR.glob("*.mp4"), *(ASSETS_DIR / "reels").glob("*.mp4")})
     if not videos:
         logger.warning(
@@ -645,7 +661,7 @@ def ensure_shorts(api: Api, campaign_ids: list[str]) -> None:
         return
     existing = {
         campaign_id: {
-            short.get("name")
+            short.get("name"): short
             for short in _data(api.get("/shorts/", query={"campaign_id": campaign_id}))
         }
         for campaign_id in campaign_ids
@@ -653,19 +669,25 @@ def ensure_shorts(api: Api, campaign_ids: list[str]) -> None:
     for index, video in enumerate(videos):
         campaign_id = campaign_ids[index % len(campaign_ids)]
         name = f"Reel {index + 1:02d} — {video.stem}"
-        if name in existing[campaign_id]:
-            logger.info("✓ Short already uploaded: %s", name)
+        date = _reel_date(index)
+        short = existing[campaign_id].get(name)
+        if short:
+            if str(short.get("date", ""))[:10] == date[:10]:
+                logger.info("✓ Short already uploaded: %s (%s)", name, date[:10])
+            else:
+                api.patch(f"/shorts/{short['id']}", json_body={"date": date})
+                logger.info("✓ Short moved to %s: %s", date[:10], name)
             continue
         try:
             api.post(
                 "/shorts/",
                 multipart=(
-                    [("campaign_id", campaign_id), ("name", name)],
+                    [("campaign_id", campaign_id), ("name", name), ("date", date)],
                     [("file", video)],
                 ),
                 timeout=600,
             )
-            logger.info("✓ Short uploaded: %s (transcription queued)", name)
+            logger.info("✓ Short uploaded for %s: %s", date[:10], name)
         except ApiError as exc:
             logger.warning("! Could not upload %s: %s", name, exc)
 

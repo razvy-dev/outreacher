@@ -51,7 +51,8 @@ function parseKey(key: string): { year: number; month: number; day: number } {
 function countDays(start: string, end: string): number {
   const a = parseKey(start);
   const b = parseKey(end);
-  const ms = Date.UTC(b.year, b.month, b.day) - Date.UTC(a.year, a.month, a.day);
+  const ms =
+    Date.UTC(b.year, b.month, b.day) - Date.UTC(a.year, a.month, a.day);
   return Math.round(ms / 86_400_000) + 1;
 }
 
@@ -68,6 +69,12 @@ function formatLongDate(key: string): string {
     day: "numeric",
     year: "numeric",
   });
+}
+
+/** Local `YYYY-MM-DD` of an ISO date-time, matching the grid's keys. */
+export function shortDayKey(iso: string): string {
+  const date = new Date(iso);
+  return toKey(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
 function apiMessage(error: unknown): string {
@@ -201,7 +208,7 @@ function Month({
           const isStart = key === start;
           const isEnd = key === end;
           const isToday = key === today;
-          const data = days[key];
+          const data = days[key] ?? EMPTY_DAY;
           const count = itemCount(data);
 
           const number = (
@@ -239,7 +246,9 @@ function Month({
                 aria-pressed={selected === key}
                 onClick={(event) => onSelect(key, event.currentTarget)}
                 className={`${CELL_BASE} h-full w-full cursor-pointer bg-surface-raised/60 transition-colors hover:bg-surface-strong/70 focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${
-                  selected === key ? "z-10 outline-2 -outline-offset-2 outline-brand" : ""
+                  selected === key
+                    ? "z-10 outline-2 -outline-offset-2 outline-brand"
+                    : ""
                 }`}
               >
                 <span
@@ -259,7 +268,7 @@ function Month({
                     </span>
                   )}
                 </span>
-                {data && count > 0 && (
+                {count > 0 && (
                   <span
                     aria-hidden="true"
                     className="flex flex-wrap gap-1"
@@ -363,7 +372,9 @@ function DayMenu({
 
   return (
     <div className="flex w-80 max-w-full flex-col gap-3 p-4">
-      <p className="text-sm font-semibold text-ink">{formatLongDate(dateKey)}</p>
+      <p className="text-sm font-semibold text-ink">
+        {formatLongDate(dateKey)}
+      </p>
 
       <div
         role="group"
