@@ -1,0 +1,33 @@
+{
+  "skills": {
+    "fastapi": {
+      "commit": "0124309edd2a59c8413716739e267c4f4e6e2d14",
+      "computedHash": "141f0146e357365d518029ccc74e5b0a256f9a352573c65856780995d1bea52c",
+      "skillPath": "fastapi/.agents/skills/fastapi/SKILL.md",
+      "source": "fastapi/fastapi",
+      "sourceType": "github"
+    },
+    "nextjs": {
+      "commit": "981b02c0c44058b595f3b4180002c3ae3c806d40",
+      "computedHash": "caeedf1488139358a5d17053709b680ba0141efea7d632d7d7d14adb65804ea6",
+      "skillPath": "plugins/vercel/skills/nextjs/SKILL.md",
+      "source": "openai/plugins",
+      "sourceType": "github"
+    },
+    "playwright": {
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "computedHash": "d4ba899ecfb8c4b72c52bf11527e308ae07427483380feae0d518ea7d09bb844",
+      "skillPath": "skills/.curated/playwright/SKILL.md",
+      "source": "openai/skills",
+      "sourceType": "github"
+    },
+    "vercel-react-best-practices": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
