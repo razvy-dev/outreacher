@@ -30,7 +30,7 @@ export default function DashboardPage() {
           href="/dashboard/chat"
           className="ui-button ui-button-primary"
         >
-          Organization RAG chat
+          Organization chat
         </Link>
         <Link
           href="/dashboard/product/add"

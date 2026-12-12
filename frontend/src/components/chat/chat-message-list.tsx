@@ -6,7 +6,6 @@ import {
   Bot,
   ChevronDown,
   ChevronUp,
-  Sparkles,
   User as UserIcon,
   Wrench,
 } from "lucide-react";
@@ -16,35 +15,10 @@ import type {
 } from "@/lib/api/generated/types.gen";
 
 type ChatMessageListProps = {
-  organizationName: string;
   messages: ChatMessagePublic[];
   pendingUserPrompt: string | null;
   isLoadingThread: boolean;
-  onSelectStarterPrompt: (prompt: string) => void;
 };
-
-const STARTER_PROMPTS = [
-  {
-    category: "Brand & Voice",
-    prompt:
-      "Care este tonul vocii brandului nostru, nivelul de slang și stilul vizual aprobat?",
-  },
-  {
-    category: "Products & Pricing",
-    prompt:
-      "Ce produse și praguri de preț în EUR avem configurate în organizație?",
-  },
-  {
-    category: "Audience & ICP",
-    prompt:
-      "Rezuma profilurile ICP: motivații, pain points, platforme și canale de descoperire.",
-  },
-  {
-    category: "Positioning & Markets",
-    prompt:
-      "Cum este poziționată organizația noastră și ce piețe țintă urmărim?",
-  },
-];
 
 const SOURCE_KIND_LABELS: Record<string, string> = {
   organization: "Organization",
@@ -139,11 +113,9 @@ function CitationDrawer({
 }
 
 export function ChatMessageList({
-  organizationName,
   messages,
   pendingUserPrompt,
   isLoadingThread,
-  onSelectStarterPrompt,
 }: ChatMessageListProps) {
   if (isLoadingThread) {
     return (
@@ -160,43 +132,10 @@ export function ChatMessageList({
 
   if (messages.length === 0 && !pendingUserPrompt) {
     return (
-      <div className="flex flex-1 flex-col justify-center p-5 sm:p-8">
-        <div className="mx-auto max-w-2xl space-y-6">
-          <div className="space-y-2 text-center">
-            <span className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-2xl border border-brand/45 bg-brand/15 text-brand">
-              <Sparkles
-                size={20}
-                aria-hidden="true"
-              />
-            </span>
-            <h2 className="text-xl font-semibold text-ink sm:text-2xl">
-              Ask anything about {organizationName}
-            </h2>
-            <p className="text-sm text-ink-secondary">
-              Responses run through the Messages API tool loop and query your
-              organization&apos;s knowledge index over MCP with verified passage
-              citations.
-            </p>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            {STARTER_PROMPTS.map((item) => (
-              <button
-                key={item.category}
-                type="button"
-                onClick={() => onSelectStarterPrompt(item.prompt)}
-                className="material-panel-raised group rounded-2xl p-4 text-left transition-all hover:border-brand/60 hover:bg-surface-strong/55 focus-visible:outline-2 focus-visible:outline-brand"
-              >
-                <span className="text-[11px] font-bold tracking-wider text-brand uppercase">
-                  {item.category}
-                </span>
-                <p className="mt-1.5 text-xs leading-relaxed text-ink-secondary group-hover:text-ink">
-                  {item.prompt}
-                </p>
-              </button>
-            ))}
-          </div>
-        </div>
+      <div className="flex flex-1 items-center justify-center p-6">
+        <p className="text-sm text-ink-secondary">
+          Ask anything about your organization.
+        </p>
       </div>
     );
   }
