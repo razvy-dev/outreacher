@@ -1,4 +1,5 @@
 import uuid
+from typing import Any
 
 from fastapi import UploadFile
 from sqlalchemy.exc import IntegrityError
@@ -42,6 +43,10 @@ class BrandService:
                 "A brand profile already exists for this organization.",
             )
 
+        self._validate_font_entries(
+            data.fonts, len(font_files), allowed_asset_ids=set()
+        )
+
         try:
             logos = await self._upload_all(
                 data.organization_id, current_user, logo_files, AssetKind.LOGO
@@ -58,7 +63,7 @@ class BrandService:
                 voice=data.voice,
                 slang_level=data.slang_level,
                 colors=data.colors,
-                fonts=data.fonts,
+                fonts=self._link_font_entries(data.fonts, fonts),
                 logo_asset_ids=[str(asset.id) for asset in logos],
                 font_asset_ids=[str(asset.id) for asset in fonts],
                 brand_guide_asset_id=guide_asset.id if guide_asset else None,
@@ -149,6 +154,12 @@ class BrandService:
                 "One or more files to remove do not belong to this brand.",
             )
 
+        kept_font_ids = set(brand.font_asset_ids) - removed_fonts
+        if "fonts" in values:
+            self._validate_font_entries(
+                values["fonts"], len(font_files), allowed_asset_ids=kept_font_ids
+            )
+
         new_logos = await self._upload_all(
             brand.organization_id, current_user, logo_files, AssetKind.LOGO
         )
@@ -159,6 +170,16 @@ class BrandService:
             brand.organization_id, current_user, brand_guide_file
         )
 
+        if "fonts" in values:
+            values["fonts"] = self._link_font_entries(values["fonts"], new_fonts)
+        elif removed_fonts:
+            # Entries pointing at removed files must not keep a dangling id.
+            values["fonts"] = [
+                {k: v for k, v in entry.items() if k != "asset_id"}
+                if entry.get("asset_id") in removed_fonts
+                else entry
+                for entry in brand.fonts
+            ]
         brand.sqlmodel_update(values)
         # Reassign (not mutate) the JSON lists so SQLAlchemy sees the change.
         brand.logo_asset_ids = [
@@ -182,6 +203,64 @@ class BrandService:
                 "A referenced record changed while the brand was being saved.",
             ) from None
         return self._to_public(brand)
+
+    @staticmethod
+    def _validate_font_entries(
+        entries: list[dict[str, Any]],
+        file_count: int,
+        *,
+        allowed_asset_ids: set[str],
+    ) -> None:
+        """Check font links before anything is uploaded.
+
+        An entry may carry `file_index` (position in `font_files`) or an
+        `asset_id` of a font file already saved with this brand, never both.
+        """
+        used_indexes: set[int] = set()
+        for entry in entries:
+            asset_id = entry.get("asset_id")
+            index = entry.get("file_index")
+            if asset_id is not None and index is not None:
+                raise AppError(
+                    422,
+                    "invalid_brand_asset",
+                    "A font cannot have both an asset_id and a file_index.",
+                )
+            if asset_id is not None and (
+                not isinstance(asset_id, str) or asset_id not in allowed_asset_ids
+            ):
+                raise AppError(
+                    422,
+                    "invalid_brand_asset",
+                    "A font references a file that does not belong to this brand.",
+                )
+            if index is not None:
+                if (
+                    isinstance(index, bool)
+                    or not isinstance(index, int)
+                    or not 0 <= index < file_count
+                    or index in used_indexes
+                ):
+                    raise AppError(
+                        422,
+                        "invalid_brand_asset",
+                        "A font references a missing or repeated font file.",
+                    )
+                used_indexes.add(index)
+
+    @staticmethod
+    def _link_font_entries(
+        entries: list[dict[str, Any]], uploaded: list[Asset]
+    ) -> list[dict[str, Any]]:
+        """Replace `file_index` with the id of the uploaded asset."""
+        linked: list[dict[str, Any]] = []
+        for entry in entries:
+            item = {k: v for k, v in entry.items() if k != "file_index"}
+            index = entry.get("file_index")
+            if index is not None:
+                item["asset_id"] = str(uploaded[index].id)
+            linked.append(item)
+        return linked
 
     def _get_organization(
         self, organization_id: uuid.UUID, current_user: User

@@ -48,7 +48,15 @@ const COLOR_ROLE_OPTIONS: { value: string; label: string }[] = [
 ];
 
 type ColorRow = { key: number; hex: string; role: string };
-type FontRow = { key: number; name: string; licenseOk: boolean };
+type FontRow = {
+  key: number;
+  name: string;
+  licenseOk: boolean;
+  /** Font file already saved with this entry (edit mode). */
+  asset: AssetPublic | null;
+  /** New font file picked for this entry; replaces `asset` on save. */
+  file: File | null;
+};
 
 export type BrandFormState = {
   voiceDescription: string;
@@ -58,10 +66,10 @@ export type BrandFormState = {
   colors: ColorRow[];
   fonts: FontRow[];
   logoFiles: File[];
-  fontFiles: File[];
   guideFile: File | null;
   /** Files already saved with the brand (edit mode). */
   existingLogos: AssetPublic[];
+  /** Saved font files that no font entry points at (older brands). */
   existingFonts: AssetPublic[];
   existingGuide: AssetPublic | null;
 };
@@ -74,7 +82,6 @@ const INITIAL_STATE: BrandFormState = {
   colors: [],
   fonts: [],
   logoFiles: [],
-  fontFiles: [],
   guideFile: null,
   existingLogos: [],
   existingFonts: [],
@@ -85,13 +92,21 @@ const SLANG_VALUES = new Set(["none", "moderate", "high"]);
 
 /** Form state for a saved brand. Row keys start at 1 (see `nextRowKey`). */
 export function brandToFormState(brand: BrandPublic): BrandFormState {
-  const voice = (brand.voice ?? {}) as { description?: unknown; tags?: unknown };
+  const voice = (brand.voice ?? {}) as {
+    description?: unknown;
+    tags?: unknown;
+  };
   const assetsById = new Map(brand.assets.map((asset) => [asset.id, asset]));
   const pick = (ids: string[] | undefined) =>
     (ids ?? []).flatMap((id) => {
       const asset = assetsById.get(id);
       return asset ? [asset] : [];
     });
+  const linkedFontIds = new Set(
+    (brand.fonts ?? []).flatMap((font) =>
+      typeof font.asset_id === "string" ? [font.asset_id] : [],
+    ),
+  );
   let key = 1;
   return {
     voiceDescription:
@@ -113,12 +128,18 @@ export function brandToFormState(brand: BrandPublic): BrandFormState {
       key: key++,
       name: typeof font.name === "string" ? font.name : "",
       licenseOk: font.license_ok === true,
+      asset:
+        typeof font.asset_id === "string"
+          ? (assetsById.get(font.asset_id) ?? null)
+          : null,
+      file: null,
     })),
     logoFiles: [],
-    fontFiles: [],
     guideFile: null,
     existingLogos: pick(brand.logo_asset_ids),
-    existingFonts: pick(brand.font_asset_ids),
+    existingFonts: pick(
+      (brand.font_asset_ids ?? []).filter((id) => !linkedFontIds.has(id)),
+    ),
     existingGuide: brand.brand_guide_asset_id
       ? (assetsById.get(brand.brand_guide_asset_id) ?? null)
       : null,
@@ -134,9 +155,13 @@ function serialize(state: BrandFormState): string {
     slangLevel: state.slangLevel,
     visualStyle: state.visualStyle.trim(),
     colors: state.colors.map((row) => [row.hex.toUpperCase(), row.role]),
-    fonts: state.fonts.map((row) => [row.name.trim(), row.licenseOk]),
+    fonts: state.fonts.map((row) => [
+      row.name.trim(),
+      row.licenseOk,
+      row.asset?.id ?? null,
+      row.file ? files([row.file]) : null,
+    ]),
     logoFiles: files(state.logoFiles),
-    fontFiles: files(state.fontFiles),
     guideFile: state.guideFile ? files([state.guideFile]) : null,
     existingLogos: state.existingLogos.map((asset) => asset.id),
     existingFonts: state.existingFonts.map((asset) => asset.id),
@@ -144,13 +169,7 @@ function serialize(state: BrandFormState): string {
   });
 }
 
-type FieldKey =
-  | "voice"
-  | "colors"
-  | "fonts"
-  | "logoFiles"
-  | "fontFiles"
-  | "guideFile";
+type FieldKey = "voice" | "colors" | "fonts" | "logoFiles" | "guideFile";
 
 type FieldIssue = { message: string; focusId: string };
 type FieldErrors = Partial<Record<FieldKey, FieldIssue>>;
@@ -160,7 +179,6 @@ const FIELD_ORDER: FieldKey[] = [
   "colors",
   "fonts",
   "logoFiles",
-  "fontFiles",
   "guideFile",
 ];
 
@@ -169,12 +187,12 @@ const IDS = {
   slang: "brand-slang-level",
   visualStyle: "brand-visual-style",
   logoFiles: "brand-logo-files",
-  fontFiles: "brand-font-files",
   guideFile: "brand-guide-file",
   colorHex: (key: number) => `brand-color-hex-${key}`,
   colorRole: (key: number) => `brand-color-role-${key}`,
   fontName: (key: number) => `brand-font-name-${key}`,
   fontLicense: (key: number) => `brand-font-license-${key}`,
+  fontFile: (key: number) => `brand-font-file-${key}`,
 };
 
 export type BrandFormValues = {
@@ -195,9 +213,7 @@ function oversizedFile(files: File[]): File | undefined {
 function buildValues(
   state: BrandFormState,
   initial: BrandFormState,
-):
-  | { ok: true; values: BrandFormValues }
-  | { ok: false; errors: FieldErrors } {
+): { ok: true; values: BrandFormValues } | { ok: false; errors: FieldErrors } {
   const errors: FieldErrors = {};
   const description = state.voiceDescription.trim();
 
@@ -224,9 +240,18 @@ function buildValues(
     };
   }
 
+  const bigFont = state.fonts.find(
+    (font) => font.file && font.file.size > MAX_FILE_BYTES,
+  );
+  if (bigFont && !errors.fonts) {
+    errors.fonts = {
+      message: `${bigFont.file?.name} is larger than 100 MB.`,
+      focusId: IDS.fontFile(bigFont.key),
+    };
+  }
+
   const fileChecks: [FieldKey, File[], string][] = [
     ["logoFiles", state.logoFiles, IDS.logoFiles],
-    ["fontFiles", state.fontFiles, IDS.fontFiles],
     ["guideFile", state.guideFile ? [state.guideFile] : [], IDS.guideFile],
   ];
   for (const [key, files, focusId] of fileChecks) {
@@ -247,6 +272,21 @@ function buildValues(
   if (description) voice.description = description;
   if (state.voiceTags.length > 0) voice.tags = state.voiceTags;
 
+  const fontFiles = state.fonts.flatMap((font) =>
+    font.file ? [font.file] : [],
+  );
+  // A saved font file is removed when its entry is deleted or its file replaced.
+  const keptFontIds = new Set([
+    ...state.existingFonts.map((asset) => asset.id),
+    ...state.fonts.flatMap((font) =>
+      font.asset && !font.file ? [font.asset.id] : [],
+    ),
+  ]);
+  const savedFontIds = [
+    ...initial.existingFonts.map((asset) => asset.id),
+    ...initial.fonts.flatMap((font) => (font.asset ? [font.asset.id] : [])),
+  ];
+
   return {
     ok: true,
     values: {
@@ -260,17 +300,29 @@ function buildValues(
           hex: color.hex.toUpperCase(),
           role: color.role,
         })),
-        fonts: state.fonts.map((font) => ({
-          name: font.name.trim(),
-          license_ok: font.licenseOk,
-        })),
+        fonts: state.fonts.map((font) => {
+          const entry: Record<string, unknown> = {
+            name: font.name.trim(),
+            license_ok: font.licenseOk,
+          };
+          if (font.file) {
+            // The API turns `file_index` into the saved file's `asset_id`.
+            entry.file_index = fontFiles.indexOf(font.file);
+          } else if (font.asset) {
+            entry.asset_id = font.asset.id;
+          }
+          return entry;
+        }),
         visual_style: state.visualStyle.trim() || null,
       },
       logoFiles: state.logoFiles,
-      fontFiles: state.fontFiles,
+      fontFiles,
       brandGuideFile: state.guideFile,
-      removeLogoAssetIds: removedIds(initial.existingLogos, state.existingLogos),
-      removeFontAssetIds: removedIds(initial.existingFonts, state.existingFonts),
+      removeLogoAssetIds: removedIds(
+        initial.existingLogos,
+        state.existingLogos,
+      ),
+      removeFontAssetIds: savedFontIds.filter((id) => !keptFontIds.has(id)),
       // A new guide replaces the old one on the server by itself.
       removeBrandGuide:
         initial.existingGuide !== null &&
@@ -316,10 +368,7 @@ function FileList({ files, onRemove, disabled }: FileListProps) {
             onClick={() => onRemove(index)}
             className="shrink-0 rounded-full p-1 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50"
           >
-            <X
-              size={16}
-              aria-hidden="true"
-            />
+            <X size={16} aria-hidden="true" />
           </button>
         </li>
       ))}
@@ -364,10 +413,7 @@ function SavedFileList({ assets, onRemove, disabled }: SavedFileListProps) {
             onClick={() => onRemove(asset.id)}
             className="shrink-0 rounded-full p-1 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50"
           >
-            <X
-              size={16}
-              aria-hidden="true"
-            />
+            <X size={16} aria-hidden="true" />
           </button>
         </li>
       ))}
@@ -419,8 +465,7 @@ export function BrandForm({
   };
 
   const addFiles =
-    (key: "logoFiles" | "fontFiles") =>
-    (event: ChangeEvent<HTMLInputElement>) => {
+    (key: "logoFiles") => (event: ChangeEvent<HTMLInputElement>) => {
       const picked = Array.from(event.target.files ?? []);
       // Reset so picking the same file again still fires `change`.
       event.target.value = "";
@@ -454,6 +499,8 @@ export function BrandForm({
       key: nextRowKey.current++,
       name: "",
       licenseOk: false,
+      asset: null,
+      file: null,
     };
     update({ fonts: [...state.fonts, row] });
   };
@@ -502,23 +549,13 @@ export function BrandForm({
   });
 
   return (
-    <form
-      noValidate
-      onSubmit={handleSubmit}
-      className="space-y-6"
-    >
-      <fieldset
-        disabled={isSaving}
-        className="min-w-0 space-y-6"
-      >
+    <form noValidate onSubmit={handleSubmit} className="space-y-6">
+      <fieldset disabled={isSaving} className="min-w-0 space-y-6">
         <Section
           title="Voice"
           description={`How ${organizationName} sounds when it speaks to customers.`}
         >
-          <Field
-            label="Brand voice"
-            htmlFor={IDS.voice}
-          >
+          <Field label="Brand voice" htmlFor={IDS.voice}>
             <Textarea
               id={IDS.voice}
               rows={4}
@@ -531,10 +568,7 @@ export function BrandForm({
             />
           </Field>
 
-          <Field
-            label="Voice keywords"
-            htmlFor="brand-voice-tags"
-          >
+          <Field label="Voice keywords" htmlFor="brand-voice-tags">
             <TagInput
               id="brand-voice-tags"
               placeholder="Playful, warm, confident… press Enter to add"
@@ -542,15 +576,9 @@ export function BrandForm({
               onChange={(voiceTags) => update({ voiceTags }, ["voice"])}
             />
           </Field>
-          <FieldError
-            id="voice-error"
-            message={errors.voice?.message}
-          />
+          <FieldError id="voice-error" message={errors.voice?.message} />
 
-          <Field
-            label="Slang level"
-            htmlFor={IDS.slang}
-          >
+          <Field label="Slang level" htmlFor={IDS.slang}>
             <CustomSelect
               id={IDS.slang}
               options={SLANG_OPTIONS}
@@ -617,26 +645,17 @@ export function BrandForm({
                   }
                   className="rounded-full p-1 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 >
-                  <X
-                    size={16}
-                    aria-hidden="true"
-                  />
+                  <X size={16} aria-hidden="true" />
                 </button>
               </div>
             ))}
-            <FieldError
-              id="colors-error"
-              message={errors.colors?.message}
-            />
+            <FieldError id="colors-error" message={errors.colors?.message} />
             <Button
               variant="secondary"
               onClick={addColor}
               disabled={state.colors.length >= MAX_COLORS}
             >
-              <Plus
-                size={16}
-                aria-hidden="true"
-              />
+              <Plus size={16} aria-hidden="true" />
               Add colour
             </Button>
           </div>
@@ -644,10 +663,7 @@ export function BrandForm({
           <div className="space-y-3">
             <p className="text-sm font-medium text-ink-secondary">Fonts</p>
             {state.fonts.map((font, index) => (
-              <div
-                key={font.key}
-                className="flex flex-wrap items-center gap-3"
-              >
+              <div key={font.key} className="flex flex-wrap items-center gap-3">
                 <div className="min-w-48 flex-1">
                   <Input
                     id={IDS.fontName(font.key)}
@@ -674,6 +690,35 @@ export function BrandForm({
                   />
                   I have a licence to use it
                 </label>
+                <div className="flex w-full flex-wrap items-center gap-3">
+                  <Input
+                    id={IDS.fontFile(font.key)}
+                    type="file"
+                    accept=".ttf,.otf,.woff,.woff2"
+                    aria-label={`Font ${index + 1} file`}
+                    className="min-w-48 flex-1"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0] ?? null;
+                      event.target.value = "";
+                      if (file) changeFont(font.key, { file });
+                    }}
+                    {...errorProps("fonts")}
+                  />
+                  {font.file ? (
+                    <span className="text-sm text-ink-secondary">
+                      {font.file.name} ({formatSize(font.file.size)})
+                    </span>
+                  ) : font.asset ? (
+                    <span className="text-sm text-ink-secondary">
+                      {font.asset.origin} ({formatSize(font.asset.size)}) ·
+                      Saved
+                    </span>
+                  ) : (
+                    <span className="text-sm text-ink-muted">
+                      Optional: add the file so creatives can use this font.
+                    </span>
+                  )}
+                </div>
                 <button
                   type="button"
                   aria-label={`Remove font ${index + 1}`}
@@ -689,34 +734,33 @@ export function BrandForm({
                   }
                   className="rounded-full p-1 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 >
-                  <X
-                    size={16}
-                    aria-hidden="true"
-                  />
+                  <X size={16} aria-hidden="true" />
                 </button>
               </div>
             ))}
-            <FieldError
-              id="fonts-error"
-              message={errors.fonts?.message}
+            <SavedFileList
+              assets={state.existingFonts}
+              disabled={isSaving}
+              onRemove={(assetId) =>
+                update({
+                  existingFonts: state.existingFonts.filter(
+                    (asset) => asset.id !== assetId,
+                  ),
+                })
+              }
             />
+            <FieldError id="fonts-error" message={errors.fonts?.message} />
             <Button
               variant="secondary"
               onClick={addFont}
               disabled={state.fonts.length >= MAX_FONTS}
             >
-              <Plus
-                size={16}
-                aria-hidden="true"
-              />
+              <Plus size={16} aria-hidden="true" />
               Add font
             </Button>
           </div>
 
-          <Field
-            label="Visual style"
-            htmlFor={IDS.visualStyle}
-          >
+          <Field label="Visual style" htmlFor={IDS.visualStyle}>
             <Textarea
               id={IDS.visualStyle}
               rows={3}
@@ -729,12 +773,9 @@ export function BrandForm({
 
         <Section
           title="Files"
-          description="Logos, font files and your brand guide. Each file can be up to 100 MB."
+          description="Logos and your brand guide. Font files are added to each font above. Each file can be up to 100 MB."
         >
-          <Field
-            label="Logos"
-            htmlFor={IDS.logoFiles}
-          >
+          <Field label="Logos" htmlFor={IDS.logoFiles}>
             <Input
               id={IDS.logoFiles}
               type="file"
@@ -772,51 +813,7 @@ export function BrandForm({
             />
           </Field>
 
-          <Field
-            label="Font files"
-            htmlFor={IDS.fontFiles}
-          >
-            <Input
-              id={IDS.fontFiles}
-              type="file"
-              accept=".ttf,.otf,.woff,.woff2"
-              multiple
-              onChange={addFiles("fontFiles")}
-              {...errorProps("fontFiles")}
-            />
-            <SavedFileList
-              assets={state.existingFonts}
-              disabled={isSaving}
-              onRemove={(assetId) =>
-                update({
-                  existingFonts: state.existingFonts.filter(
-                    (asset) => asset.id !== assetId,
-                  ),
-                })
-              }
-            />
-            <FileList
-              files={state.fontFiles}
-              disabled={isSaving}
-              onRemove={(index) =>
-                update(
-                  {
-                    fontFiles: state.fontFiles.filter((_, i) => i !== index),
-                  },
-                  ["fontFiles"],
-                )
-              }
-            />
-            <FieldError
-              id="fontFiles-error"
-              message={errors.fontFiles?.message}
-            />
-          </Field>
-
-          <Field
-            label="Brand guide"
-            htmlFor={IDS.guideFile}
-          >
+          <Field label="Brand guide" htmlFor={IDS.guideFile}>
             <Input
               id={IDS.guideFile}
               type="file"
@@ -849,10 +846,7 @@ export function BrandForm({
       </fieldset>
 
       {formError && (
-        <p
-          role="alert"
-          className="text-sm text-danger"
-        >
+        <p role="alert" className="text-sm text-danger">
           {formError}
         </p>
       )}

@@ -371,7 +371,7 @@ export function IcpForm({
     <form
       noValidate
       onSubmit={handleSubmit}
-      className="space-y-6"
+      className="flex flex-col gap-6"
     >
       <p className="text-sm text-ink-secondary">
         Defining the ideal customer for{" "}

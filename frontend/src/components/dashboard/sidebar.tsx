@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   LayoutDashboard,
+  Megaphone,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
@@ -71,6 +72,13 @@ export function Sidebar() {
           label="Dashboard"
           icon={LayoutDashboard}
           active={pathname === "/dashboard"}
+          expanded={expanded}
+        />
+        <NavLink
+          href="/dashboard/campaigns/new"
+          label="New campaign"
+          icon={Megaphone}
+          active={pathname.startsWith("/dashboard/campaigns")}
           expanded={expanded}
         />
       </nav>
