@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { AssetsGetAssetData, AssetsGetAssetErrors, AssetsGetAssetResponses, AssetsGetAssetUrlData, AssetsGetAssetUrlErrors, AssetsGetAssetUrlResponses, AssetsUploadAssetData, AssetsUploadAssetErrors, AssetsUploadAssetResponses, BrandsCreateBrandData, BrandsCreateBrandErrors, BrandsCreateBrandResponses, CountriesReadCountriesData, CountriesReadCountriesErrors, CountriesReadCountriesResponses, CountriesReadCountryDefaultLanguageData, CountriesReadCountryDefaultLanguageErrors, CountriesReadCountryDefaultLanguageResponses, CountriesSearchCountriesData, CountriesSearchCountriesErrors, CountriesSearchCountriesResponses, IcpsCreateIcpData, IcpsCreateIcpErrors, IcpsCreateIcpResponses, IcpsDeleteIcpData, IcpsDeleteIcpErrors, IcpsDeleteIcpResponses, IcpsGetIcpData, IcpsGetIcpErrors, IcpsGetIcpResponses, IcpsListIcpsData, IcpsListIcpsErrors, IcpsListIcpsResponses, IcpsUpdateIcpData, IcpsUpdateIcpErrors, IcpsUpdateIcpResponses, IndustriesReadIndustriesData, IndustriesReadIndustriesErrors, IndustriesReadIndustriesResponses, IndustriesSearchIndustriesData, IndustriesSearchIndustriesErrors, IndustriesSearchIndustriesResponses, LanguagesReadLanguagesData, LanguagesReadLanguagesErrors, LanguagesReadLanguagesResponses, LanguagesSearchLanguagesData, LanguagesSearchLanguagesErrors, LanguagesSearchLanguagesResponses, LoginLoginAccessTokenData, LoginLoginAccessTokenErrors, LoginLoginAccessTokenResponses, LoginLogoutData, LoginLogoutErrors, LoginLogoutResponses, LoginRecoverPasswordData, LoginRecoverPasswordErrors, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentErrors, LoginRecoverPasswordHtmlContentResponses, LoginRecoverPasswordResponses, LoginResetPasswordData, LoginResetPasswordErrors, LoginResetPasswordResponses, LoginTestTokenData, LoginTestTokenErrors, LoginTestTokenResponses, MarketsReadMarketsData, MarketsReadMarketsErrors, MarketsReadMarketsResponses, MarketsSearchMarketsData, MarketsSearchMarketsErrors, MarketsSearchMarketsResponses, OrganizationProfilesCreateCurrentOrganizationProfileData, OrganizationProfilesCreateCurrentOrganizationProfileErrors, OrganizationProfilesCreateCurrentOrganizationProfileResponses, OrganizationProfilesCreateOrganizationProfileData, OrganizationProfilesCreateOrganizationProfileErrors, OrganizationProfilesCreateOrganizationProfileResponses, OrganizationsCreateOrganizationData, OrganizationsCreateOrganizationErrors, OrganizationsCreateOrganizationResponses, OrganizationsDeleteOrganizationData, OrganizationsDeleteOrganizationErrors, OrganizationsDeleteOrganizationResponses, OrganizationsGetCurrentOrganizationData, OrganizationsGetCurrentOrganizationErrors, OrganizationsGetCurrentOrganizationResponses, OrganizationsGetOrganizationData, OrganizationsGetOrganizationErrors, OrganizationsGetOrganizationResponses, OrganizationsUpdateOrganizationData, OrganizationsUpdateOrganizationErrors, OrganizationsUpdateOrganizationResponses, ProductsCreateProductData, ProductsCreateProductErrors, ProductsCreateProductResponses, ProductsDeleteProductData, ProductsDeleteProductErrors, ProductsDeleteProductResponses, ProductsGetProductData, ProductsGetProductErrors, ProductsGetProductResponses, ProductsListProductsData, ProductsListProductsErrors, ProductsListProductsResponses, ProductsUpdateProductData, ProductsUpdateProductErrors, ProductsUpdateProductResponses, UsersCreateUserData, UsersCreateUserErrors, UsersCreateUserResponses, UsersDeleteUserData, UsersDeleteUserErrors, UsersDeleteUserMeData, UsersDeleteUserMeErrors, UsersDeleteUserMeResponses, UsersDeleteUserResponses, UsersReadUserByIdData, UsersReadUserByIdErrors, UsersReadUserByIdResponses, UsersReadUserMeData, UsersReadUserMeErrors, UsersReadUserMeResponses, UsersReadUsersData, UsersReadUsersErrors, UsersReadUsersResponses, UsersRegisterUserData, UsersRegisterUserErrors, UsersRegisterUserResponses, UsersUpdatePasswordMeData, UsersUpdatePasswordMeErrors, UsersUpdatePasswordMeResponses, UsersUpdateUserData, UsersUpdateUserErrors, UsersUpdateUserMeData, UsersUpdateUserMeErrors, UsersUpdateUserMeResponses, UsersUpdateUserResponses, UtilsHealthCheckData, UtilsHealthCheckErrors, UtilsHealthCheckResponses } from './types.gen';
+import type { AssetsGetAssetData, AssetsGetAssetErrors, AssetsGetAssetResponses, AssetsGetAssetUrlData, AssetsGetAssetUrlErrors, AssetsGetAssetUrlResponses, AssetsUploadAssetData, AssetsUploadAssetErrors, AssetsUploadAssetResponses, BrandsCreateBrandData, BrandsCreateBrandErrors, BrandsCreateBrandResponses, CampaignsCreateCampaignData, CampaignsCreateCampaignErrors, CampaignsCreateCampaignResponses, CampaignsDeleteCampaignData, CampaignsDeleteCampaignErrors, CampaignsDeleteCampaignResponses, CampaignsGetCampaignData, CampaignsGetCampaignErrors, CampaignsGetCampaignResponses, CampaignsListCampaignsData, CampaignsListCampaignsErrors, CampaignsListCampaignsResponses, CampaignsUpdateCampaignData, CampaignsUpdateCampaignErrors, CampaignsUpdateCampaignResponses, CountriesReadCountriesData, CountriesReadCountriesErrors, CountriesReadCountriesResponses, CountriesReadCountryDefaultLanguageData, CountriesReadCountryDefaultLanguageErrors, CountriesReadCountryDefaultLanguageResponses, CountriesSearchCountriesData, CountriesSearchCountriesErrors, CountriesSearchCountriesResponses, CreatorsCreateCreatorData, CreatorsCreateCreatorErrors, CreatorsCreateCreatorResponses, CreatorsGetCreatorData, CreatorsGetCreatorErrors, CreatorsGetCreatorResponses, CreatorsListCreatorsData, CreatorsListCreatorsErrors, CreatorsListCreatorsResponses, CreatorsSearchAndSaveFirstData, CreatorsSearchAndSaveFirstErrors, CreatorsSearchAndSaveFirstResponses, CreatorsSearchCreatorsData, CreatorsSearchCreatorsErrors, CreatorsSearchCreatorsResponses, CreatorsUpdateCreatorData, CreatorsUpdateCreatorErrors, CreatorsUpdateCreatorResponses, IcpsCreateIcpData, IcpsCreateIcpErrors, IcpsCreateIcpResponses, IcpsDeleteIcpData, IcpsDeleteIcpErrors, IcpsDeleteIcpResponses, IcpsGetIcpData, IcpsGetIcpErrors, IcpsGetIcpResponses, IcpsListIcpsData, IcpsListIcpsErrors, IcpsListIcpsResponses, IcpsUpdateIcpData, IcpsUpdateIcpErrors, IcpsUpdateIcpResponses, IndustriesReadIndustriesData, IndustriesReadIndustriesErrors, IndustriesReadIndustriesResponses, IndustriesSearchIndustriesData, IndustriesSearchIndustriesErrors, IndustriesSearchIndustriesResponses, LanguagesReadLanguagesData, LanguagesReadLanguagesErrors, LanguagesReadLanguagesResponses, LanguagesSearchLanguagesData, LanguagesSearchLanguagesErrors, LanguagesSearchLanguagesResponses, LoginLoginAccessTokenData, LoginLoginAccessTokenErrors, LoginLoginAccessTokenResponses, LoginLogoutData, LoginLogoutErrors, LoginLogoutResponses, LoginRecoverPasswordData, LoginRecoverPasswordErrors, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentErrors, LoginRecoverPasswordHtmlContentResponses, LoginRecoverPasswordResponses, LoginResetPasswordData, LoginResetPasswordErrors, LoginResetPasswordResponses, LoginTestTokenData, LoginTestTokenErrors, LoginTestTokenResponses, MarketsReadMarketsData, MarketsReadMarketsErrors, MarketsReadMarketsResponses, MarketsSearchMarketsData, MarketsSearchMarketsErrors, MarketsSearchMarketsResponses, OrganizationKnowledgeAskOrganizationKnowledgeData, OrganizationKnowledgeAskOrganizationKnowledgeErrors, OrganizationKnowledgeAskOrganizationKnowledgeResponses, OrganizationKnowledgeGetOrganizationKnowledgeStatusData, OrganizationKnowledgeGetOrganizationKnowledgeStatusErrors, OrganizationKnowledgeGetOrganizationKnowledgeStatusResponses, OrganizationKnowledgeRefreshOrganizationKnowledgeData, OrganizationKnowledgeRefreshOrganizationKnowledgeErrors, OrganizationKnowledgeRefreshOrganizationKnowledgeResponses, OrganizationKnowledgeSearchOrganizationKnowledgeData, OrganizationKnowledgeSearchOrganizationKnowledgeErrors, OrganizationKnowledgeSearchOrganizationKnowledgeResponses, OrganizationProfilesCreateCurrentOrganizationProfileData, OrganizationProfilesCreateCurrentOrganizationProfileErrors, OrganizationProfilesCreateCurrentOrganizationProfileResponses, OrganizationProfilesCreateOrganizationProfileData, OrganizationProfilesCreateOrganizationProfileErrors, OrganizationProfilesCreateOrganizationProfileResponses, OrganizationsCreateOrganizationData, OrganizationsCreateOrganizationErrors, OrganizationsCreateOrganizationResponses, OrganizationsDeleteOrganizationData, OrganizationsDeleteOrganizationErrors, OrganizationsDeleteOrganizationResponses, OrganizationsGetCurrentOrganizationData, OrganizationsGetCurrentOrganizationErrors, OrganizationsGetCurrentOrganizationResponses, OrganizationsGetOrganizationData, OrganizationsGetOrganizationErrors, OrganizationsGetOrganizationResponses, OrganizationsUpdateOrganizationData, OrganizationsUpdateOrganizationErrors, OrganizationsUpdateOrganizationResponses, ProductsCreateProductData, ProductsCreateProductErrors, ProductsCreateProductResponses, ProductsDeleteProductData, ProductsDeleteProductErrors, ProductsDeleteProductResponses, ProductsGetProductData, ProductsGetProductErrors, ProductsGetProductResponses, ProductsListProductsData, ProductsListProductsErrors, ProductsListProductsResponses, ProductsUpdateProductData, ProductsUpdateProductErrors, ProductsUpdateProductResponses, ResearchFetchSourceData, ResearchFetchSourceErrors, ResearchFetchSourceResponses, ResearchGetSourceData, ResearchGetSourceErrors, ResearchGetSourceResponses, ResearchListSourcesData, ResearchListSourcesErrors, ResearchListSourcesResponses, ResearchSearchWikipediaData, ResearchSearchWikipediaErrors, ResearchSearchWikipediaResponses, UsersCreateUserData, UsersCreateUserErrors, UsersCreateUserResponses, UsersDeleteUserData, UsersDeleteUserErrors, UsersDeleteUserMeData, UsersDeleteUserMeErrors, UsersDeleteUserMeResponses, UsersDeleteUserResponses, UsersReadUserByIdData, UsersReadUserByIdErrors, UsersReadUserByIdResponses, UsersReadUserMeData, UsersReadUserMeErrors, UsersReadUserMeResponses, UsersReadUsersData, UsersReadUsersErrors, UsersReadUsersResponses, UsersRegisterUserData, UsersRegisterUserErrors, UsersRegisterUserResponses, UsersUpdatePasswordMeData, UsersUpdatePasswordMeErrors, UsersUpdatePasswordMeResponses, UsersUpdateUserData, UsersUpdateUserErrors, UsersUpdateUserMeData, UsersUpdateUserMeErrors, UsersUpdateUserMeResponses, UsersUpdateUserResponses, UtilsHealthCheckData, UtilsHealthCheckErrors, UtilsHealthCheckResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -76,6 +76,79 @@ export const brandsCreateBrand = <ThrowOnError extends boolean = false>(options:
     ...options,
     headers: {
         'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * List Campaigns
+ */
+export const campaignsListCampaigns = <ThrowOnError extends boolean = false>(options?: Options<CampaignsListCampaignsData, ThrowOnError>): RequestResult<CampaignsListCampaignsResponses, CampaignsListCampaignsErrors, ThrowOnError> => (options?.client ?? client).get<CampaignsListCampaignsResponses, CampaignsListCampaignsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/campaigns/',
+    ...options
+});
+
+/**
+ * Create Campaign
+ */
+export const campaignsCreateCampaign = <ThrowOnError extends boolean = false>(options: Options<CampaignsCreateCampaignData, ThrowOnError>): RequestResult<CampaignsCreateCampaignResponses, CampaignsCreateCampaignErrors, ThrowOnError> => (options.client ?? client).post<CampaignsCreateCampaignResponses, CampaignsCreateCampaignErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/campaigns/',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete Campaign
+ */
+export const campaignsDeleteCampaign = <ThrowOnError extends boolean = false>(options: Options<CampaignsDeleteCampaignData, ThrowOnError>): RequestResult<CampaignsDeleteCampaignResponses, CampaignsDeleteCampaignErrors, ThrowOnError> => (options.client ?? client).delete<CampaignsDeleteCampaignResponses, CampaignsDeleteCampaignErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/campaigns/{campaign_id}',
+    ...options
+});
+
+/**
+ * Get Campaign
+ */
+export const campaignsGetCampaign = <ThrowOnError extends boolean = false>(options: Options<CampaignsGetCampaignData, ThrowOnError>): RequestResult<CampaignsGetCampaignResponses, CampaignsGetCampaignErrors, ThrowOnError> => (options.client ?? client).get<CampaignsGetCampaignResponses, CampaignsGetCampaignErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/campaigns/{campaign_id}',
+    ...options
+});
+
+/**
+ * Update Campaign
+ */
+export const campaignsUpdateCampaign = <ThrowOnError extends boolean = false>(options: Options<CampaignsUpdateCampaignData, ThrowOnError>): RequestResult<CampaignsUpdateCampaignResponses, CampaignsUpdateCampaignErrors, ThrowOnError> => (options.client ?? client).patch<CampaignsUpdateCampaignResponses, CampaignsUpdateCampaignErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/campaigns/{campaign_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
         ...options.headers
     }
 });
@@ -307,6 +380,92 @@ export const countriesSearchCountries = <ThrowOnError extends boolean = false>(o
 export const countriesReadCountryDefaultLanguage = <ThrowOnError extends boolean = false>(options: Options<CountriesReadCountryDefaultLanguageData, ThrowOnError>): RequestResult<CountriesReadCountryDefaultLanguageResponses, CountriesReadCountryDefaultLanguageErrors, ThrowOnError> => (options.client ?? client).get<CountriesReadCountryDefaultLanguageResponses, CountriesReadCountryDefaultLanguageErrors, ThrowOnError>({ url: '/api/v1/countries/{alpha2_code}/default-language', ...options });
 
 /**
+ * List Creators
+ */
+export const creatorsListCreators = <ThrowOnError extends boolean = false>(options: Options<CreatorsListCreatorsData, ThrowOnError>): RequestResult<CreatorsListCreatorsResponses, CreatorsListCreatorsErrors, ThrowOnError> => (options.client ?? client).get<CreatorsListCreatorsResponses, CreatorsListCreatorsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/creators/',
+    ...options
+});
+
+/**
+ * Create Creator
+ */
+export const creatorsCreateCreator = <ThrowOnError extends boolean = false>(options: Options<CreatorsCreateCreatorData, ThrowOnError>): RequestResult<CreatorsCreateCreatorResponses, CreatorsCreateCreatorErrors, ThrowOnError> => (options.client ?? client).post<CreatorsCreateCreatorResponses, CreatorsCreateCreatorErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/creators/',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Creator
+ */
+export const creatorsGetCreator = <ThrowOnError extends boolean = false>(options: Options<CreatorsGetCreatorData, ThrowOnError>): RequestResult<CreatorsGetCreatorResponses, CreatorsGetCreatorErrors, ThrowOnError> => (options.client ?? client).get<CreatorsGetCreatorResponses, CreatorsGetCreatorErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/creators/{creator_id}',
+    ...options
+});
+
+/**
+ * Update Creator
+ */
+export const creatorsUpdateCreator = <ThrowOnError extends boolean = false>(options: Options<CreatorsUpdateCreatorData, ThrowOnError>): RequestResult<CreatorsUpdateCreatorResponses, CreatorsUpdateCreatorErrors, ThrowOnError> => (options.client ?? client).patch<CreatorsUpdateCreatorResponses, CreatorsUpdateCreatorErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/creators/{creator_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Search Creators
+ */
+export const creatorsSearchCreators = <ThrowOnError extends boolean = false>(options: Options<CreatorsSearchCreatorsData, ThrowOnError>): RequestResult<CreatorsSearchCreatorsResponses, CreatorsSearchCreatorsErrors, ThrowOnError> => (options.client ?? client).get<CreatorsSearchCreatorsResponses, CreatorsSearchCreatorsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/creators/search/',
+    ...options
+});
+
+/**
+ * Search And Save First
+ */
+export const creatorsSearchAndSaveFirst = <ThrowOnError extends boolean = false>(options: Options<CreatorsSearchAndSaveFirstData, ThrowOnError>): RequestResult<CreatorsSearchAndSaveFirstResponses, CreatorsSearchAndSaveFirstErrors, ThrowOnError> => (options.client ?? client).post<CreatorsSearchAndSaveFirstResponses, CreatorsSearchAndSaveFirstErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/creators/search/save-first/',
+    ...options
+});
+
+/**
  * Read Industries
  */
 export const industriesReadIndustries = <ThrowOnError extends boolean = false>(options?: Options<IndustriesReadIndustriesData, ThrowOnError>): RequestResult<IndustriesReadIndustriesResponses, IndustriesReadIndustriesErrors, ThrowOnError> => (options?.client ?? client).get<IndustriesReadIndustriesResponses, IndustriesReadIndustriesErrors, ThrowOnError>({ url: '/api/v1/industries/', ...options });
@@ -517,6 +676,66 @@ export const organizationProfilesCreateOrganizationProfile = <ThrowOnError exten
 });
 
 /**
+ * Get Organization Knowledge Status
+ */
+export const organizationKnowledgeGetOrganizationKnowledgeStatus = <ThrowOnError extends boolean = false>(options: Options<OrganizationKnowledgeGetOrganizationKnowledgeStatusData, ThrowOnError>): RequestResult<OrganizationKnowledgeGetOrganizationKnowledgeStatusResponses, OrganizationKnowledgeGetOrganizationKnowledgeStatusErrors, ThrowOnError> => (options.client ?? client).get<OrganizationKnowledgeGetOrganizationKnowledgeStatusResponses, OrganizationKnowledgeGetOrganizationKnowledgeStatusErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/organizations/{organization_id}/knowledge',
+    ...options
+});
+
+/**
+ * Refresh Organization Knowledge
+ */
+export const organizationKnowledgeRefreshOrganizationKnowledge = <ThrowOnError extends boolean = false>(options: Options<OrganizationKnowledgeRefreshOrganizationKnowledgeData, ThrowOnError>): RequestResult<OrganizationKnowledgeRefreshOrganizationKnowledgeResponses, OrganizationKnowledgeRefreshOrganizationKnowledgeErrors, ThrowOnError> => (options.client ?? client).post<OrganizationKnowledgeRefreshOrganizationKnowledgeResponses, OrganizationKnowledgeRefreshOrganizationKnowledgeErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/organizations/{organization_id}/knowledge/refresh',
+    ...options
+});
+
+/**
+ * Search Organization Knowledge
+ */
+export const organizationKnowledgeSearchOrganizationKnowledge = <ThrowOnError extends boolean = false>(options: Options<OrganizationKnowledgeSearchOrganizationKnowledgeData, ThrowOnError>): RequestResult<OrganizationKnowledgeSearchOrganizationKnowledgeResponses, OrganizationKnowledgeSearchOrganizationKnowledgeErrors, ThrowOnError> => (options.client ?? client).post<OrganizationKnowledgeSearchOrganizationKnowledgeResponses, OrganizationKnowledgeSearchOrganizationKnowledgeErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/organizations/{organization_id}/knowledge/search',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Ask Organization Knowledge
+ */
+export const organizationKnowledgeAskOrganizationKnowledge = <ThrowOnError extends boolean = false>(options: Options<OrganizationKnowledgeAskOrganizationKnowledgeData, ThrowOnError>): RequestResult<OrganizationKnowledgeAskOrganizationKnowledgeResponses, OrganizationKnowledgeAskOrganizationKnowledgeErrors, ThrowOnError> => (options.client ?? client).post<OrganizationKnowledgeAskOrganizationKnowledgeResponses, OrganizationKnowledgeAskOrganizationKnowledgeErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/organizations/{organization_id}/knowledge/ask',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * List Products
  */
 export const productsListProducts = <ThrowOnError extends boolean = false>(options?: Options<ProductsListProductsData, ThrowOnError>): RequestResult<ProductsListProductsResponses, ProductsListProductsErrors, ThrowOnError> => (options?.client ?? client).get<ProductsListProductsResponses, ProductsListProductsErrors, ThrowOnError>({
@@ -587,4 +806,64 @@ export const productsUpdateProduct = <ThrowOnError extends boolean = false>(opti
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Search Wikipedia
+ */
+export const researchSearchWikipedia = <ThrowOnError extends boolean = false>(options: Options<ResearchSearchWikipediaData, ThrowOnError>): RequestResult<ResearchSearchWikipediaResponses, ResearchSearchWikipediaErrors, ThrowOnError> => (options.client ?? client).post<ResearchSearchWikipediaResponses, ResearchSearchWikipediaErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/research/wikipedia/search',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Fetch Source
+ */
+export const researchFetchSource = <ThrowOnError extends boolean = false>(options: Options<ResearchFetchSourceData, ThrowOnError>): RequestResult<ResearchFetchSourceResponses, ResearchFetchSourceErrors, ThrowOnError> => (options.client ?? client).post<ResearchFetchSourceResponses, ResearchFetchSourceErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/research/sources/{source_id}/fetch',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List Sources
+ */
+export const researchListSources = <ThrowOnError extends boolean = false>(options: Options<ResearchListSourcesData, ThrowOnError>): RequestResult<ResearchListSourcesResponses, ResearchListSourcesErrors, ThrowOnError> => (options.client ?? client).get<ResearchListSourcesResponses, ResearchListSourcesErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/research/sources',
+    ...options
+});
+
+/**
+ * Get Source
+ */
+export const researchGetSource = <ThrowOnError extends boolean = false>(options: Options<ResearchGetSourceData, ThrowOnError>): RequestResult<ResearchGetSourceResponses, ResearchGetSourceErrors, ThrowOnError> => (options.client ?? client).get<ResearchGetSourceResponses, ResearchGetSourceErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/research/sources/{source_id}',
+    ...options
 });

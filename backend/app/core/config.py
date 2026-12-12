@@ -31,6 +31,30 @@ class Settings(BaseSettings):
     DATABASE_URL: PostgresDsn
     REDIS_URL: str = "redis://redis:6379/0"
 
+    # Organization knowledge retrieval and grounded answers.
+    AI_PROVIDER: Literal["anthropic", "openai", "gemini"] = "openai"
+    AI_MODEL: str = "gpt-4.1-mini"
+    OPENAI_API_KEY: SecretStr | None = None
+    ANTHROPIC_API_KEY: SecretStr | None = None
+    GEMINI_API_KEY: SecretStr | None = None
+    OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
+    OPENAI_EMBEDDING_DIMENSIONS: int = 1536
+    KNOWLEDGE_MAX_GUIDE_BYTES: int = 5242880
+    KNOWLEDGE_MAX_GUIDE_CHARS: int = 200000
+    KNOWLEDGE_MAX_SOURCES: int = 100
+    KNOWLEDGE_MAX_PASSAGES: int = 500
+    KNOWLEDGE_TOP_K: int = 8
+    MCP_SERVER_URL: str | None = None
+    MCP_ALLOWED_HOSTS: list[str] = [
+        "127.0.0.1:*",
+        "localhost:*",
+        "[::1]:*",
+        "backend:*",
+        "127.0.0.1",
+        "localhost",
+        "backend",
+    ]
+
     @field_validator("DATABASE_URL", mode="before")
     @classmethod
     def _use_psycopg_driver(cls, value: str | PostgresDsn) -> str:

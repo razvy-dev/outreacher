@@ -7,7 +7,7 @@ export type ClientOptions = {
 /**
  * AssetKind
  */
-export type AssetKind = 'logo' | 'font' | 'brand_guide' | 'photo' | 'video' | 'music' | 'reference_ad';
+export type AssetKind = 'logo' | 'font' | 'brand_guide' | 'guideline' | 'photo' | 'video' | 'music' | 'reference_ad';
 
 /**
  * AssetProcessingStatus
@@ -197,6 +197,157 @@ export type BrandPublic = {
 };
 
 /**
+ * CampaignCreate
+ */
+export type CampaignCreate = {
+    /**
+     * Product Id
+     */
+    product_id: string;
+    /**
+     * Original Text
+     */
+    original_text: string;
+    /**
+     * Source Country Code
+     */
+    source_country_code: string;
+    /**
+     * Source Language Code
+     */
+    source_language_code: string;
+    objective: CampaignObjective;
+    /**
+     * Asset Ids
+     */
+    asset_ids?: Array<string>;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * CampaignInputVersionPublic
+ */
+export type CampaignInputVersionPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Product Id
+     */
+    product_id: string;
+    /**
+     * Original Text
+     */
+    original_text: string;
+    /**
+     * Source Country Code
+     */
+    source_country_code: string;
+    /**
+     * Source Language Code
+     */
+    source_language_code: string;
+    objective: CampaignObjective;
+    /**
+     * Asset Ids
+     */
+    asset_ids?: Array<string>;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * CampaignObjective
+ */
+export type CampaignObjective = 'ticket_sales' | 'awareness' | 'presale';
+
+/**
+ * CampaignPublic
+ */
+export type CampaignPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    current_input?: CampaignInputVersionPublic | null;
+};
+
+/**
+ * CampaignUpdate
+ */
+export type CampaignUpdate = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Product Id
+     */
+    product_id?: string | null;
+    /**
+     * Original Text
+     */
+    original_text?: string | null;
+    /**
+     * Source Country Code
+     */
+    source_country_code?: string | null;
+    /**
+     * Source Language Code
+     */
+    source_language_code?: string | null;
+    objective?: CampaignObjective | null;
+    /**
+     * Asset Ids
+     */
+    asset_ids?: Array<string> | null;
+};
+
+/**
+ * CampaignsPublic
+ */
+export type CampaignsPublic = {
+    /**
+     * Data
+     */
+    data: Array<CampaignPublic>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
  * CountriesPublic
  */
 export type CountriesPublic = {
@@ -238,6 +389,393 @@ export type CountryPublic = {
      * Subregion
      */
     subregion: string | null;
+};
+
+/**
+ * CreatorCreate
+ */
+export type CreatorCreate = {
+    platform: Platform;
+    /**
+     * External Id
+     */
+    external_id: string;
+    /**
+     * Username
+     */
+    username: string;
+    /**
+     * Display Name
+     */
+    display_name?: string | null;
+    /**
+     * Profile Url
+     */
+    profile_url: string;
+    /**
+     * Avatar Url
+     */
+    avatar_url?: string | null;
+    /**
+     * Bio
+     */
+    bio?: string | null;
+    /**
+     * External Url
+     */
+    external_url?: string | null;
+    /**
+     * Is Verified
+     */
+    is_verified?: boolean;
+    /**
+     * Is Private
+     */
+    is_private?: boolean;
+    /**
+     * Is Business Account
+     */
+    is_business_account?: boolean | null;
+    /**
+     * Category Name
+     */
+    category_name?: string | null;
+    /**
+     * Followers Count
+     */
+    followers_count?: number | null;
+    /**
+     * Following Count
+     */
+    following_count?: number | null;
+    /**
+     * Posts Count
+     */
+    posts_count?: number | null;
+    /**
+     * Bio Links
+     */
+    bio_links?: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * Business Address
+     */
+    business_address?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Contact Email
+     */
+    contact_email?: string | null;
+    /**
+     * Contact Phone
+     */
+    contact_phone?: string | null;
+    /**
+     * Is Paid Ugc Suitable
+     */
+    is_paid_ugc_suitable?: boolean | null;
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Raw Profile
+     */
+    raw_profile?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Last Fetched At
+     */
+    last_fetched_at?: string | null;
+};
+
+/**
+ * CreatorPublic
+ */
+export type CreatorPublic = {
+    platform: Platform;
+    /**
+     * External Id
+     */
+    external_id: string;
+    /**
+     * Username
+     */
+    username: string;
+    /**
+     * Display Name
+     */
+    display_name?: string | null;
+    /**
+     * Profile Url
+     */
+    profile_url: string;
+    /**
+     * Avatar Url
+     */
+    avatar_url?: string | null;
+    /**
+     * Bio
+     */
+    bio?: string | null;
+    /**
+     * External Url
+     */
+    external_url?: string | null;
+    /**
+     * Is Verified
+     */
+    is_verified?: boolean;
+    /**
+     * Is Private
+     */
+    is_private?: boolean;
+    /**
+     * Is Business Account
+     */
+    is_business_account?: boolean | null;
+    /**
+     * Category Name
+     */
+    category_name?: string | null;
+    /**
+     * Followers Count
+     */
+    followers_count?: number | null;
+    /**
+     * Following Count
+     */
+    following_count?: number | null;
+    /**
+     * Posts Count
+     */
+    posts_count?: number | null;
+    /**
+     * Bio Links
+     */
+    bio_links?: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * Business Address
+     */
+    business_address?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Contact Email
+     */
+    contact_email?: string | null;
+    /**
+     * Contact Phone
+     */
+    contact_phone?: string | null;
+    /**
+     * Is Paid Ugc Suitable
+     */
+    is_paid_ugc_suitable?: boolean | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Raw Profile
+     */
+    raw_profile?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Last Fetched At
+     */
+    last_fetched_at?: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * CreatorSearchResponse
+ *
+ * Aggregated results across both no-auth search endpoints.
+ */
+export type CreatorSearchResponse = {
+    /**
+     * Query
+     */
+    query: string;
+    /**
+     * Instagram
+     */
+    instagram: Array<CreatorSearchResult>;
+    /**
+     * Tiktok
+     */
+    tiktok: Array<CreatorSearchResult>;
+};
+
+/**
+ * CreatorSearchResult
+ *
+ * One creator row returned by an external no-auth search endpoint.
+ */
+export type CreatorSearchResult = {
+    platform: Platform;
+    /**
+     * External Id
+     */
+    external_id: string;
+    /**
+     * Username
+     */
+    username: string;
+    /**
+     * Display Name
+     */
+    display_name?: string | null;
+    /**
+     * Profile Url
+     */
+    profile_url: string;
+    /**
+     * Avatar Url
+     */
+    avatar_url?: string | null;
+    /**
+     * Is Verified
+     */
+    is_verified?: boolean;
+    /**
+     * Followers Count
+     */
+    followers_count?: number | null;
+    /**
+     * Following Count
+     */
+    following_count?: number | null;
+    /**
+     * Posts Count
+     */
+    posts_count?: number | null;
+    /**
+     * Bio
+     */
+    bio?: string | null;
+    /**
+     * Bio Links
+     */
+    bio_links?: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * External Url
+     */
+    external_url?: string | null;
+    /**
+     * Contact Email
+     */
+    contact_email?: string | null;
+    /**
+     * Raw
+     */
+    raw?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
+ * CreatorUpdate
+ */
+export type CreatorUpdate = {
+    /**
+     * Display Name
+     */
+    display_name?: string | null;
+    /**
+     * Avatar Url
+     */
+    avatar_url?: string | null;
+    /**
+     * Bio
+     */
+    bio?: string | null;
+    /**
+     * External Url
+     */
+    external_url?: string | null;
+    /**
+     * Is Verified
+     */
+    is_verified?: boolean | null;
+    /**
+     * Is Private
+     */
+    is_private?: boolean | null;
+    /**
+     * Is Business Account
+     */
+    is_business_account?: boolean | null;
+    /**
+     * Category Name
+     */
+    category_name?: string | null;
+    /**
+     * Followers Count
+     */
+    followers_count?: number | null;
+    /**
+     * Following Count
+     */
+    following_count?: number | null;
+    /**
+     * Posts Count
+     */
+    posts_count?: number | null;
+    /**
+     * Bio Links
+     */
+    bio_links?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Business Address
+     */
+    business_address?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Contact Email
+     */
+    contact_email?: string | null;
+    /**
+     * Contact Phone
+     */
+    contact_phone?: string | null;
+    /**
+     * Is Paid Ugc Suitable
+     */
+    is_paid_ugc_suitable?: boolean | null;
+    /**
+     * Raw Profile
+     */
+    raw_profile?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Last Fetched At
+     */
+    last_fetched_at?: string | null;
 };
 
 /**
@@ -711,6 +1249,144 @@ export type OrganizationCreate = {
 };
 
 /**
+ * OrganizationKnowledgeAnswer
+ */
+export type OrganizationKnowledgeAnswer = {
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Answer
+     */
+    answer: string;
+    /**
+     * Citations
+     */
+    citations: Array<OrganizationKnowledgeCitation>;
+    /**
+     * Index Stale
+     */
+    index_stale: boolean;
+    /**
+     * Stale Sources Excluded
+     */
+    stale_sources_excluded: number;
+    /**
+     * Generated At
+     */
+    generated_at: string;
+};
+
+/**
+ * OrganizationKnowledgeCitation
+ */
+export type OrganizationKnowledgeCitation = {
+    /**
+     * Passage Id
+     */
+    passage_id: string;
+    /**
+     * Source Kind
+     */
+    source_kind: string;
+    /**
+     * Source Id
+     */
+    source_id: string;
+    /**
+     * Source Title
+     */
+    source_title: string;
+    /**
+     * Locator
+     */
+    locator?: string | null;
+    /**
+     * Excerpt
+     */
+    excerpt: string;
+    /**
+     * Score
+     */
+    score: number;
+};
+
+/**
+ * OrganizationKnowledgeQuestion
+ */
+export type OrganizationKnowledgeQuestion = {
+    /**
+     * Question
+     */
+    question: string;
+    /**
+     * Top K
+     */
+    top_k?: number;
+};
+
+/**
+ * OrganizationKnowledgeSearchResult
+ */
+export type OrganizationKnowledgeSearchResult = {
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Index Revision
+     */
+    index_revision: number;
+    /**
+     * Stale Sources Excluded
+     */
+    stale_sources_excluded: number;
+    /**
+     * Index Stale
+     */
+    index_stale: boolean;
+    /**
+     * Citations
+     */
+    citations: Array<OrganizationKnowledgeCitation>;
+};
+
+/**
+ * OrganizationKnowledgeStatus
+ */
+export type OrganizationKnowledgeStatus = {
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Index Stale
+     */
+    index_stale: boolean;
+    /**
+     * Source Count
+     */
+    source_count: number;
+    /**
+     * Passage Count
+     */
+    passage_count: number;
+    /**
+     * Updated At
+     */
+    updated_at: string | null;
+};
+
+/**
  * OrganizationProfileCreate
  */
 export type OrganizationProfileCreate = {
@@ -1036,9 +1712,231 @@ export type ProductsPublic = {
 export type PurchasingPower = 'low' | 'low_medium' | 'medium' | 'medium_high' | 'high' | 'unknown';
 
 /**
+ * RawPayloadPublic
+ */
+export type RawPayloadPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Source Id
+     */
+    source_id: string;
+    /**
+     * Request Params
+     */
+    request_params: {
+        [key: string]: unknown;
+    };
+    /**
+     * Adapter Version
+     */
+    adapter_version: string;
+    /**
+     * Content Type
+     */
+    content_type: string;
+    /**
+     * Content Hash
+     */
+    content_hash: string;
+    /**
+     * Excerpt
+     */
+    excerpt: string | null;
+    /**
+     * Retrieved At
+     */
+    retrieved_at: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
  * SlangLevel
  */
 export type SlangLevel = 'none' | 'moderate' | 'high';
+
+/**
+ * SourceFetchRequest
+ */
+export type SourceFetchRequest = {
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+};
+
+/**
+ * SourceRecordDetail
+ */
+export type SourceRecordDetail = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Source Type
+     */
+    source_type: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * External Key
+     */
+    external_key: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Publisher
+     */
+    publisher: string;
+    /**
+     * Language Tag
+     */
+    language_tag: string;
+    /**
+     * Country Code
+     */
+    country_code: string | null;
+    /**
+     * Category
+     */
+    category: string | null;
+    /**
+     * Description
+     */
+    description: string | null;
+    /**
+     * Published At
+     */
+    published_at: string | null;
+    /**
+     * Retrieved At
+     */
+    retrieved_at: string | null;
+    /**
+     * Content Hash
+     */
+    content_hash: string | null;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Latest Payload Id
+     */
+    latest_payload_id: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    latest_payload?: RawPayloadPublic | null;
+};
+
+/**
+ * SourceRecordPublic
+ */
+export type SourceRecordPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Source Type
+     */
+    source_type: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * External Key
+     */
+    external_key: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Publisher
+     */
+    publisher: string;
+    /**
+     * Language Tag
+     */
+    language_tag: string;
+    /**
+     * Country Code
+     */
+    country_code: string | null;
+    /**
+     * Category
+     */
+    category: string | null;
+    /**
+     * Description
+     */
+    description: string | null;
+    /**
+     * Published At
+     */
+    published_at: string | null;
+    /**
+     * Retrieved At
+     */
+    retrieved_at: string | null;
+    /**
+     * Content Hash
+     */
+    content_hash: string | null;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Latest Payload Id
+     */
+    latest_payload_id: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * SourceRecordsPublic
+ */
+export type SourceRecordsPublic = {
+    /**
+     * Data
+     */
+    data: Array<SourceRecordPublic>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
+ * SourceStatus
+ */
+export type SourceStatus = 'found' | 'fetched' | 'unavailable' | 'failed';
 
 /**
  * UpdatePassword
@@ -1182,6 +2080,28 @@ export type UsersPublic = {
     count: number;
 };
 
+/**
+ * WikipediaSearchRequest
+ */
+export type WikipediaSearchRequest = {
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Query
+     */
+    query: string;
+    /**
+     * Language Tag
+     */
+    language_tag?: string;
+    /**
+     * Limit
+     */
+    limit?: number;
+};
+
 export type AssetsGetAssetData = {
     body?: never;
     path: {
@@ -1216,6 +2136,10 @@ export type AssetsGetAssetErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1223,6 +2147,14 @@ export type AssetsGetAssetErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type AssetsGetAssetError = AssetsGetAssetErrors[keyof AssetsGetAssetErrors];
@@ -1265,6 +2197,10 @@ export type AssetsUploadAssetErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1272,6 +2208,14 @@ export type AssetsUploadAssetErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type AssetsUploadAssetError = AssetsUploadAssetErrors[keyof AssetsUploadAssetErrors];
@@ -1319,6 +2263,10 @@ export type AssetsGetAssetUrlErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1326,6 +2274,14 @@ export type AssetsGetAssetUrlErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type AssetsGetAssetUrlError = AssetsGetAssetUrlErrors[keyof AssetsGetAssetUrlErrors];
@@ -1368,6 +2324,10 @@ export type BrandsCreateBrandErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1375,6 +2335,14 @@ export type BrandsCreateBrandErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type BrandsCreateBrandError = BrandsCreateBrandErrors[keyof BrandsCreateBrandErrors];
@@ -1387,6 +2355,326 @@ export type BrandsCreateBrandResponses = {
 };
 
 export type BrandsCreateBrandResponse = BrandsCreateBrandResponses[keyof BrandsCreateBrandResponses];
+
+export type CampaignsListCampaignsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/campaigns/';
+};
+
+export type CampaignsListCampaignsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CampaignsListCampaignsError = CampaignsListCampaignsErrors[keyof CampaignsListCampaignsErrors];
+
+export type CampaignsListCampaignsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CampaignsPublic;
+};
+
+export type CampaignsListCampaignsResponse = CampaignsListCampaignsResponses[keyof CampaignsListCampaignsResponses];
+
+export type CampaignsCreateCampaignData = {
+    body: CampaignCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/campaigns/';
+};
+
+export type CampaignsCreateCampaignErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CampaignsCreateCampaignError = CampaignsCreateCampaignErrors[keyof CampaignsCreateCampaignErrors];
+
+export type CampaignsCreateCampaignResponses = {
+    /**
+     * Successful Response
+     */
+    201: CampaignPublic;
+};
+
+export type CampaignsCreateCampaignResponse = CampaignsCreateCampaignResponses[keyof CampaignsCreateCampaignResponses];
+
+export type CampaignsDeleteCampaignData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/api/v1/campaigns/{campaign_id}';
+};
+
+export type CampaignsDeleteCampaignErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CampaignsDeleteCampaignError = CampaignsDeleteCampaignErrors[keyof CampaignsDeleteCampaignErrors];
+
+export type CampaignsDeleteCampaignResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type CampaignsDeleteCampaignResponse = CampaignsDeleteCampaignResponses[keyof CampaignsDeleteCampaignResponses];
+
+export type CampaignsGetCampaignData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/api/v1/campaigns/{campaign_id}';
+};
+
+export type CampaignsGetCampaignErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CampaignsGetCampaignError = CampaignsGetCampaignErrors[keyof CampaignsGetCampaignErrors];
+
+export type CampaignsGetCampaignResponses = {
+    /**
+     * Successful Response
+     */
+    200: CampaignPublic;
+};
+
+export type CampaignsGetCampaignResponse = CampaignsGetCampaignResponses[keyof CampaignsGetCampaignResponses];
+
+export type CampaignsUpdateCampaignData = {
+    body: CampaignUpdate;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/api/v1/campaigns/{campaign_id}';
+};
+
+export type CampaignsUpdateCampaignErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CampaignsUpdateCampaignError = CampaignsUpdateCampaignErrors[keyof CampaignsUpdateCampaignErrors];
+
+export type CampaignsUpdateCampaignResponses = {
+    /**
+     * Successful Response
+     */
+    200: CampaignPublic;
+};
+
+export type CampaignsUpdateCampaignResponse = CampaignsUpdateCampaignResponses[keyof CampaignsUpdateCampaignResponses];
 
 export type LoginLoginAccessTokenData = {
     body: BodyLoginLoginAccessToken;
@@ -1417,6 +2705,10 @@ export type LoginLoginAccessTokenErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1424,6 +2716,14 @@ export type LoginLoginAccessTokenErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LoginLoginAccessTokenError = LoginLoginAccessTokenErrors[keyof LoginLoginAccessTokenErrors];
@@ -1466,6 +2766,10 @@ export type LoginLogoutErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1473,6 +2777,14 @@ export type LoginLogoutErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LoginLogoutError = LoginLogoutErrors[keyof LoginLogoutErrors];
@@ -1515,6 +2827,10 @@ export type LoginTestTokenErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1522,6 +2838,14 @@ export type LoginTestTokenErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LoginTestTokenError = LoginTestTokenErrors[keyof LoginTestTokenErrors];
@@ -1569,6 +2893,10 @@ export type LoginRecoverPasswordErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1576,6 +2904,14 @@ export type LoginRecoverPasswordErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LoginRecoverPasswordError = LoginRecoverPasswordErrors[keyof LoginRecoverPasswordErrors];
@@ -1618,6 +2954,10 @@ export type LoginResetPasswordErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1625,6 +2965,14 @@ export type LoginResetPasswordErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LoginResetPasswordError = LoginResetPasswordErrors[keyof LoginResetPasswordErrors];
@@ -1672,6 +3020,10 @@ export type LoginRecoverPasswordHtmlContentErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1679,6 +3031,14 @@ export type LoginRecoverPasswordHtmlContentErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LoginRecoverPasswordHtmlContentError = LoginRecoverPasswordHtmlContentErrors[keyof LoginRecoverPasswordHtmlContentErrors];
@@ -1730,6 +3090,10 @@ export type UsersReadUsersErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1737,6 +3101,14 @@ export type UsersReadUsersErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersReadUsersError = UsersReadUsersErrors[keyof UsersReadUsersErrors];
@@ -1779,6 +3151,10 @@ export type UsersCreateUserErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1786,6 +3162,14 @@ export type UsersCreateUserErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersCreateUserError = UsersCreateUserErrors[keyof UsersCreateUserErrors];
@@ -1828,6 +3212,10 @@ export type UsersDeleteUserMeErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1835,6 +3223,14 @@ export type UsersDeleteUserMeErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersDeleteUserMeError = UsersDeleteUserMeErrors[keyof UsersDeleteUserMeErrors];
@@ -1877,6 +3273,10 @@ export type UsersReadUserMeErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1884,6 +3284,14 @@ export type UsersReadUserMeErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersReadUserMeError = UsersReadUserMeErrors[keyof UsersReadUserMeErrors];
@@ -1926,6 +3334,10 @@ export type UsersUpdateUserMeErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1933,6 +3345,14 @@ export type UsersUpdateUserMeErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersUpdateUserMeError = UsersUpdateUserMeErrors[keyof UsersUpdateUserMeErrors];
@@ -1975,6 +3395,10 @@ export type UsersUpdatePasswordMeErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1982,6 +3406,14 @@ export type UsersUpdatePasswordMeErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersUpdatePasswordMeError = UsersUpdatePasswordMeErrors[keyof UsersUpdatePasswordMeErrors];
@@ -2024,6 +3456,10 @@ export type UsersRegisterUserErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2031,6 +3467,14 @@ export type UsersRegisterUserErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersRegisterUserError = UsersRegisterUserErrors[keyof UsersRegisterUserErrors];
@@ -2078,6 +3522,10 @@ export type UsersDeleteUserErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2085,6 +3533,14 @@ export type UsersDeleteUserErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersDeleteUserError = UsersDeleteUserErrors[keyof UsersDeleteUserErrors];
@@ -2132,6 +3588,10 @@ export type UsersReadUserByIdErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2139,6 +3599,14 @@ export type UsersReadUserByIdErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersReadUserByIdError = UsersReadUserByIdErrors[keyof UsersReadUserByIdErrors];
@@ -2186,6 +3654,10 @@ export type UsersUpdateUserErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2193,6 +3665,14 @@ export type UsersUpdateUserErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersUpdateUserError = UsersUpdateUserErrors[keyof UsersUpdateUserErrors];
@@ -2235,6 +3715,10 @@ export type UtilsHealthCheckErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2242,6 +3726,14 @@ export type UtilsHealthCheckErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UtilsHealthCheckError = UtilsHealthCheckErrors[keyof UtilsHealthCheckErrors];
@@ -2295,6 +3787,10 @@ export type CountriesReadCountriesErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2302,6 +3798,14 @@ export type CountriesReadCountriesErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type CountriesReadCountriesError = CountriesReadCountriesErrors[keyof CountriesReadCountriesErrors];
@@ -2357,6 +3861,10 @@ export type CountriesSearchCountriesErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2364,6 +3872,14 @@ export type CountriesSearchCountriesErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type CountriesSearchCountriesError = CountriesSearchCountriesErrors[keyof CountriesSearchCountriesErrors];
@@ -2411,6 +3927,10 @@ export type CountriesReadCountryDefaultLanguageErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2418,6 +3938,14 @@ export type CountriesReadCountryDefaultLanguageErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type CountriesReadCountryDefaultLanguageError = CountriesReadCountryDefaultLanguageErrors[keyof CountriesReadCountryDefaultLanguageErrors];
@@ -2432,6 +3960,413 @@ export type CountriesReadCountryDefaultLanguageResponses = {
 };
 
 export type CountriesReadCountryDefaultLanguageResponse = CountriesReadCountryDefaultLanguageResponses[keyof CountriesReadCountryDefaultLanguageResponses];
+
+export type CreatorsListCreatorsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    url: '/api/v1/creators/';
+};
+
+export type CreatorsListCreatorsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreatorsListCreatorsError = CreatorsListCreatorsErrors[keyof CreatorsListCreatorsErrors];
+
+export type CreatorsListCreatorsResponses = {
+    /**
+     * Response Creators-List Creators
+     *
+     * Successful Response
+     */
+    200: Array<CreatorPublic>;
+};
+
+export type CreatorsListCreatorsResponse = CreatorsListCreatorsResponses[keyof CreatorsListCreatorsResponses];
+
+export type CreatorsCreateCreatorData = {
+    body: CreatorCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/creators/';
+};
+
+export type CreatorsCreateCreatorErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreatorsCreateCreatorError = CreatorsCreateCreatorErrors[keyof CreatorsCreateCreatorErrors];
+
+export type CreatorsCreateCreatorResponses = {
+    /**
+     * Successful Response
+     */
+    201: CreatorPublic;
+};
+
+export type CreatorsCreateCreatorResponse = CreatorsCreateCreatorResponses[keyof CreatorsCreateCreatorResponses];
+
+export type CreatorsGetCreatorData = {
+    body?: never;
+    path: {
+        /**
+         * Creator Id
+         */
+        creator_id: string;
+    };
+    query: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    url: '/api/v1/creators/{creator_id}';
+};
+
+export type CreatorsGetCreatorErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreatorsGetCreatorError = CreatorsGetCreatorErrors[keyof CreatorsGetCreatorErrors];
+
+export type CreatorsGetCreatorResponses = {
+    /**
+     * Successful Response
+     */
+    200: CreatorPublic;
+};
+
+export type CreatorsGetCreatorResponse = CreatorsGetCreatorResponses[keyof CreatorsGetCreatorResponses];
+
+export type CreatorsUpdateCreatorData = {
+    body: CreatorUpdate;
+    path: {
+        /**
+         * Creator Id
+         */
+        creator_id: string;
+    };
+    query: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    url: '/api/v1/creators/{creator_id}';
+};
+
+export type CreatorsUpdateCreatorErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreatorsUpdateCreatorError = CreatorsUpdateCreatorErrors[keyof CreatorsUpdateCreatorErrors];
+
+export type CreatorsUpdateCreatorResponses = {
+    /**
+     * Successful Response
+     */
+    200: CreatorPublic;
+};
+
+export type CreatorsUpdateCreatorResponse = CreatorsUpdateCreatorResponses[keyof CreatorsUpdateCreatorResponses];
+
+export type CreatorsSearchCreatorsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Q
+         */
+        q: string;
+    };
+    url: '/api/v1/creators/search/';
+};
+
+export type CreatorsSearchCreatorsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreatorsSearchCreatorsError = CreatorsSearchCreatorsErrors[keyof CreatorsSearchCreatorsErrors];
+
+export type CreatorsSearchCreatorsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CreatorSearchResponse;
+};
+
+export type CreatorsSearchCreatorsResponse = CreatorsSearchCreatorsResponses[keyof CreatorsSearchCreatorsResponses];
+
+export type CreatorsSearchAndSaveFirstData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Q
+         */
+        q: string;
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    url: '/api/v1/creators/search/save-first/';
+};
+
+export type CreatorsSearchAndSaveFirstErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreatorsSearchAndSaveFirstError = CreatorsSearchAndSaveFirstErrors[keyof CreatorsSearchAndSaveFirstErrors];
+
+export type CreatorsSearchAndSaveFirstResponses = {
+    /**
+     * Successful Response
+     */
+    201: CreatorPublic;
+};
+
+export type CreatorsSearchAndSaveFirstResponse = CreatorsSearchAndSaveFirstResponses[keyof CreatorsSearchAndSaveFirstResponses];
 
 export type IndustriesReadIndustriesData = {
     body?: never;
@@ -2471,6 +4406,10 @@ export type IndustriesReadIndustriesErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2478,6 +4417,14 @@ export type IndustriesReadIndustriesErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type IndustriesReadIndustriesError = IndustriesReadIndustriesErrors[keyof IndustriesReadIndustriesErrors];
@@ -2533,6 +4480,10 @@ export type IndustriesSearchIndustriesErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2540,6 +4491,14 @@ export type IndustriesSearchIndustriesErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type IndustriesSearchIndustriesError = IndustriesSearchIndustriesErrors[keyof IndustriesSearchIndustriesErrors];
@@ -2582,6 +4541,10 @@ export type IcpsListIcpsErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2589,6 +4552,14 @@ export type IcpsListIcpsErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type IcpsListIcpsError = IcpsListIcpsErrors[keyof IcpsListIcpsErrors];
@@ -2631,6 +4602,10 @@ export type IcpsCreateIcpErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2638,6 +4613,14 @@ export type IcpsCreateIcpErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type IcpsCreateIcpError = IcpsCreateIcpErrors[keyof IcpsCreateIcpErrors];
@@ -2685,6 +4668,10 @@ export type IcpsDeleteIcpErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2692,6 +4679,14 @@ export type IcpsDeleteIcpErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type IcpsDeleteIcpError = IcpsDeleteIcpErrors[keyof IcpsDeleteIcpErrors];
@@ -2739,6 +4734,10 @@ export type IcpsGetIcpErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2746,6 +4745,14 @@ export type IcpsGetIcpErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type IcpsGetIcpError = IcpsGetIcpErrors[keyof IcpsGetIcpErrors];
@@ -2793,6 +4800,10 @@ export type IcpsUpdateIcpErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2800,6 +4811,14 @@ export type IcpsUpdateIcpErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type IcpsUpdateIcpError = IcpsUpdateIcpErrors[keyof IcpsUpdateIcpErrors];
@@ -2851,6 +4870,10 @@ export type LanguagesReadLanguagesErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2858,6 +4881,14 @@ export type LanguagesReadLanguagesErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LanguagesReadLanguagesError = LanguagesReadLanguagesErrors[keyof LanguagesReadLanguagesErrors];
@@ -2913,6 +4944,10 @@ export type LanguagesSearchLanguagesErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2920,6 +4955,14 @@ export type LanguagesSearchLanguagesErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LanguagesSearchLanguagesError = LanguagesSearchLanguagesErrors[keyof LanguagesSearchLanguagesErrors];
@@ -2975,6 +5018,10 @@ export type MarketsReadMarketsErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2982,6 +5029,14 @@ export type MarketsReadMarketsErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type MarketsReadMarketsError = MarketsReadMarketsErrors[keyof MarketsReadMarketsErrors];
@@ -3041,6 +5096,10 @@ export type MarketsSearchMarketsErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -3048,6 +5107,14 @@ export type MarketsSearchMarketsErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type MarketsSearchMarketsError = MarketsSearchMarketsErrors[keyof MarketsSearchMarketsErrors];
@@ -3090,6 +5157,10 @@ export type OrganizationsGetCurrentOrganizationErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -3097,6 +5168,14 @@ export type OrganizationsGetCurrentOrganizationErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type OrganizationsGetCurrentOrganizationError = OrganizationsGetCurrentOrganizationErrors[keyof OrganizationsGetCurrentOrganizationErrors];
@@ -3144,6 +5223,10 @@ export type OrganizationsDeleteOrganizationErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -3151,6 +5234,14 @@ export type OrganizationsDeleteOrganizationErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type OrganizationsDeleteOrganizationError = OrganizationsDeleteOrganizationErrors[keyof OrganizationsDeleteOrganizationErrors];
@@ -3198,6 +5289,10 @@ export type OrganizationsGetOrganizationErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -3205,6 +5300,14 @@ export type OrganizationsGetOrganizationErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type OrganizationsGetOrganizationError = OrganizationsGetOrganizationErrors[keyof OrganizationsGetOrganizationErrors];
@@ -3252,6 +5355,10 @@ export type OrganizationsUpdateOrganizationErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -3259,6 +5366,14 @@ export type OrganizationsUpdateOrganizationErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type OrganizationsUpdateOrganizationError = OrganizationsUpdateOrganizationErrors[keyof OrganizationsUpdateOrganizationErrors];
@@ -3301,6 +5416,10 @@ export type OrganizationsCreateOrganizationErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -3308,6 +5427,14 @@ export type OrganizationsCreateOrganizationErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type OrganizationsCreateOrganizationError = OrganizationsCreateOrganizationErrors[keyof OrganizationsCreateOrganizationErrors];
@@ -3350,6 +5477,10 @@ export type OrganizationProfilesCreateCurrentOrganizationProfileErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -3357,6 +5488,14 @@ export type OrganizationProfilesCreateCurrentOrganizationProfileErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type OrganizationProfilesCreateCurrentOrganizationProfileError = OrganizationProfilesCreateCurrentOrganizationProfileErrors[keyof OrganizationProfilesCreateCurrentOrganizationProfileErrors];
@@ -3404,6 +5543,10 @@ export type OrganizationProfilesCreateOrganizationProfileErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -3411,6 +5554,14 @@ export type OrganizationProfilesCreateOrganizationProfileErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type OrganizationProfilesCreateOrganizationProfileError = OrganizationProfilesCreateOrganizationProfileErrors[keyof OrganizationProfilesCreateOrganizationProfileErrors];
@@ -3423,6 +5574,270 @@ export type OrganizationProfilesCreateOrganizationProfileResponses = {
 };
 
 export type OrganizationProfilesCreateOrganizationProfileResponse = OrganizationProfilesCreateOrganizationProfileResponses[keyof OrganizationProfilesCreateOrganizationProfileResponses];
+
+export type OrganizationKnowledgeGetOrganizationKnowledgeStatusData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/v1/organizations/{organization_id}/knowledge';
+};
+
+export type OrganizationKnowledgeGetOrganizationKnowledgeStatusErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type OrganizationKnowledgeGetOrganizationKnowledgeStatusError = OrganizationKnowledgeGetOrganizationKnowledgeStatusErrors[keyof OrganizationKnowledgeGetOrganizationKnowledgeStatusErrors];
+
+export type OrganizationKnowledgeGetOrganizationKnowledgeStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationKnowledgeStatus;
+};
+
+export type OrganizationKnowledgeGetOrganizationKnowledgeStatusResponse = OrganizationKnowledgeGetOrganizationKnowledgeStatusResponses[keyof OrganizationKnowledgeGetOrganizationKnowledgeStatusResponses];
+
+export type OrganizationKnowledgeRefreshOrganizationKnowledgeData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/v1/organizations/{organization_id}/knowledge/refresh';
+};
+
+export type OrganizationKnowledgeRefreshOrganizationKnowledgeErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type OrganizationKnowledgeRefreshOrganizationKnowledgeError = OrganizationKnowledgeRefreshOrganizationKnowledgeErrors[keyof OrganizationKnowledgeRefreshOrganizationKnowledgeErrors];
+
+export type OrganizationKnowledgeRefreshOrganizationKnowledgeResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationKnowledgeStatus;
+};
+
+export type OrganizationKnowledgeRefreshOrganizationKnowledgeResponse = OrganizationKnowledgeRefreshOrganizationKnowledgeResponses[keyof OrganizationKnowledgeRefreshOrganizationKnowledgeResponses];
+
+export type OrganizationKnowledgeSearchOrganizationKnowledgeData = {
+    body: OrganizationKnowledgeQuestion;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/v1/organizations/{organization_id}/knowledge/search';
+};
+
+export type OrganizationKnowledgeSearchOrganizationKnowledgeErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type OrganizationKnowledgeSearchOrganizationKnowledgeError = OrganizationKnowledgeSearchOrganizationKnowledgeErrors[keyof OrganizationKnowledgeSearchOrganizationKnowledgeErrors];
+
+export type OrganizationKnowledgeSearchOrganizationKnowledgeResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationKnowledgeSearchResult;
+};
+
+export type OrganizationKnowledgeSearchOrganizationKnowledgeResponse = OrganizationKnowledgeSearchOrganizationKnowledgeResponses[keyof OrganizationKnowledgeSearchOrganizationKnowledgeResponses];
+
+export type OrganizationKnowledgeAskOrganizationKnowledgeData = {
+    body: OrganizationKnowledgeQuestion;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/v1/organizations/{organization_id}/knowledge/ask';
+};
+
+export type OrganizationKnowledgeAskOrganizationKnowledgeErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type OrganizationKnowledgeAskOrganizationKnowledgeError = OrganizationKnowledgeAskOrganizationKnowledgeErrors[keyof OrganizationKnowledgeAskOrganizationKnowledgeErrors];
+
+export type OrganizationKnowledgeAskOrganizationKnowledgeResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationKnowledgeAnswer;
+};
+
+export type OrganizationKnowledgeAskOrganizationKnowledgeResponse = OrganizationKnowledgeAskOrganizationKnowledgeResponses[keyof OrganizationKnowledgeAskOrganizationKnowledgeResponses];
 
 export type ProductsListProductsData = {
     body?: never;
@@ -3453,6 +5868,10 @@ export type ProductsListProductsErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -3460,6 +5879,14 @@ export type ProductsListProductsErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type ProductsListProductsError = ProductsListProductsErrors[keyof ProductsListProductsErrors];
@@ -3502,6 +5929,10 @@ export type ProductsCreateProductErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -3509,6 +5940,14 @@ export type ProductsCreateProductErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type ProductsCreateProductError = ProductsCreateProductErrors[keyof ProductsCreateProductErrors];
@@ -3556,6 +5995,10 @@ export type ProductsDeleteProductErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -3563,6 +6006,14 @@ export type ProductsDeleteProductErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type ProductsDeleteProductError = ProductsDeleteProductErrors[keyof ProductsDeleteProductErrors];
@@ -3610,6 +6061,10 @@ export type ProductsGetProductErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -3617,6 +6072,14 @@ export type ProductsGetProductErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type ProductsGetProductError = ProductsGetProductErrors[keyof ProductsGetProductErrors];
@@ -3664,6 +6127,10 @@ export type ProductsUpdateProductErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -3671,6 +6138,14 @@ export type ProductsUpdateProductErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type ProductsUpdateProductError = ProductsUpdateProductErrors[keyof ProductsUpdateProductErrors];
@@ -3683,3 +6158,279 @@ export type ProductsUpdateProductResponses = {
 };
 
 export type ProductsUpdateProductResponse = ProductsUpdateProductResponses[keyof ProductsUpdateProductResponses];
+
+export type ResearchSearchWikipediaData = {
+    body: WikipediaSearchRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/research/wikipedia/search';
+};
+
+export type ResearchSearchWikipediaErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ResearchSearchWikipediaError = ResearchSearchWikipediaErrors[keyof ResearchSearchWikipediaErrors];
+
+export type ResearchSearchWikipediaResponses = {
+    /**
+     * Successful Response
+     */
+    200: SourceRecordsPublic;
+};
+
+export type ResearchSearchWikipediaResponse = ResearchSearchWikipediaResponses[keyof ResearchSearchWikipediaResponses];
+
+export type ResearchFetchSourceData = {
+    body: SourceFetchRequest;
+    path: {
+        /**
+         * Source Id
+         */
+        source_id: string;
+    };
+    query?: never;
+    url: '/api/v1/research/sources/{source_id}/fetch';
+};
+
+export type ResearchFetchSourceErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ResearchFetchSourceError = ResearchFetchSourceErrors[keyof ResearchFetchSourceErrors];
+
+export type ResearchFetchSourceResponses = {
+    /**
+     * Successful Response
+     */
+    200: SourceRecordDetail;
+};
+
+export type ResearchFetchSourceResponse = ResearchFetchSourceResponses[keyof ResearchFetchSourceResponses];
+
+export type ResearchListSourcesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+        /**
+         * Status
+         */
+        status?: SourceStatus | null;
+    };
+    url: '/api/v1/research/sources';
+};
+
+export type ResearchListSourcesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ResearchListSourcesError = ResearchListSourcesErrors[keyof ResearchListSourcesErrors];
+
+export type ResearchListSourcesResponses = {
+    /**
+     * Successful Response
+     */
+    200: SourceRecordsPublic;
+};
+
+export type ResearchListSourcesResponse = ResearchListSourcesResponses[keyof ResearchListSourcesResponses];
+
+export type ResearchGetSourceData = {
+    body?: never;
+    path: {
+        /**
+         * Source Id
+         */
+        source_id: string;
+    };
+    query: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    url: '/api/v1/research/sources/{source_id}';
+};
+
+export type ResearchGetSourceErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ResearchGetSourceError = ResearchGetSourceErrors[keyof ResearchGetSourceErrors];
+
+export type ResearchGetSourceResponses = {
+    /**
+     * Successful Response
+     */
+    200: SourceRecordDetail;
+};
+
+export type ResearchGetSourceResponse = ResearchGetSourceResponses[keyof ResearchGetSourceResponses];

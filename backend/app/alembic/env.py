@@ -24,7 +24,14 @@ from app.modules.assets.enums import AssetKind, AssetProcessingStatus  # noqa: E
 from app.modules.assets.models import Asset  # noqa: E402, F401
 from app.modules.brand.enums import SlangLevel  # noqa: E402, F401
 from app.modules.brand.models import Brand  # noqa: E402, F401
+from app.modules.campaign.enums import CampaignObjective  # noqa: E402, F401
+from app.modules.campaign.models import (  # noqa: E402, F401
+    Campaign,
+    CampaignInputAsset,
+    CampaignInputVersion,
+)
 from app.modules.country.models import Country  # noqa: E402, F401
+from app.modules.creators.models import Creator  # noqa: E402, F401
 from app.modules.icp.enums import (  # noqa: E402, F401
     DiscoveryChannel,
     GroupType,
@@ -34,6 +41,11 @@ from app.modules.icp.enums import (  # noqa: E402, F401
 )
 from app.modules.icp.models import ICP, ICPLanguage, ICPOccupation  # noqa: E402, F401
 from app.modules.industry.models import Industry  # noqa: E402, F401
+from app.modules.interests.models import (  # noqa: E402, F401
+    InterestEntity,
+    InterestRoleVersion,
+    InterestTerm,
+)
 from app.modules.language.models import Language  # noqa: E402, F401
 from app.modules.market.models import Market, MarketCountry, MarketIndustry  # noqa: E402, F401
 from app.modules.organization.enums import DeletionState, OnboardingState  # noqa: E402, F401
@@ -45,7 +57,12 @@ from app.modules.organization_profile.models import (  # noqa: E402, F401
     OrganizationProfile,
     OrganizationProfileMarket,
 )
+from app.modules.organization_knowledge.models import (  # noqa: E402, F401
+    OrganizationKnowledgeIndex,
+    OrganizationKnowledgePassage,
+)
 from app.modules.product.models import Product, ProductPriceTier  # noqa: E402, F401
+from app.modules.research.models import RawPayload, SourceRecord  # noqa: E402, F401
 from app.modules.users.models import User  # noqa: E402, F401
 
 target_metadata = SQLModel.metadata

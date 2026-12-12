@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     status_code: {"model": ErrorResponse}
-    for status_code in (400, 401, 403, 404, 409, 422, 500)
+    for status_code in (400, 401, 403, 404, 409, 413, 422, 500, 502, 503)
 }
 
 HTTP_ERROR_CODES = {
