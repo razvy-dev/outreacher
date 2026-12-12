@@ -47,3 +47,14 @@ class Organization(SQLModel, table=True):
     )
     created_at: datetime | None = Field(default_factory=get_datetime_utc)
     updated_at: datetime | None = Field(default_factory=get_datetime_utc)
+
+
+class OrganizationLanguage(SQLModel, table=True):
+    __tablename__ = "organization_language"
+
+    organization_id: uuid.UUID = Field(
+        foreign_key="organization.id", primary_key=True, ondelete="CASCADE"
+    )
+    language_glottocode: str = Field(
+        foreign_key="language.glottocode", primary_key=True, max_length=8
+    )

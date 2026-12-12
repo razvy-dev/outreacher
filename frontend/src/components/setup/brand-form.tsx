@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Plus, X } from "lucide-react";
+import { Plus, Upload, X } from "lucide-react";
 import { Button } from "@/components/buttons/button";
 import { CustomSelect } from "@/components/inputs/custom-select";
 import { Field } from "@/components/inputs/field";
@@ -225,6 +225,64 @@ function FileList({ files, onRemove, disabled }: FileListProps) {
         </li>
       ))}
     </ul>
+  );
+}
+
+type FilePickerButtonProps = {
+  id: string;
+  accept: string;
+  multiple?: boolean;
+  hasFiles: boolean;
+  disabled: boolean;
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
+};
+
+function FilePickerButton({
+  id,
+  accept,
+  multiple = false,
+  hasFiles,
+  disabled,
+  onChange,
+  ...ariaProps
+}: FilePickerButtonProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const label = multiple
+    ? hasFiles
+      ? "Add more files"
+      : "Choose files"
+    : hasFiles
+      ? "Replace file"
+      : "Choose file";
+
+  return (
+    <div className="flex items-center">
+      <input
+        ref={inputRef}
+        type="file"
+        accept={accept}
+        multiple={multiple}
+        disabled={disabled}
+        onChange={onChange}
+        tabIndex={-1}
+        className="sr-only"
+      />
+      <Button
+        id={id}
+        variant="secondary"
+        disabled={disabled}
+        onClick={() => inputRef.current?.click()}
+        {...ariaProps}
+      >
+        <Upload
+          size={16}
+          aria-hidden="true"
+        />
+        <span>{label}</span>
+      </Button>
+    </div>
   );
 }
 
@@ -571,11 +629,12 @@ export function BrandForm({
             label="Logos"
             htmlFor={IDS.logoFiles}
           >
-            <Input
+            <FilePickerButton
               id={IDS.logoFiles}
-              type="file"
               accept="image/*"
               multiple
+              hasFiles={state.logoFiles.length > 0}
+              disabled={isSaving}
               onChange={addFiles("logoFiles")}
               {...errorProps("logoFiles")}
             />
@@ -601,11 +660,12 @@ export function BrandForm({
             label="Font files"
             htmlFor={IDS.fontFiles}
           >
-            <Input
+            <FilePickerButton
               id={IDS.fontFiles}
-              type="file"
               accept=".ttf,.otf,.woff,.woff2"
               multiple
+              hasFiles={state.fontFiles.length > 0}
+              disabled={isSaving}
               onChange={addFiles("fontFiles")}
               {...errorProps("fontFiles")}
             />
@@ -631,10 +691,11 @@ export function BrandForm({
             label="Brand guide"
             htmlFor={IDS.guideFile}
           >
-            <Input
+            <FilePickerButton
               id={IDS.guideFile}
-              type="file"
               accept="application/pdf"
+              hasFiles={state.guideFile !== null}
+              disabled={isSaving}
               onChange={(event) => {
                 const file = event.target.files?.[0] ?? null;
                 event.target.value = "";

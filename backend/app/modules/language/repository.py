@@ -1,3 +1,4 @@
+from sqlalchemy import String, cast
 from sqlmodel import Session, case, col, func, or_, select
 
 from app.modules.language.models import Language
@@ -9,6 +10,25 @@ class LanguageRepository:
 
     def exists(self, glottocode: str) -> bool:
         return self.session.get(Language, glottocode) is not None
+
+    def get_by_iso639_3(self, iso639_3: str) -> Language | None:
+        statement = (
+            select(Language)
+            .where(col(Language.iso639_3) == iso639_3)
+            .order_by(col(Language.glottocode))
+        )
+        return self.session.exec(statement).first()
+
+    def get_first_for_country(self, alpha2_code: str) -> Language | None:
+        statement = (
+            select(Language)
+            .where(cast(col(Language.countries), String).contains(f'"{alpha2_code}"'))
+            .order_by(col(Language.name), col(Language.glottocode))
+        )
+        for language in self.session.exec(statement).all():
+            if alpha2_code in language.countries:
+                return language
+        return None
 
     def list_languages(self, *, skip: int, limit: int) -> tuple[list[Language], int]:
         count = self.session.exec(select(func.count()).select_from(Language)).one()

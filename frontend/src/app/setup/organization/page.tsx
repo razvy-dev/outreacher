@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/buttons/button";
 import { Field } from "@/components/inputs/field";
 import { Input } from "@/components/inputs/input";
@@ -17,7 +17,10 @@ import {
   LanguageMultiSelect,
   type SelectedLanguage,
 } from "@/components/inputs/language-multi-select";
-import { useSaveOrganization } from "@/hooks/use-organization-setup";
+import {
+  useCountryDefaultLanguage,
+  useSaveOrganization,
+} from "@/hooks/use-organization-setup";
 import { ApiError } from "@/lib/api/api-error";
 
 /** The API stores one value per field, so a new pick replaces the old one. */
@@ -30,9 +33,53 @@ export default function OrganizationSetupPage() {
   const [countries, setCountries] = useState<SelectedCountry[]>([]);
   const [languages, setLanguages] = useState<SelectedLanguage[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
+  const autoLanguageRef = useRef<{ countryCode: string; languageCode: string } | null>(
+    null,
+  );
   const router = useRouter();
   const { saveOrganization, organization, isSaving, isSaved } =
     useSaveOrganization();
+
+  const selectedCountryCode = countries[0]?.code ?? null;
+  const defaultLanguageQuery = useCountryDefaultLanguage(selectedCountryCode);
+
+  useEffect(() => {
+    const defaultLanguage = defaultLanguageQuery.data;
+    if (!selectedCountryCode || !defaultLanguage) return;
+    if (
+      autoLanguageRef.current?.countryCode === selectedCountryCode &&
+      autoLanguageRef.current?.languageCode === defaultLanguage.glottocode
+    ) {
+      return;
+    }
+
+    const previousAutoCode = autoLanguageRef.current?.languageCode ?? null;
+    autoLanguageRef.current = {
+      countryCode: selectedCountryCode,
+      languageCode: defaultLanguage.glottocode,
+    };
+
+    const nextOption: SelectedLanguage = {
+      code: defaultLanguage.glottocode,
+      label: defaultLanguage.name,
+    };
+
+    setLanguages((current) => {
+      const remaining = current.filter(
+        (item) =>
+          item.code !== nextOption.code && item.code !== previousAutoCode,
+      );
+      return [nextOption, ...remaining];
+    });
+  }, [selectedCountryCode, defaultLanguageQuery.data]);
+
+  const handleCountriesChange = (value: SelectedCountry[]) => {
+    const nextCountries = keepLast(value);
+    if (nextCountries.length === 0) {
+      autoLanguageRef.current = null;
+    }
+    setCountries(nextCountries);
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -59,7 +106,7 @@ export default function OrganizationSetupPage() {
       return;
     }
     if (languages.length === 0) {
-      setFormError("Select the primary language.");
+      setFormError("Select at least one language.");
       return;
     }
 
@@ -70,6 +117,7 @@ export default function OrganizationSetupPage() {
         industry_code: industries[0].code,
         home_country_code: countries[0].code,
         primary_language_code: languages[0].code,
+        additional_language_codes: languages.slice(1).map((item) => item.code),
       });
       router.push(`/setup/profile/${saved.id}`);
     } catch (error) {
@@ -133,21 +181,25 @@ export default function OrganizationSetupPage() {
           id="org-countries"
           name="countries"
           value={countries}
-          onChange={(value) => setCountries(keepLast(value))}
+          onChange={handleCountriesChange}
         />
       </Field>
 
       <Field
-        label="Primary language"
+        label="Languages"
         htmlFor="org-languages"
       >
         <LanguageMultiSelect
-          placeholder="Select a language"
+          placeholder="Select languages"
           id="org-languages"
           name="languages"
           value={languages}
-          onChange={(value) => setLanguages(keepLast(value))}
+          onChange={setLanguages}
         />
+        <p className="text-xs text-ink-muted">
+          The country&apos;s primary language is selected automatically; you can
+          add other languages as needed.
+        </p>
       </Field>
 
       {formError && (

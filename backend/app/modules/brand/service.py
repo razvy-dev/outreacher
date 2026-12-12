@@ -12,15 +12,14 @@ from app.modules.assets.service import AssetService
 from app.modules.brand.models import Brand
 from app.modules.brand.repository import BrandRepository
 from app.modules.brand.schemas import BrandCreate, BrandPublic
-from app.modules.organization.enums import DeletionState
-from app.modules.organization.repository import OrganizationRepository
+from app.modules.organization.service import OrganizationService
 from app.modules.users.models import User
 
 
 class BrandService:
     def __init__(self, session: Session) -> None:
         self.repository = BrandRepository(session)
-        self.organization_repository = OrganizationRepository(session)
+        self.organization_service = OrganizationService(session)
         self.asset_service = AssetService(session)
 
     async def create(
@@ -32,17 +31,12 @@ class BrandService:
         font_files: list[UploadFile],
         brand_guide_file: UploadFile | None,
     ) -> BrandPublic:
-        organization = self.organization_repository.get_for_user(
-            data.organization_id, current_user.id
+        organization = self.organization_service.resolve_for_user(
+            data.organization_id, current_user
         )
-        if organization is None:
-            raise AppError(404, "organization_not_found", "Organization not found.")
-        if organization.deletion_state != DeletionState.ACTIVE:
-            raise AppError(
-                409, "organization_not_active", "The organization is not active."
-            )
+        organization_id = organization.id
 
-        if self.repository.exists_for_organization(data.organization_id):
+        if self.repository.exists_for_organization(organization_id):
             raise AppError(
                 409,
                 "brand_already_exists",
@@ -54,7 +48,7 @@ class BrandService:
             for file in logo_files:
                 created_assets.append(
                     await self.asset_service.create_upload(
-                        organization_id=data.organization_id,
+                        organization_id=organization_id,
                         current_user=current_user,
                         file=file,
                         kind=AssetKind.LOGO,
@@ -64,7 +58,7 @@ class BrandService:
             for file in font_files:
                 created_assets.append(
                     await self.asset_service.create_upload(
-                        organization_id=data.organization_id,
+                        organization_id=organization_id,
                         current_user=current_user,
                         file=file,
                         kind=AssetKind.FONT,
@@ -75,7 +69,7 @@ class BrandService:
             guide_asset: Asset | None = None
             if brand_guide_file is not None:
                 guide_asset = await self.asset_service.create_upload(
-                    organization_id=data.organization_id,
+                    organization_id=organization_id,
                     current_user=current_user,
                     file=brand_guide_file,
                     kind=AssetKind.BRAND_GUIDE,
@@ -84,7 +78,7 @@ class BrandService:
                 created_assets.append(guide_asset)
 
             brand = Brand(
-                organization_id=data.organization_id,
+                organization_id=organization_id,
                 voice=data.voice,
                 slang_level=data.slang_level,
                 colors=data.colors,

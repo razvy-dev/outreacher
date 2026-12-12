@@ -257,6 +257,40 @@ export function IcpForm({
     });
   };
 
+  const handleGenderChange = (
+    field: "genderFemale" | "genderMale",
+    rawValue: string,
+  ) => {
+    const counterpart =
+      field === "genderFemale" ? "genderMale" : "genderFemale";
+    const parsed = parseOptionalNumber(rawValue, {
+      min: 0,
+      max: 100,
+      integer: false,
+    });
+    if (parsed.value === null || parsed.error) {
+      update({ [field]: rawValue });
+      return;
+    }
+
+    const otherParsed = parseOptionalNumber(state.genderOther, {
+      min: 0,
+      max: 100,
+      integer: false,
+    });
+    const otherValue =
+      otherParsed.value !== null && !otherParsed.error ? otherParsed.value : 0;
+    const remaining = Math.max(
+      0,
+      Math.round((100 - parsed.value - otherValue) * 100) / 100,
+    );
+
+    update({
+      [field]: rawValue,
+      [counterpart]: String(remaining),
+    });
+  };
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isSaving) return;
@@ -396,7 +430,7 @@ export function IcpForm({
                 aria-label="Female share (%)"
                 value={state.genderFemale}
                 onChange={(event) =>
-                  update({ genderFemale: event.target.value })
+                  handleGenderChange("genderFemale", event.target.value)
                 }
                 {...numberProps("gender")}
               />
@@ -410,7 +444,9 @@ export function IcpForm({
                 placeholder="Male"
                 aria-label="Male share (%)"
                 value={state.genderMale}
-                onChange={(event) => update({ genderMale: event.target.value })}
+                onChange={(event) =>
+                  handleGenderChange("genderMale", event.target.value)
+                }
                 {...numberProps("gender")}
               />
               <Input

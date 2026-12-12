@@ -19,6 +19,14 @@ class LanguageService:
             query=query.strip(), skip=skip, limit=limit
         )
 
+    def get_by_iso639_3(self, iso639_3: str) -> Language | None:
+        return self.repository.get_by_iso639_3(iso639_3)
+
+    def get_first_for_country(self, alpha2_code: str) -> Language | None:
+        return self.repository.get_first_for_country(alpha2_code)
+
     def require_exists(self, glottocode: str) -> None:
         if not self.repository.exists(glottocode):
-            raise AppError(422, "invalid_language", "The selected language does not exist.")
+            raise AppError(
+                422, "invalid_language", "The selected language does not exist."
+            )

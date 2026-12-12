@@ -5,6 +5,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { client } from "@/lib/api/client";
 import {
   countriesReadCountriesOptions,
+  countriesReadCountryDefaultLanguageOptions,
   countriesSearchCountriesOptions,
   industriesReadIndustriesOptions,
   industriesSearchIndustriesOptions,
@@ -57,6 +58,18 @@ export function useSaveOrganization() {
     isSaved: mutation.isSuccess,
     reset: mutation.reset,
   };
+}
+
+/** Fetches the primary national language associated with a selected country. */
+export function useCountryDefaultLanguage(countryCode: string | null) {
+  return useQuery({
+    ...countriesReadCountryDefaultLanguageOptions({
+      client,
+      path: { alpha2_code: countryCode ?? "" },
+    }),
+    enabled: Boolean(countryCode),
+    staleTime: Infinity,
+  });
 }
 
 /** Read-only API interactions (list + search) used by the setup pickers. */

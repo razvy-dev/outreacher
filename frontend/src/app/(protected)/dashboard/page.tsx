@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCurrentUser, useLogout } from "@/hooks/use-auth";
 import { Button } from "@/components/buttons/button";
@@ -23,14 +24,26 @@ export default function DashboardPage() {
       <div className="mx-auto max-w-4xl space-y-6">
         <h1 className="text-3xl font-semibold">Your account</h1>
         <p className="text-ink-secondary">Signed in as {user?.email}.</p>
-        <form onSubmit={onSubmit} className="space-y-3">
-          <Button type="submit" variant="secondary" disabled={logout.isPending}>
-            {logout.isPending ? "Signing out…" : "Sign out"}
-          </Button>
-          {logout.isError && (
-            <p role="alert">Unable to sign out. Please try again.</p>
-          )}
-        </form>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/dashboard/product/add"
+            className="ui-button ui-button-primary"
+          >
+            Add product
+          </Link>
+          <form onSubmit={onSubmit}>
+            <Button
+              type="submit"
+              variant="secondary"
+              disabled={logout.isPending}
+            >
+              {logout.isPending ? "Signing out…" : "Sign out"}
+            </Button>
+          </form>
+        </div>
+        {logout.isError && (
+          <p role="alert">Unable to sign out. Please try again.</p>
+        )}
       </div>
     </main>
   );

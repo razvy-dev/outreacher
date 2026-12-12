@@ -8,8 +8,7 @@ from app.modules.assets.schemas import AssetPublic
 from app.modules.brand.enums import SlangLevel
 
 
-class BrandCreate(SQLModel):
-    organization_id: uuid.UUID
+class BrandFields(SQLModel):
     voice: dict[str, Any] | None = None
     slang_level: SlangLevel | None = None
     colors: list[dict[str, str]] = PydanticField(default_factory=list)
@@ -17,8 +16,13 @@ class BrandCreate(SQLModel):
     visual_style: str | None = None
 
 
-class BrandPublic(BrandCreate):
+class BrandCreate(BrandFields):
+    organization_id: uuid.UUID | None = None
+
+
+class BrandPublic(BrandFields):
     id: uuid.UUID
+    organization_id: uuid.UUID
     logo_asset_ids: list[uuid.UUID]
     brand_guide_asset_id: uuid.UUID | None
     assets: list[AssetPublic]

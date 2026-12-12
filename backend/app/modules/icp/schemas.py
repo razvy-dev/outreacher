@@ -40,7 +40,7 @@ class ICPFields(SQLModel):
 
 
 class ICPCreate(ICPFields):
-    organization_id: uuid.UUID
+    organization_id: uuid.UUID | None = None
 
 
 class ICPUpdate(SQLModel):

@@ -95,9 +95,7 @@ export default function IcpSetupPage() {
     <IcpForm
       organizationName={organization.data.name}
       isSaving={isSaving}
-      onSubmit={(payload) =>
-        saveIcp({ ...payload, organization_id: organizationId })
-      }
+      onSubmit={(payload) => saveIcp(payload)}
     />
   );
 }
