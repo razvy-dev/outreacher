@@ -33,6 +33,26 @@ export const zErrorResponse = z.object({
 });
 
 /**
+ * IndustryPublic
+ */
+export const zIndustryPublic = z.object({
+    code: z.string(),
+    label: z.string(),
+    level: z.string(),
+    parent_code: z.string().nullable(),
+    revision: z.int(),
+    language: z.string()
+});
+
+/**
+ * IndustriesPublic
+ */
+export const zIndustriesPublic = z.object({
+    data: z.array(zIndustryPublic),
+    count: z.int()
+});
+
+/**
  * Message
  */
 export const zMessage = z.object({
@@ -239,3 +259,24 @@ export const zUsersUpdateUserResponse = zUserPublic;
  * Successful Response
  */
 export const zUtilsHealthCheckResponse = z.boolean();
+
+export const zIndustriesReadIndustriesQuery = z.object({
+    skip: z.int().gte(0).optional().default(0),
+    limit: z.int().gte(1).lte(200).optional().default(100)
+});
+
+/**
+ * Successful Response
+ */
+export const zIndustriesReadIndustriesResponse = zIndustriesPublic;
+
+export const zIndustriesSearchIndustriesQuery = z.object({
+    q: z.string().min(1).max(255).regex(/.*\S.*/),
+    skip: z.int().gte(0).optional().default(0),
+    limit: z.int().gte(1).lte(200).optional().default(100)
+});
+
+/**
+ * Successful Response
+ */
+export const zIndustriesSearchIndustriesResponse = zIndustriesPublic;

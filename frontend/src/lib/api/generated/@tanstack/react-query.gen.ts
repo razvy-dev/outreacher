@@ -3,8 +3,8 @@
 import { queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { loginLoginAccessToken, loginLogout, loginRecoverPassword, loginRecoverPasswordHtmlContent, loginResetPassword, loginTestToken, type Options, usersCreateUser, usersDeleteUser, usersDeleteUserMe, usersReadUserById, usersReadUserMe, usersReadUsers, usersRegisterUser, usersUpdatePasswordMe, usersUpdateUser, usersUpdateUserMe, utilsHealthCheck } from '../sdk.gen';
-import type { LoginLoginAccessTokenData, LoginLoginAccessTokenError, LoginLoginAccessTokenResponse, LoginLogoutData, LoginLogoutError, LoginLogoutResponse, LoginRecoverPasswordData, LoginRecoverPasswordError, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentError, LoginRecoverPasswordHtmlContentResponse, LoginRecoverPasswordResponse, LoginResetPasswordData, LoginResetPasswordError, LoginResetPasswordResponse, LoginTestTokenData, LoginTestTokenError, LoginTestTokenResponse, UsersCreateUserData, UsersCreateUserError, UsersCreateUserResponse, UsersDeleteUserData, UsersDeleteUserError, UsersDeleteUserMeData, UsersDeleteUserMeError, UsersDeleteUserMeResponse, UsersDeleteUserResponse, UsersReadUserByIdData, UsersReadUserByIdError, UsersReadUserByIdResponse, UsersReadUserMeData, UsersReadUserMeError, UsersReadUserMeResponse, UsersReadUsersData, UsersReadUsersError, UsersReadUsersResponse, UsersRegisterUserData, UsersRegisterUserError, UsersRegisterUserResponse, UsersUpdatePasswordMeData, UsersUpdatePasswordMeError, UsersUpdatePasswordMeResponse, UsersUpdateUserData, UsersUpdateUserError, UsersUpdateUserMeData, UsersUpdateUserMeError, UsersUpdateUserMeResponse, UsersUpdateUserResponse, UtilsHealthCheckData, UtilsHealthCheckError, UtilsHealthCheckResponse } from '../types.gen';
+import { industriesReadIndustries, industriesSearchIndustries, loginLoginAccessToken, loginLogout, loginRecoverPassword, loginRecoverPasswordHtmlContent, loginResetPassword, loginTestToken, type Options, usersCreateUser, usersDeleteUser, usersDeleteUserMe, usersReadUserById, usersReadUserMe, usersReadUsers, usersRegisterUser, usersUpdatePasswordMe, usersUpdateUser, usersUpdateUserMe, utilsHealthCheck } from '../sdk.gen';
+import type { IndustriesReadIndustriesData, IndustriesReadIndustriesError, IndustriesReadIndustriesResponse, IndustriesSearchIndustriesData, IndustriesSearchIndustriesError, IndustriesSearchIndustriesResponse, LoginLoginAccessTokenData, LoginLoginAccessTokenError, LoginLoginAccessTokenResponse, LoginLogoutData, LoginLogoutError, LoginLogoutResponse, LoginRecoverPasswordData, LoginRecoverPasswordError, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentError, LoginRecoverPasswordHtmlContentResponse, LoginRecoverPasswordResponse, LoginResetPasswordData, LoginResetPasswordError, LoginResetPasswordResponse, LoginTestTokenData, LoginTestTokenError, LoginTestTokenResponse, UsersCreateUserData, UsersCreateUserError, UsersCreateUserResponse, UsersDeleteUserData, UsersDeleteUserError, UsersDeleteUserMeData, UsersDeleteUserMeError, UsersDeleteUserMeResponse, UsersDeleteUserResponse, UsersReadUserByIdData, UsersReadUserByIdError, UsersReadUserByIdResponse, UsersReadUserMeData, UsersReadUserMeError, UsersReadUserMeResponse, UsersReadUsersData, UsersReadUsersError, UsersReadUsersResponse, UsersRegisterUserData, UsersRegisterUserError, UsersRegisterUserResponse, UsersUpdatePasswordMeData, UsersUpdatePasswordMeError, UsersUpdatePasswordMeResponse, UsersUpdateUserData, UsersUpdateUserError, UsersUpdateUserMeData, UsersUpdateUserMeError, UsersUpdateUserMeResponse, UsersUpdateUserResponse, UtilsHealthCheckData, UtilsHealthCheckError, UtilsHealthCheckResponse } from '../types.gen';
 
 /**
  * Login Access Token
@@ -330,4 +330,40 @@ export const utilsHealthCheckOptions = (options?: Options<UtilsHealthCheckData>)
         return data;
     },
     queryKey: utilsHealthCheckQueryKey(options)
+});
+
+export const industriesReadIndustriesQueryKey = (options?: Options<IndustriesReadIndustriesData>) => createQueryKey('industriesReadIndustries', options, false, ['industries']);
+
+/**
+ * Read Industries
+ */
+export const industriesReadIndustriesOptions = (options?: Options<IndustriesReadIndustriesData>) => queryOptions<IndustriesReadIndustriesResponse, IndustriesReadIndustriesError, IndustriesReadIndustriesResponse, ReturnType<typeof industriesReadIndustriesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await industriesReadIndustries({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: industriesReadIndustriesQueryKey(options)
+});
+
+export const industriesSearchIndustriesQueryKey = (options: Options<IndustriesSearchIndustriesData>) => createQueryKey('industriesSearchIndustries', options, false, ['industries']);
+
+/**
+ * Search Industries
+ */
+export const industriesSearchIndustriesOptions = (options: Options<IndustriesSearchIndustriesData>) => queryOptions<IndustriesSearchIndustriesResponse, IndustriesSearchIndustriesError, IndustriesSearchIndustriesResponse, ReturnType<typeof industriesSearchIndustriesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await industriesSearchIndustries({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: industriesSearchIndustriesQueryKey(options)
 });
