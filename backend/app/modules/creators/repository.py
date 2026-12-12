@@ -41,5 +41,9 @@ class CreatorRepository:
             )
         ).first()
 
+    def delete(self, creator: Creator) -> None:
+        self.session.delete(creator)
+        self.session.commit()
+
     def rollback(self) -> None:
         self.session.rollback()

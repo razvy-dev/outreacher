@@ -89,3 +89,127 @@
 - `CreatorUpdate` allows updating `external_id`/`username`/`platform` indirectly only via `CreatorCreate`; update schema deliberately excludes those identity fields.
 - No tests written per AGENTS.md ("Do not write automated tests for implementation tasks").
 
+---
+
+# 2026-12-12 — Creator search: correct working endpoints (fix)
+
+- Contributor: razvan
+
+## What changed and why
+
+The original implementation hit `instagram.com/web/search/topsearch/` and `tiktok.com/api/search/user/full/`. Research and live testing showed **both are dead for anonymous use**:
+
+- Instagram `topsearch` / `api/v1/users/search` / `api/v1/fbsearch/*` → all 404 (app-shell HTML). GraphQL `PolarisSearchBoxRefetchableQuery` exists but is hard rate-limited without a login session (verified: `{"errors":[{"message":"Rate limit exceeded","code":1675004}]}`).
+- `i.instagram.com/api/v1/users/web_profile_info/` → instant 429 with empty body even with correct `X-IG-App-ID` headers.
+- TikTok `/api/search/user/full/` → 200 with 0-byte body (anti-bot gate). Needs real browser-minted `msToken` + `X-Bogus`/`X-Gnarly` signatures, and even with correct signing, user search is gated for guest identities (per OpenBiliClaw's docs). `/api/user/detail/` returns empty `userInfo` anonymously.
+- Search-engine fallbacks (DuckDuckGo lite/html, Bing, Google) strip profile URLs or serve 202 challenges.
+
+What **works** anonymously (verified end-to-end today):
+- **Instagram**: `GET https://www.instagram.com/{handle}/` HTML → parse `script[type=application/json][data-sjs]` for `xig_user_by_username` — full profile: pk, username, full_name, biography, bio_links, follower_count, following_count, is_verified, is_private, profile_pic_url. Same approach as scrapfly's maintained scraper.
+- **TikTok**: `GET https://www.tiktok.com/@{handle}` HTML → parse `__UNIVERSAL_DATA_FOR_REHYDRATION__` → `__DEFAULT_SCOPE__["webapp.user-detail"].userInfo` — user (id, uniqueId, nickname, verified, signature, bioLink, avatars) + stats (followerCount, followingCount, videoCount, heartCount).
+- Both require a Chrome TLS fingerprint — plain httpx gets 429/empty. Added `curl_cffi>=0.7` as a dependency and use `curl_cffi.requests.AsyncSession(impersonate="chrome")`.
+
+Since anonymous fuzzy search is impossible, **search semantics changed to exact-handle resolution**: the query is normalized (lowercase, strip `@` and spaces) and resolved as a handle on both platforms, with full profile hydration. E.g., "eminem", "Eminem", "@eminem" all resolve.
+
+Also fixed a parsing bug: `xig_user_by_username` **is** the user object directly in current payloads, not a wrapper around `data.user`.
+
+`CreatorSearchResult` schema extended with `following_count`, `posts_count`, `bio_links`, `external_url`, `contact_email` (regex-extracted from bio/signature); `search_and_save_first` now persists all of them.
+
+## Files touched
+
+- `backend/app/modules/creators/service.py` (rewritten fetch layer)
+- `backend/app/modules/creators/schemas.py` (extended `CreatorSearchResult`)
+- `backend/pyproject.toml` (+ `curl_cffi>=0.7` — note: freshly published versions should be vetted, but curl_cffi 0.17.x is a mature release line)
+
+## Checks run
+
+- ruff + mypy clean on `app/modules/creators/`.
+- Live end-to-end inside the backend container, query `eminem`:
+  - `GET /creators/search/?q=eminem` → 200, **both platforms return data**: IG `eminem` (Marshall Mathers, 43.5M followers, verified, 5 bio_links), TikTok `eminem` (10.6M followers, verified, bioLink http://eminem.com).
+  - `POST /creators/search/save-first/?q=eminem&organization_id=…` → 201; DB now has both rows (instagram 43.5M followers, tiktok 10.6M/12 videos).
+
+## Architectural decisions raised to Razvan
+
+1. **Handle-resolution instead of keyword search**: anonymous keyword search no longer exists anywhere. If T45 needs true discovery (find unknown creators by niche/topic), the options are a paid scraper API or login-session cookies — neither implemented. Needs a decision.
+2. **curl_cffi dependency + Chrome TLS impersonation**: required by both platforms; it impersonates a browser at TLS level. Flagging since it is deliberately evading bot detection — fine for a hackathon demo, questionable for production.
+3. **Rate limiting**: these HTML endpoints will throttle aggressive use; no backoff/caching layer yet. A `last_fetched_at` refresh policy should be designed when hydration becomes part of T45's pipeline.
+
+## Limitations
+
+- No fuzzy/keyword discovery: only exact handles resolve.
+- `posts_count` is null for Instagram (the payload's `all_media_count` is null even though posts exist — the field appears depopulated in current payloads); TikTok provides real `videoCount`.
+- No email for eminem in either bio (expected — public contact extraction only works when the creator publishes one).
+
+
+
+---
+
+# 2026-12-12 — Influencers dashboard screen
+
+- Contributor: razvan
+
+## What changed and why
+
+- New dashboard screen `/dashboard/creators` listing every creator an organization owns, with a sidebar entry "Influencers" (UsersRound icon).
+- Org selection follows the settings pattern: `?org=` query param, falls back to the first organization; a CustomSelect appears when the user owns multiple orgs.
+- Each creator card shows avatar (with initials fallback), display name + verified badge, `@username · platform`, compact follower/following/post counts, public contact email (mailto link, or "No public email"), and a "View profile" external link. Loading skeletons, load-error retry, and empty state included.
+
+## Files touched
+
+- `frontend/src/app/(protected)/dashboard/creators/page.tsx` (new, thin route + Suspense)
+- `frontend/src/components/creators/creators-view.tsx` (new)
+- `frontend/src/components/creators/creator-card.tsx` (new)
+- `frontend/src/hooks/use-creators.ts` (new, wraps generated `creatorsListCreatorsOptions`)
+- `frontend/src/components/dashboard/sidebar.tsx` (nav entry)
+
+## Checks run
+
+- `npx tsc --noEmit` — clean; `npm run lint` — clean.
+- Playwright end-to-end on the running stack: logged in, completed onboarding for the test org (created one ICP via API — org was previously stuck at the ICP step), navigated to `/dashboard/creators?org=cd9eb07c…`. Both eminem rows render with live data: TikTok 10.6M followers/12 videos, Instagram 43.5M followers, verified badges, profile links. Screenshot at `output/playwright/creators-screen.png`.
+
+## Notes
+
+- Frontend already had up-to-date generated client operations (`creatorsListCreatorsOptions` etc.) — no regeneration needed.
+- Org switching is read-only navigation here; no deep-link per-creator page yet.
+
+---
+
+# 2026-12-12 — Creator delete endpoint + influencer add/edit/delete UI
+
+- Contributor: razvan
+
+## What changed and why
+
+Backend:
+- New `DELETE /api/v1/creators/{creator_id}?organization_id=` endpoint (204), org-scoped with the same ownership checks as get/patch. Repository gained `delete()`. Client regenerated with `npm run api:generate` (backend exposed on host :8000).
+
+Frontend — full CRUD on `/dashboard/creators`:
+- **Add with preview** (`AddCreatorPanel`): "Add influencer" opens a panel; the user types a handle, clicks "Look up", and sees the live platform data (display name, verified, followers, bio, public email) for Instagram and TikTok **before** confirming. Confirm calls `search/save-first`, which persists both platform profiles; success flash "Influencer added." Not-found and API errors are shown inline.
+- **Edit** (`CreatorEditForm`): pencil toggles an inline React Hook Form + zod editor for display name, contact email/phone, external URL, bio. Saves through `creatorsUpdateCreator`; success flash.
+- **Delete**: trash toggles an inline `alertdialog` confirm; "Remove" calls the new DELETE endpoint; success flash.
+- Mutations invalidate the creators list query key; all forms use React Hook Form + zodResolver per project convention.
+
+## Files touched
+
+- `backend/app/modules/creators/repository.py`, `service.py`, `router.py` (delete)
+- `frontend/src/lib/api/generated/*` (regenerated, includes `creatorsDeleteCreatorMutation`)
+- `frontend/src/hooks/use-creators.ts` (rewritten: list, preview, add, update, delete hooks)
+- `frontend/src/components/creators/add-creator-panel.tsx` (new)
+- `frontend/src/components/creators/creator-edit-form.tsx` (new)
+- `frontend/src/components/creators/creator-card.tsx` (edit/delete actions, bio line, confirm dialog)
+- `frontend/src/components/creators/creators-view.tsx` (add panel wiring, mutation handlers, success flash)
+
+## Checks run
+
+- Backend: ruff + mypy clean; live API test: create → DELETE 204 → GET 404.
+- Frontend: `tsc --noEmit` clean, `eslint` clean.
+- Playwright end-to-end, all on the running stack:
+  - Add: typed `cristiano` → preview showed "Cristiano Ronaldo · @cristiano · instagram · 679.4M followers" → confirm → card appeared with "Influencer added." flash.
+  - Edit: set contact email → mailto link rendered, "Influencer updated."
+  - Delete: confirm dialog → card removed, "Influencer removed."
+  - Test rows cleaned up afterwards (cristiano deleted through the UI).
+
+## Limitations
+
+- Preview lookup is exact-handle only (platform constraint documented earlier).
+- Duplicate add of an existing creator surfaces the backend 409 message inline.

@@ -9,6 +9,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  UsersRound,
   type LucideIcon,
 } from "lucide-react";
 
@@ -79,6 +80,13 @@ export function Sidebar() {
           label="New campaign"
           icon={Megaphone}
           active={pathname.startsWith("/dashboard/campaigns")}
+          expanded={expanded}
+        />
+        <NavLink
+          href="/dashboard/creators"
+          label="Influencers"
+          icon={UsersRound}
+          active={pathname.startsWith("/dashboard/creators")}
           expanded={expanded}
         />
       </nav>

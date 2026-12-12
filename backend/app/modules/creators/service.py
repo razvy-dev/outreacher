@@ -125,6 +125,18 @@ class CreatorService:
         saved = self.repository.save(creator)
         return self._to_public(saved)
 
+    def delete(
+        self,
+        creator_id: uuid.UUID,
+        organization_id: uuid.UUID,
+        current_user: User,
+    ) -> None:
+        self._get_active_organization(organization_id, current_user)
+        creator = self.repository.get(creator_id)
+        if creator is None or creator.organization_id != organization_id:
+            raise AppError(404, "creator_not_found", "Creator not found.")
+        self.repository.delete(creator)
+
     # ------------------------------------------------------------------
     # External no-auth search
     # ------------------------------------------------------------------

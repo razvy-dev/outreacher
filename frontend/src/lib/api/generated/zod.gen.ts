@@ -161,6 +161,16 @@ export const zDiscoveryChannel = z.enum([
 ]);
 
 /**
+ * EmbeddingsRefreshResult
+ */
+export const zEmbeddingsRefreshResult = z.object({
+    refreshed: z.int(),
+    skipped: z.int(),
+    model: z.string(),
+    dimensions: z.int()
+});
+
+/**
  * ErrorDetail
  */
 export const zErrorDetail = z.object({
@@ -208,6 +218,61 @@ export const zIndustryPublic = z.object({
 export const zIndustriesPublic = z.object({
     data: z.array(zIndustryPublic),
     count: z.int()
+});
+
+/**
+ * InterestMatchCandidate
+ */
+export const zInterestMatchCandidate = z.object({
+    entity_id: z.uuid(),
+    canonical_name: z.string(),
+    role_id: z.uuid(),
+    country_code: z.string(),
+    same_entity: z.boolean(),
+    match_kind: z.enum(['same_entity', 'analog']),
+    exact_alias: z.string().nullable(),
+    role_similarity: z.number(),
+    score: z.number(),
+    selected: z.boolean(),
+    missing_components: z.array(z.enum(['audience', 'seasonality'])),
+    evidence_ids: z.array(z.string()),
+    reason: z.string()
+});
+
+/**
+ * InterestMatchRequest
+ */
+export const zInterestMatchRequest = z.object({
+    source_entity_id: z.uuid(),
+    source_country_code: z.string().length(2),
+    target_country_code: z.string().length(2),
+    limit: z.int().gte(1).lte(10).optional().default(5)
+});
+
+/**
+ * InterestMatchSource
+ */
+export const zInterestMatchSource = z.object({
+    entity_id: z.uuid(),
+    canonical_name: z.string(),
+    country_code: z.string(),
+    role_id: z.uuid()
+});
+
+/**
+ * InterestMatchResult
+ */
+export const zInterestMatchResult = z.object({
+    source: zInterestMatchSource,
+    target_country_code: z.string(),
+    scoring_version: z.string(),
+    embedding_model: z.string(),
+    score_mode: z.literal('qualitative'),
+    threshold: z.number(),
+    no_match: z.boolean(),
+    missing_components: z.array(z.enum(['audience', 'seasonality'])),
+    applied_weights: z.record(z.string(), z.number()),
+    candidates: z.array(zInterestMatchCandidate)
 });
 
 /**
@@ -1056,6 +1121,19 @@ export const zCreatorsCreateCreatorBody = zCreatorCreate;
  */
 export const zCreatorsCreateCreatorResponse = zCreatorPublic;
 
+export const zCreatorsDeleteCreatorPath = z.object({
+    creator_id: z.uuid()
+});
+
+export const zCreatorsDeleteCreatorQuery = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCreatorsDeleteCreatorResponse = z.void();
+
 export const zCreatorsGetCreatorPath = z.object({
     creator_id: z.uuid()
 });
@@ -1132,6 +1210,18 @@ export const zIndustriesLookupIndustriesQuery = z.object({
  * Successful Response
  */
 export const zIndustriesLookupIndustriesResponse = zIndustriesPublic;
+
+/**
+ * Successful Response
+ */
+export const zInterestsRefreshRoleEmbeddingsResponse = zEmbeddingsRefreshResult;
+
+export const zInterestsMatchInterestsBody = zInterestMatchRequest;
+
+/**
+ * Successful Response
+ */
+export const zInterestsMatchInterestsResponse = zInterestMatchResult;
 
 export const zIcpsListIcpsQuery = z.object({
     organization_id: z.uuid().nullish()

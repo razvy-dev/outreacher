@@ -8,6 +8,7 @@ from app.modules.creators.router import router as creators_router
 from app.modules.health.router import router as health_router
 from app.modules.icp.router import router as icp_router
 from app.modules.industry.router import router as industry_router
+from app.modules.interests.router import router as interests_router
 from app.modules.language.router import router as language_router
 from app.modules.market.router import router as market_router
 from app.modules.onboarding.router import router as onboarding_router
@@ -30,6 +31,7 @@ api_router.include_router(health_router)
 api_router.include_router(country_router)
 api_router.include_router(creators_router)
 api_router.include_router(industry_router)
+api_router.include_router(interests_router)
 api_router.include_router(icp_router)
 api_router.include_router(language_router)
 api_router.include_router(market_router)

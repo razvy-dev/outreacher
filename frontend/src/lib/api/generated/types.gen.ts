@@ -664,6 +664,28 @@ export type DeletionState = 'active' | 'deletion_requested' | 'purging' | 'delet
 export type DiscoveryChannel = 'social_media' | 'search' | 'friends' | 'creators' | 'events' | 'other';
 
 /**
+ * EmbeddingsRefreshResult
+ */
+export type EmbeddingsRefreshResult = {
+    /**
+     * Refreshed
+     */
+    refreshed: number;
+    /**
+     * Skipped
+     */
+    skipped: number;
+    /**
+     * Model
+     */
+    model: string;
+    /**
+     * Dimensions
+     */
+    dimensions: number;
+};
+
+/**
  * ErrorDetail
  */
 export type ErrorDetail = {
@@ -966,6 +988,153 @@ export type IndustryPublic = {
      * Language
      */
     language: string;
+};
+
+/**
+ * InterestMatchCandidate
+ */
+export type InterestMatchCandidate = {
+    /**
+     * Entity Id
+     */
+    entity_id: string;
+    /**
+     * Canonical Name
+     */
+    canonical_name: string;
+    /**
+     * Role Id
+     */
+    role_id: string;
+    /**
+     * Country Code
+     */
+    country_code: string;
+    /**
+     * Same Entity
+     */
+    same_entity: boolean;
+    /**
+     * Match Kind
+     */
+    match_kind: 'same_entity' | 'analog';
+    /**
+     * Exact Alias
+     */
+    exact_alias: string | null;
+    /**
+     * Role Similarity
+     */
+    role_similarity: number;
+    /**
+     * Score
+     */
+    score: number;
+    /**
+     * Selected
+     */
+    selected: boolean;
+    /**
+     * Missing Components
+     */
+    missing_components: Array<'audience' | 'seasonality'>;
+    /**
+     * Evidence Ids
+     */
+    evidence_ids: Array<string>;
+    /**
+     * Reason
+     */
+    reason: string;
+};
+
+/**
+ * InterestMatchRequest
+ */
+export type InterestMatchRequest = {
+    /**
+     * Source Entity Id
+     */
+    source_entity_id: string;
+    /**
+     * Source Country Code
+     */
+    source_country_code: string;
+    /**
+     * Target Country Code
+     */
+    target_country_code: string;
+    /**
+     * Limit
+     */
+    limit?: number;
+};
+
+/**
+ * InterestMatchResult
+ */
+export type InterestMatchResult = {
+    source: InterestMatchSource;
+    /**
+     * Target Country Code
+     */
+    target_country_code: string;
+    /**
+     * Scoring Version
+     */
+    scoring_version: string;
+    /**
+     * Embedding Model
+     */
+    embedding_model: string;
+    /**
+     * Score Mode
+     */
+    score_mode: 'qualitative';
+    /**
+     * Threshold
+     */
+    threshold: number;
+    /**
+     * No Match
+     */
+    no_match: boolean;
+    /**
+     * Missing Components
+     */
+    missing_components: Array<'audience' | 'seasonality'>;
+    /**
+     * Applied Weights
+     */
+    applied_weights: {
+        [key: string]: number;
+    };
+    /**
+     * Candidates
+     */
+    candidates: Array<InterestMatchCandidate>;
+};
+
+/**
+ * InterestMatchSource
+ */
+export type InterestMatchSource = {
+    /**
+     * Entity Id
+     */
+    entity_id: string;
+    /**
+     * Canonical Name
+     */
+    canonical_name: string;
+    /**
+     * Country Code
+     */
+    country_code: string;
+    /**
+     * Role Id
+     */
+    role_id: string;
 };
 
 /**
@@ -3655,6 +3824,77 @@ export type CreatorsCreateCreatorResponses = {
 
 export type CreatorsCreateCreatorResponse = CreatorsCreateCreatorResponses[keyof CreatorsCreateCreatorResponses];
 
+export type CreatorsDeleteCreatorData = {
+    body?: never;
+    path: {
+        /**
+         * Creator Id
+         */
+        creator_id: string;
+    };
+    query: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    url: '/api/v1/creators/{creator_id}';
+};
+
+export type CreatorsDeleteCreatorErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreatorsDeleteCreatorError = CreatorsDeleteCreatorErrors[keyof CreatorsDeleteCreatorErrors];
+
+export type CreatorsDeleteCreatorResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type CreatorsDeleteCreatorResponse = CreatorsDeleteCreatorResponses[keyof CreatorsDeleteCreatorResponses];
+
 export type CreatorsGetCreatorData = {
     body?: never;
     path: {
@@ -4142,6 +4382,128 @@ export type IndustriesLookupIndustriesResponses = {
 };
 
 export type IndustriesLookupIndustriesResponse = IndustriesLookupIndustriesResponses[keyof IndustriesLookupIndustriesResponses];
+
+export type InterestsRefreshRoleEmbeddingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/interests/roles/embeddings/refresh';
+};
+
+export type InterestsRefreshRoleEmbeddingsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type InterestsRefreshRoleEmbeddingsError = InterestsRefreshRoleEmbeddingsErrors[keyof InterestsRefreshRoleEmbeddingsErrors];
+
+export type InterestsRefreshRoleEmbeddingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: EmbeddingsRefreshResult;
+};
+
+export type InterestsRefreshRoleEmbeddingsResponse = InterestsRefreshRoleEmbeddingsResponses[keyof InterestsRefreshRoleEmbeddingsResponses];
+
+export type InterestsMatchInterestsData = {
+    body: InterestMatchRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/interests/match';
+};
+
+export type InterestsMatchInterestsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type InterestsMatchInterestsError = InterestsMatchInterestsErrors[keyof InterestsMatchInterestsErrors];
+
+export type InterestsMatchInterestsResponses = {
+    /**
+     * Successful Response
+     */
+    200: InterestMatchResult;
+};
+
+export type InterestsMatchInterestsResponse = InterestsMatchInterestsResponses[keyof InterestsMatchInterestsResponses];
 
 export type IcpsListIcpsData = {
     body?: never;

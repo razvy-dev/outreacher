@@ -55,6 +55,16 @@ def update_creator(
     )
 
 
+@router.delete("/{creator_id}", status_code=204)
+def delete_creator(
+    session: SessionDep,
+    current_user: CurrentUser,
+    creator_id: uuid.UUID,
+    organization_id: uuid.UUID = Query(...),
+) -> None:
+    CreatorService(session).delete(creator_id, organization_id, current_user)
+
+
 @router.get("/search/", response_model=CreatorSearchResponse)
 async def search_creators(
     session: SessionDep,
