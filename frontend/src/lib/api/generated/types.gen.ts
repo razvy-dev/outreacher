@@ -79,6 +79,16 @@ export type CountryPublic = {
 };
 
 /**
+ * DeletionState
+ */
+export type DeletionState = 'active' | 'deletion_requested' | 'purging' | 'deleted';
+
+/**
+ * DiscoveryChannel
+ */
+export type DiscoveryChannel = 'social_media' | 'search' | 'friends' | 'creators' | 'events' | 'other';
+
+/**
  * ErrorDetail
  */
 export type ErrorDetail = {
@@ -112,6 +122,211 @@ export type ErrorResponse = {
      * Details
      */
     details?: Array<ErrorDetail>;
+};
+
+/**
+ * GroupType
+ */
+export type GroupType = 'friends' | 'couple' | 'family' | 'solo' | 'other' | 'unknown';
+
+/**
+ * ICPCreate
+ */
+export type IcpCreate = {
+    /**
+     * Age Min
+     */
+    age_min?: number | null;
+    /**
+     * Age Max
+     */
+    age_max?: number | null;
+    /**
+     * Minors Share
+     */
+    minors_share?: number | null;
+    /**
+     * Gender Split
+     */
+    gender_split?: {
+        [key: string]: number;
+    } | null;
+    purchasing_power?: PurchasingPower;
+    payer?: Payer;
+    /**
+     * Group Types
+     */
+    group_types?: Array<GroupType>;
+    /**
+     * Motivations
+     */
+    motivations?: Array<string>;
+    /**
+     * Pain Points
+     */
+    pain_points?: Array<string>;
+    /**
+     * Interests
+     */
+    interests?: Array<string>;
+    /**
+     * Platforms
+     */
+    platforms?: Array<Platform>;
+    /**
+     * Discovery Channels
+     */
+    discovery_channels?: Array<DiscoveryChannel>;
+    /**
+     * Language Glottocodes
+     */
+    language_glottocodes?: Array<string>;
+    /**
+     * Occupation Codes
+     */
+    occupation_codes?: Array<string>;
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+};
+
+/**
+ * ICPPublic
+ */
+export type IcpPublic = {
+    /**
+     * Age Min
+     */
+    age_min?: number | null;
+    /**
+     * Age Max
+     */
+    age_max?: number | null;
+    /**
+     * Minors Share
+     */
+    minors_share?: number | null;
+    /**
+     * Gender Split
+     */
+    gender_split?: {
+        [key: string]: number;
+    } | null;
+    purchasing_power?: PurchasingPower;
+    payer?: Payer;
+    /**
+     * Group Types
+     */
+    group_types?: Array<GroupType>;
+    /**
+     * Motivations
+     */
+    motivations?: Array<string>;
+    /**
+     * Pain Points
+     */
+    pain_points?: Array<string>;
+    /**
+     * Interests
+     */
+    interests?: Array<string>;
+    /**
+     * Platforms
+     */
+    platforms?: Array<Platform>;
+    /**
+     * Discovery Channels
+     */
+    discovery_channels?: Array<DiscoveryChannel>;
+    /**
+     * Language Glottocodes
+     */
+    language_glottocodes?: Array<string>;
+    /**
+     * Occupation Codes
+     */
+    occupation_codes?: Array<string>;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+};
+
+/**
+ * ICPSPublic
+ */
+export type IcpsPublic = {
+    /**
+     * Data
+     */
+    data: Array<IcpPublic>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
+ * ICPUpdate
+ */
+export type IcpUpdate = {
+    /**
+     * Age Min
+     */
+    age_min?: number | null;
+    /**
+     * Age Max
+     */
+    age_max?: number | null;
+    /**
+     * Minors Share
+     */
+    minors_share?: number | null;
+    /**
+     * Gender Split
+     */
+    gender_split?: {
+        [key: string]: number;
+    } | null;
+    purchasing_power?: PurchasingPower | null;
+    payer?: Payer | null;
+    /**
+     * Group Types
+     */
+    group_types?: Array<GroupType> | null;
+    /**
+     * Motivations
+     */
+    motivations?: Array<string> | null;
+    /**
+     * Pain Points
+     */
+    pain_points?: Array<string> | null;
+    /**
+     * Interests
+     */
+    interests?: Array<string> | null;
+    /**
+     * Platforms
+     */
+    platforms?: Array<Platform> | null;
+    /**
+     * Discovery Channels
+     */
+    discovery_channels?: Array<DiscoveryChannel> | null;
+    /**
+     * Language Glottocodes
+     */
+    language_glottocodes?: Array<string> | null;
+    /**
+     * Occupation Codes
+     */
+    occupation_codes?: Array<string> | null;
 };
 
 /**
@@ -245,6 +460,122 @@ export type NewPassword = {
      */
     new_password: string;
 };
+
+/**
+ * OnboardingState
+ */
+export type OnboardingState = 'draft' | 'profile_submitted' | 'approved';
+
+/**
+ * OrganizationCreate
+ */
+export type OrganizationCreate = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Website
+     */
+    website: string;
+    /**
+     * Industry Code
+     */
+    industry_code: string;
+    /**
+     * Home Country Code
+     */
+    home_country_code: string;
+    /**
+     * Primary Language Code
+     */
+    primary_language_code: string;
+};
+
+/**
+ * OrganizationPublic
+ */
+export type OrganizationPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * User Id
+     */
+    user_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Website
+     */
+    website: string;
+    /**
+     * Industry Code
+     */
+    industry_code: string;
+    /**
+     * Home Country Code
+     */
+    home_country_code: string;
+    /**
+     * Primary Language Code
+     */
+    primary_language_code: string;
+    onboarding_state: OnboardingState;
+    deletion_state: DeletionState;
+    /**
+     * Created At
+     */
+    created_at?: string | null;
+    /**
+     * Updated At
+     */
+    updated_at?: string | null;
+};
+
+/**
+ * OrganizationUpdate
+ */
+export type OrganizationUpdate = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Website
+     */
+    website?: string | null;
+    /**
+     * Industry Code
+     */
+    industry_code?: string | null;
+    /**
+     * Home Country Code
+     */
+    home_country_code?: string | null;
+    /**
+     * Primary Language Code
+     */
+    primary_language_code?: string | null;
+};
+
+/**
+ * Payer
+ */
+export type Payer = 'self' | 'parents' | 'employer' | 'other' | 'unknown';
+
+/**
+ * Platform
+ */
+export type Platform = 'tiktok' | 'instagram' | 'youtube' | 'facebook' | 'other';
+
+/**
+ * PurchasingPower
+ */
+export type PurchasingPower = 'low' | 'low_medium' | 'medium' | 'medium_high' | 'high' | 'unknown';
 
 /**
  * UpdatePassword
@@ -1497,6 +1828,266 @@ export type IndustriesSearchIndustriesResponses = {
 
 export type IndustriesSearchIndustriesResponse = IndustriesSearchIndustriesResponses[keyof IndustriesSearchIndustriesResponses];
 
+export type IcpsListIcpsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/icps/';
+};
+
+export type IcpsListIcpsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type IcpsListIcpsError = IcpsListIcpsErrors[keyof IcpsListIcpsErrors];
+
+export type IcpsListIcpsResponses = {
+    /**
+     * Successful Response
+     */
+    200: IcpsPublic;
+};
+
+export type IcpsListIcpsResponse = IcpsListIcpsResponses[keyof IcpsListIcpsResponses];
+
+export type IcpsCreateIcpData = {
+    body: IcpCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/icps/';
+};
+
+export type IcpsCreateIcpErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type IcpsCreateIcpError = IcpsCreateIcpErrors[keyof IcpsCreateIcpErrors];
+
+export type IcpsCreateIcpResponses = {
+    /**
+     * Successful Response
+     */
+    201: IcpPublic;
+};
+
+export type IcpsCreateIcpResponse = IcpsCreateIcpResponses[keyof IcpsCreateIcpResponses];
+
+export type IcpsDeleteIcpData = {
+    body?: never;
+    path: {
+        /**
+         * Icp Id
+         */
+        icp_id: string;
+    };
+    query?: never;
+    url: '/api/v1/icps/{icp_id}';
+};
+
+export type IcpsDeleteIcpErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type IcpsDeleteIcpError = IcpsDeleteIcpErrors[keyof IcpsDeleteIcpErrors];
+
+export type IcpsDeleteIcpResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type IcpsDeleteIcpResponse = IcpsDeleteIcpResponses[keyof IcpsDeleteIcpResponses];
+
+export type IcpsGetIcpData = {
+    body?: never;
+    path: {
+        /**
+         * Icp Id
+         */
+        icp_id: string;
+    };
+    query?: never;
+    url: '/api/v1/icps/{icp_id}';
+};
+
+export type IcpsGetIcpErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type IcpsGetIcpError = IcpsGetIcpErrors[keyof IcpsGetIcpErrors];
+
+export type IcpsGetIcpResponses = {
+    /**
+     * Successful Response
+     */
+    200: IcpPublic;
+};
+
+export type IcpsGetIcpResponse = IcpsGetIcpResponses[keyof IcpsGetIcpResponses];
+
+export type IcpsUpdateIcpData = {
+    body: IcpUpdate;
+    path: {
+        /**
+         * Icp Id
+         */
+        icp_id: string;
+    };
+    query?: never;
+    url: '/api/v1/icps/{icp_id}';
+};
+
+export type IcpsUpdateIcpErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type IcpsUpdateIcpError = IcpsUpdateIcpErrors[keyof IcpsUpdateIcpErrors];
+
+export type IcpsUpdateIcpResponses = {
+    /**
+     * Successful Response
+     */
+    200: IcpPublic;
+};
+
+export type IcpsUpdateIcpResponse = IcpsUpdateIcpResponses[keyof IcpsUpdateIcpResponses];
+
 export type LanguagesReadLanguagesData = {
     body?: never;
     path?: never;
@@ -1616,3 +2207,214 @@ export type LanguagesSearchLanguagesResponses = {
 };
 
 export type LanguagesSearchLanguagesResponse = LanguagesSearchLanguagesResponses[keyof LanguagesSearchLanguagesResponses];
+
+export type OrganizationsDeleteOrganizationData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/v1/organizations/{organization_id}';
+};
+
+export type OrganizationsDeleteOrganizationErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type OrganizationsDeleteOrganizationError = OrganizationsDeleteOrganizationErrors[keyof OrganizationsDeleteOrganizationErrors];
+
+export type OrganizationsDeleteOrganizationResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type OrganizationsDeleteOrganizationResponse = OrganizationsDeleteOrganizationResponses[keyof OrganizationsDeleteOrganizationResponses];
+
+export type OrganizationsGetOrganizationData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/v1/organizations/{organization_id}';
+};
+
+export type OrganizationsGetOrganizationErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type OrganizationsGetOrganizationError = OrganizationsGetOrganizationErrors[keyof OrganizationsGetOrganizationErrors];
+
+export type OrganizationsGetOrganizationResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationPublic;
+};
+
+export type OrganizationsGetOrganizationResponse = OrganizationsGetOrganizationResponses[keyof OrganizationsGetOrganizationResponses];
+
+export type OrganizationsUpdateOrganizationData = {
+    body: OrganizationUpdate;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/v1/organizations/{organization_id}';
+};
+
+export type OrganizationsUpdateOrganizationErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type OrganizationsUpdateOrganizationError = OrganizationsUpdateOrganizationErrors[keyof OrganizationsUpdateOrganizationErrors];
+
+export type OrganizationsUpdateOrganizationResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationPublic;
+};
+
+export type OrganizationsUpdateOrganizationResponse = OrganizationsUpdateOrganizationResponses[keyof OrganizationsUpdateOrganizationResponses];
+
+export type OrganizationsCreateOrganizationData = {
+    body: OrganizationCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/organizations/';
+};
+
+export type OrganizationsCreateOrganizationErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type OrganizationsCreateOrganizationError = OrganizationsCreateOrganizationErrors[keyof OrganizationsCreateOrganizationErrors];
+
+export type OrganizationsCreateOrganizationResponses = {
+    /**
+     * Successful Response
+     */
+    201: OrganizationPublic;
+};
+
+export type OrganizationsCreateOrganizationResponse = OrganizationsCreateOrganizationResponses[keyof OrganizationsCreateOrganizationResponses];

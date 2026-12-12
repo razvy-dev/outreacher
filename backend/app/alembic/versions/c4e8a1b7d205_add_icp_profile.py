@@ -55,7 +55,6 @@ def upgrade() -> None:
         sa.Column("discovery_channels", sa.JSON(), nullable=False),
         sa.ForeignKeyConstraint(["organization_id"], ["organization.id"]),
         sa.PrimaryKeyConstraint("id"),
-        sa.UniqueConstraint("organization_id"),
     )
     op.create_index(op.f("ix_icp_organization_id"), "icp", ["organization_id"])
 

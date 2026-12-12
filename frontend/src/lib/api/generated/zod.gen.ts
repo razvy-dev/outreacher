@@ -35,6 +35,28 @@ export const zCountriesPublic = z.object({
 });
 
 /**
+ * DeletionState
+ */
+export const zDeletionState = z.enum([
+    'active',
+    'deletion_requested',
+    'purging',
+    'deleted'
+]);
+
+/**
+ * DiscoveryChannel
+ */
+export const zDiscoveryChannel = z.enum([
+    'social_media',
+    'search',
+    'friends',
+    'creators',
+    'events',
+    'other'
+]);
+
+/**
  * ErrorDetail
  */
 export const zErrorDetail = z.object({
@@ -51,6 +73,18 @@ export const zErrorResponse = z.object({
     message: z.string(),
     details: z.array(zErrorDetail).optional()
 });
+
+/**
+ * GroupType
+ */
+export const zGroupType = z.enum([
+    'friends',
+    'couple',
+    'family',
+    'solo',
+    'other',
+    'unknown'
+]);
 
 /**
  * IndustryPublic
@@ -110,6 +144,159 @@ export const zMessage = z.object({
 export const zNewPassword = z.object({
     token: z.string(),
     new_password: z.string().min(8).max(128)
+});
+
+/**
+ * OnboardingState
+ */
+export const zOnboardingState = z.enum([
+    'draft',
+    'profile_submitted',
+    'approved'
+]);
+
+/**
+ * OrganizationCreate
+ */
+export const zOrganizationCreate = z.object({
+    name: z.string().min(1).max(255),
+    website: z.url().min(1).max(2083),
+    industry_code: z.string().min(1).max(10),
+    home_country_code: z.string().length(2),
+    primary_language_code: z.string().min(1).max(8)
+});
+
+/**
+ * OrganizationPublic
+ */
+export const zOrganizationPublic = z.object({
+    id: z.uuid(),
+    user_id: z.uuid(),
+    name: z.string(),
+    website: z.string(),
+    industry_code: z.string(),
+    home_country_code: z.string(),
+    primary_language_code: z.string(),
+    onboarding_state: zOnboardingState,
+    deletion_state: zDeletionState,
+    created_at: z.iso.datetime().nullish(),
+    updated_at: z.iso.datetime().nullish()
+});
+
+/**
+ * OrganizationUpdate
+ */
+export const zOrganizationUpdate = z.object({
+    name: z.string().min(1).max(255).nullish(),
+    website: z.url().min(1).max(2083).nullish(),
+    industry_code: z.string().min(1).max(10).nullish(),
+    home_country_code: z.string().length(2).nullish(),
+    primary_language_code: z.string().min(1).max(8).nullish()
+});
+
+/**
+ * Payer
+ */
+export const zPayer = z.enum([
+    'self',
+    'parents',
+    'employer',
+    'other',
+    'unknown'
+]);
+
+/**
+ * Platform
+ */
+export const zPlatform = z.enum([
+    'tiktok',
+    'instagram',
+    'youtube',
+    'facebook',
+    'other'
+]);
+
+/**
+ * PurchasingPower
+ */
+export const zPurchasingPower = z.enum([
+    'low',
+    'low_medium',
+    'medium',
+    'medium_high',
+    'high',
+    'unknown'
+]);
+
+/**
+ * ICPCreate
+ */
+export const zIcpCreate = z.object({
+    age_min: z.int().gte(0).lte(120).nullish(),
+    age_max: z.int().gte(0).lte(120).nullish(),
+    minors_share: z.number().gte(0).lte(100).nullish(),
+    gender_split: z.record(z.string(), z.number()).nullish(),
+    purchasing_power: zPurchasingPower.optional().default('unknown'),
+    payer: zPayer.optional().default('unknown'),
+    group_types: z.array(zGroupType).optional(),
+    motivations: z.array(z.string()).optional(),
+    pain_points: z.array(z.string()).optional(),
+    interests: z.array(z.string()).optional(),
+    platforms: z.array(zPlatform).optional(),
+    discovery_channels: z.array(zDiscoveryChannel).optional(),
+    language_glottocodes: z.array(z.string()).optional(),
+    occupation_codes: z.array(z.string()).optional(),
+    organization_id: z.uuid()
+});
+
+/**
+ * ICPPublic
+ */
+export const zIcpPublic = z.object({
+    age_min: z.int().gte(0).lte(120).nullish(),
+    age_max: z.int().gte(0).lte(120).nullish(),
+    minors_share: z.number().gte(0).lte(100).nullish(),
+    gender_split: z.record(z.string(), z.number()).nullish(),
+    purchasing_power: zPurchasingPower.optional().default('unknown'),
+    payer: zPayer.optional().default('unknown'),
+    group_types: z.array(zGroupType).optional(),
+    motivations: z.array(z.string()).optional(),
+    pain_points: z.array(z.string()).optional(),
+    interests: z.array(z.string()).optional(),
+    platforms: z.array(zPlatform).optional(),
+    discovery_channels: z.array(zDiscoveryChannel).optional(),
+    language_glottocodes: z.array(z.string()).optional(),
+    occupation_codes: z.array(z.string()).optional(),
+    id: z.uuid(),
+    organization_id: z.uuid()
+});
+
+/**
+ * ICPSPublic
+ */
+export const zIcpsPublic = z.object({
+    data: z.array(zIcpPublic),
+    count: z.int()
+});
+
+/**
+ * ICPUpdate
+ */
+export const zIcpUpdate = z.object({
+    age_min: z.int().gte(0).lte(120).nullish(),
+    age_max: z.int().gte(0).lte(120).nullish(),
+    minors_share: z.number().gte(0).lte(100).nullish(),
+    gender_split: z.record(z.string(), z.number()).nullish(),
+    purchasing_power: zPurchasingPower.nullish(),
+    payer: zPayer.nullish(),
+    group_types: z.array(zGroupType).nullish(),
+    motivations: z.array(z.string()).nullish(),
+    pain_points: z.array(z.string()).nullish(),
+    interests: z.array(z.string()).nullish(),
+    platforms: z.array(zPlatform).nullish(),
+    discovery_channels: z.array(zDiscoveryChannel).nullish(),
+    language_glottocodes: z.array(z.string()).nullish(),
+    occupation_codes: z.array(z.string()).nullish()
 });
 
 /**
@@ -347,6 +534,47 @@ export const zIndustriesSearchIndustriesQuery = z.object({
  */
 export const zIndustriesSearchIndustriesResponse = zIndustriesPublic;
 
+/**
+ * Successful Response
+ */
+export const zIcpsListIcpsResponse = zIcpsPublic;
+
+export const zIcpsCreateIcpBody = zIcpCreate;
+
+/**
+ * Successful Response
+ */
+export const zIcpsCreateIcpResponse = zIcpPublic;
+
+export const zIcpsDeleteIcpPath = z.object({
+    icp_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zIcpsDeleteIcpResponse = zMessage;
+
+export const zIcpsGetIcpPath = z.object({
+    icp_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zIcpsGetIcpResponse = zIcpPublic;
+
+export const zIcpsUpdateIcpBody = zIcpUpdate;
+
+export const zIcpsUpdateIcpPath = z.object({
+    icp_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zIcpsUpdateIcpResponse = zIcpPublic;
+
 export const zLanguagesReadLanguagesQuery = z.object({
     skip: z.int().gte(0).optional().default(0),
     limit: z.int().gte(1).lte(200).optional().default(100)
@@ -367,3 +595,39 @@ export const zLanguagesSearchLanguagesQuery = z.object({
  * Successful Response
  */
 export const zLanguagesSearchLanguagesResponse = zLanguagesPublic;
+
+export const zOrganizationsDeleteOrganizationPath = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zOrganizationsDeleteOrganizationResponse = zMessage;
+
+export const zOrganizationsGetOrganizationPath = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zOrganizationsGetOrganizationResponse = zOrganizationPublic;
+
+export const zOrganizationsUpdateOrganizationBody = zOrganizationUpdate;
+
+export const zOrganizationsUpdateOrganizationPath = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zOrganizationsUpdateOrganizationResponse = zOrganizationPublic;
+
+export const zOrganizationsCreateOrganizationBody = zOrganizationCreate;
+
+/**
+ * Successful Response
+ */
+export const zOrganizationsCreateOrganizationResponse = zOrganizationPublic;

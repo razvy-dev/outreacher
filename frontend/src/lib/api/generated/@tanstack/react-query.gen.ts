@@ -3,8 +3,8 @@
 import { queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { countriesReadCountries, countriesSearchCountries, industriesReadIndustries, industriesSearchIndustries, languagesReadLanguages, languagesSearchLanguages, loginLoginAccessToken, loginLogout, loginRecoverPassword, loginRecoverPasswordHtmlContent, loginResetPassword, loginTestToken, type Options, usersCreateUser, usersDeleteUser, usersDeleteUserMe, usersReadUserById, usersReadUserMe, usersReadUsers, usersRegisterUser, usersUpdatePasswordMe, usersUpdateUser, usersUpdateUserMe, utilsHealthCheck } from '../sdk.gen';
-import type { CountriesReadCountriesData, CountriesReadCountriesError, CountriesReadCountriesResponse, CountriesSearchCountriesData, CountriesSearchCountriesError, CountriesSearchCountriesResponse, IndustriesReadIndustriesData, IndustriesReadIndustriesError, IndustriesReadIndustriesResponse, IndustriesSearchIndustriesData, IndustriesSearchIndustriesError, IndustriesSearchIndustriesResponse, LanguagesReadLanguagesData, LanguagesReadLanguagesError, LanguagesReadLanguagesResponse, LanguagesSearchLanguagesData, LanguagesSearchLanguagesError, LanguagesSearchLanguagesResponse, LoginLoginAccessTokenData, LoginLoginAccessTokenError, LoginLoginAccessTokenResponse, LoginLogoutData, LoginLogoutError, LoginLogoutResponse, LoginRecoverPasswordData, LoginRecoverPasswordError, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentError, LoginRecoverPasswordHtmlContentResponse, LoginRecoverPasswordResponse, LoginResetPasswordData, LoginResetPasswordError, LoginResetPasswordResponse, LoginTestTokenData, LoginTestTokenError, LoginTestTokenResponse, UsersCreateUserData, UsersCreateUserError, UsersCreateUserResponse, UsersDeleteUserData, UsersDeleteUserError, UsersDeleteUserMeData, UsersDeleteUserMeError, UsersDeleteUserMeResponse, UsersDeleteUserResponse, UsersReadUserByIdData, UsersReadUserByIdError, UsersReadUserByIdResponse, UsersReadUserMeData, UsersReadUserMeError, UsersReadUserMeResponse, UsersReadUsersData, UsersReadUsersError, UsersReadUsersResponse, UsersRegisterUserData, UsersRegisterUserError, UsersRegisterUserResponse, UsersUpdatePasswordMeData, UsersUpdatePasswordMeError, UsersUpdatePasswordMeResponse, UsersUpdateUserData, UsersUpdateUserError, UsersUpdateUserMeData, UsersUpdateUserMeError, UsersUpdateUserMeResponse, UsersUpdateUserResponse, UtilsHealthCheckData, UtilsHealthCheckError, UtilsHealthCheckResponse } from '../types.gen';
+import { countriesReadCountries, countriesSearchCountries, icpsCreateIcp, icpsDeleteIcp, icpsGetIcp, icpsListIcps, icpsUpdateIcp, industriesReadIndustries, industriesSearchIndustries, languagesReadLanguages, languagesSearchLanguages, loginLoginAccessToken, loginLogout, loginRecoverPassword, loginRecoverPasswordHtmlContent, loginResetPassword, loginTestToken, type Options, organizationsCreateOrganization, organizationsDeleteOrganization, organizationsGetOrganization, organizationsUpdateOrganization, usersCreateUser, usersDeleteUser, usersDeleteUserMe, usersReadUserById, usersReadUserMe, usersReadUsers, usersRegisterUser, usersUpdatePasswordMe, usersUpdateUser, usersUpdateUserMe, utilsHealthCheck } from '../sdk.gen';
+import type { CountriesReadCountriesData, CountriesReadCountriesError, CountriesReadCountriesResponse, CountriesSearchCountriesData, CountriesSearchCountriesError, CountriesSearchCountriesResponse, IcpsCreateIcpData, IcpsCreateIcpError, IcpsCreateIcpResponse, IcpsDeleteIcpData, IcpsDeleteIcpError, IcpsDeleteIcpResponse, IcpsGetIcpData, IcpsGetIcpError, IcpsGetIcpResponse, IcpsListIcpsData, IcpsListIcpsError, IcpsListIcpsResponse, IcpsUpdateIcpData, IcpsUpdateIcpError, IcpsUpdateIcpResponse, IndustriesReadIndustriesData, IndustriesReadIndustriesError, IndustriesReadIndustriesResponse, IndustriesSearchIndustriesData, IndustriesSearchIndustriesError, IndustriesSearchIndustriesResponse, LanguagesReadLanguagesData, LanguagesReadLanguagesError, LanguagesReadLanguagesResponse, LanguagesSearchLanguagesData, LanguagesSearchLanguagesError, LanguagesSearchLanguagesResponse, LoginLoginAccessTokenData, LoginLoginAccessTokenError, LoginLoginAccessTokenResponse, LoginLogoutData, LoginLogoutError, LoginLogoutResponse, LoginRecoverPasswordData, LoginRecoverPasswordError, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentError, LoginRecoverPasswordHtmlContentResponse, LoginRecoverPasswordResponse, LoginResetPasswordData, LoginResetPasswordError, LoginResetPasswordResponse, LoginTestTokenData, LoginTestTokenError, LoginTestTokenResponse, OrganizationsCreateOrganizationData, OrganizationsCreateOrganizationError, OrganizationsCreateOrganizationResponse, OrganizationsDeleteOrganizationData, OrganizationsDeleteOrganizationError, OrganizationsDeleteOrganizationResponse, OrganizationsGetOrganizationData, OrganizationsGetOrganizationError, OrganizationsGetOrganizationResponse, OrganizationsUpdateOrganizationData, OrganizationsUpdateOrganizationError, OrganizationsUpdateOrganizationResponse, UsersCreateUserData, UsersCreateUserError, UsersCreateUserResponse, UsersDeleteUserData, UsersDeleteUserError, UsersDeleteUserMeData, UsersDeleteUserMeError, UsersDeleteUserMeResponse, UsersDeleteUserResponse, UsersReadUserByIdData, UsersReadUserByIdError, UsersReadUserByIdResponse, UsersReadUserMeData, UsersReadUserMeError, UsersReadUserMeResponse, UsersReadUsersData, UsersReadUsersError, UsersReadUsersResponse, UsersRegisterUserData, UsersRegisterUserError, UsersRegisterUserResponse, UsersUpdatePasswordMeData, UsersUpdatePasswordMeError, UsersUpdatePasswordMeResponse, UsersUpdateUserData, UsersUpdateUserError, UsersUpdateUserMeData, UsersUpdateUserMeError, UsersUpdateUserMeResponse, UsersUpdateUserResponse, UtilsHealthCheckData, UtilsHealthCheckError, UtilsHealthCheckResponse } from '../types.gen';
 
 /**
  * Login Access Token
@@ -404,6 +404,93 @@ export const industriesSearchIndustriesOptions = (options: Options<IndustriesSea
     queryKey: industriesSearchIndustriesQueryKey(options)
 });
 
+export const icpsListIcpsQueryKey = (options?: Options<IcpsListIcpsData>) => createQueryKey('icpsListIcps', options, false, ['icps']);
+
+/**
+ * List Icps
+ */
+export const icpsListIcpsOptions = (options?: Options<IcpsListIcpsData>) => queryOptions<IcpsListIcpsResponse, IcpsListIcpsError, IcpsListIcpsResponse, ReturnType<typeof icpsListIcpsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await icpsListIcps({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: icpsListIcpsQueryKey(options)
+});
+
+/**
+ * Create Icp
+ */
+export const icpsCreateIcpMutation = (options?: Partial<Options<IcpsCreateIcpData>>): UseMutationOptions<IcpsCreateIcpResponse, IcpsCreateIcpError, Options<IcpsCreateIcpData>> => {
+    const mutationOptions: UseMutationOptions<IcpsCreateIcpResponse, IcpsCreateIcpError, Options<IcpsCreateIcpData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await icpsCreateIcp({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Icp
+ */
+export const icpsDeleteIcpMutation = (options?: Partial<Options<IcpsDeleteIcpData>>): UseMutationOptions<IcpsDeleteIcpResponse, IcpsDeleteIcpError, Options<IcpsDeleteIcpData>> => {
+    const mutationOptions: UseMutationOptions<IcpsDeleteIcpResponse, IcpsDeleteIcpError, Options<IcpsDeleteIcpData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await icpsDeleteIcp({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const icpsGetIcpQueryKey = (options: Options<IcpsGetIcpData>) => createQueryKey('icpsGetIcp', options, false, ['icps']);
+
+/**
+ * Get Icp
+ */
+export const icpsGetIcpOptions = (options: Options<IcpsGetIcpData>) => queryOptions<IcpsGetIcpResponse, IcpsGetIcpError, IcpsGetIcpResponse, ReturnType<typeof icpsGetIcpQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await icpsGetIcp({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: icpsGetIcpQueryKey(options)
+});
+
+/**
+ * Update Icp
+ */
+export const icpsUpdateIcpMutation = (options?: Partial<Options<IcpsUpdateIcpData>>): UseMutationOptions<IcpsUpdateIcpResponse, IcpsUpdateIcpError, Options<IcpsUpdateIcpData>> => {
+    const mutationOptions: UseMutationOptions<IcpsUpdateIcpResponse, IcpsUpdateIcpError, Options<IcpsUpdateIcpData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await icpsUpdateIcp({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
 export const languagesReadLanguagesQueryKey = (options?: Options<LanguagesReadLanguagesData>) => createQueryKey('languagesReadLanguages', options, false, ['languages']);
 
 /**
@@ -439,3 +526,72 @@ export const languagesSearchLanguagesOptions = (options: Options<LanguagesSearch
     },
     queryKey: languagesSearchLanguagesQueryKey(options)
 });
+
+/**
+ * Delete Organization
+ */
+export const organizationsDeleteOrganizationMutation = (options?: Partial<Options<OrganizationsDeleteOrganizationData>>): UseMutationOptions<OrganizationsDeleteOrganizationResponse, OrganizationsDeleteOrganizationError, Options<OrganizationsDeleteOrganizationData>> => {
+    const mutationOptions: UseMutationOptions<OrganizationsDeleteOrganizationResponse, OrganizationsDeleteOrganizationError, Options<OrganizationsDeleteOrganizationData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await organizationsDeleteOrganization({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const organizationsGetOrganizationQueryKey = (options: Options<OrganizationsGetOrganizationData>) => createQueryKey('organizationsGetOrganization', options, false, ['organizations']);
+
+/**
+ * Get Organization
+ */
+export const organizationsGetOrganizationOptions = (options: Options<OrganizationsGetOrganizationData>) => queryOptions<OrganizationsGetOrganizationResponse, OrganizationsGetOrganizationError, OrganizationsGetOrganizationResponse, ReturnType<typeof organizationsGetOrganizationQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await organizationsGetOrganization({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: organizationsGetOrganizationQueryKey(options)
+});
+
+/**
+ * Update Organization
+ */
+export const organizationsUpdateOrganizationMutation = (options?: Partial<Options<OrganizationsUpdateOrganizationData>>): UseMutationOptions<OrganizationsUpdateOrganizationResponse, OrganizationsUpdateOrganizationError, Options<OrganizationsUpdateOrganizationData>> => {
+    const mutationOptions: UseMutationOptions<OrganizationsUpdateOrganizationResponse, OrganizationsUpdateOrganizationError, Options<OrganizationsUpdateOrganizationData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await organizationsUpdateOrganization({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Create Organization
+ */
+export const organizationsCreateOrganizationMutation = (options?: Partial<Options<OrganizationsCreateOrganizationData>>): UseMutationOptions<OrganizationsCreateOrganizationResponse, OrganizationsCreateOrganizationError, Options<OrganizationsCreateOrganizationData>> => {
+    const mutationOptions: UseMutationOptions<OrganizationsCreateOrganizationResponse, OrganizationsCreateOrganizationError, Options<OrganizationsCreateOrganizationData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await organizationsCreateOrganization({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};

@@ -1,7 +1,8 @@
 import uuid
 from enum import StrEnum
+from typing import Any
 
-from sqlalchemy import Column, Enum, JSON
+from sqlalchemy import JSON, Column, Enum
 from sqlmodel import Field, SQLModel
 
 from app.modules.icp.enums import (
@@ -13,7 +14,7 @@ from app.modules.icp.enums import (
 )
 
 
-def enum_column(enum_type: type[StrEnum]) -> Column:
+def enum_column(enum_type: type[StrEnum]) -> Column[Any]:
     return Column(
         Enum(
             enum_type,
@@ -29,9 +30,7 @@ class ICP(SQLModel, table=True):
     __tablename__ = "icp"
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    organization_id: uuid.UUID = Field(
-        foreign_key="organization.id", unique=True, index=True
-    )
+    organization_id: uuid.UUID = Field(foreign_key="organization.id", index=True)
     age_min: int | None = Field(default=None, ge=0, le=120)
     age_max: int | None = Field(default=None, ge=0, le=120)
     minors_share: float | None = Field(default=None, ge=0, le=100)
