@@ -143,20 +143,23 @@ def run_approval_gate(
         )
         return _error(spec, state, spec.rejected_code)
 
+    gate_payload = {
+        "gate": spec.gate,
+        "artifact_id": str(artifact.id),
+        "artifact_hash": artifact.output_hash,
+        "approval_id": str(decision.id),
+        "decision": decision.decision,
+        "decided_at": decision.created_at.isoformat(),
+    }
     gate_artifact = store.save_artifact(
         run=run,
         attempt=attempt,
-        payload={
-            "gate": spec.gate,
-            "artifact_id": str(artifact.id),
-            "artifact_hash": artifact.output_hash,
-            "approval_id": str(decision.id),
-            "decision": decision.decision,
-            "decided_at": decision.created_at.isoformat(),
-        },
+        payload=gate_payload,
         schema_version=spec.schema_version,
     )
     return {
         "current_stage": spec.node_id,
         "workflow_artifact_ids": {**artifact_ids, spec.node_id: gate_artifact.id},
+        # Downstream nodes read the human decision from state, never the DB.
+        "node_outputs": {spec.node_id: gate_payload},
     }

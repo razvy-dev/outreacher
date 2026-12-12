@@ -303,6 +303,7 @@ def build_revise_draft_once_graph_node(
                 eval_llm,
                 draft_input=build_evaluation_input(
                     objective=generation_input.objective,
+                    product_facts=list(generation_input.product_context),
                     strategy=strategy,
                     target_country=generation_input.target_country_name,
                     language_name=language_name,
@@ -325,16 +326,19 @@ def build_revise_draft_once_graph_node(
             )
             original_eval = DraftEvaluation.model_validate(evaluation["evaluation"])
             issue_dispositions = dispositions(original_eval, outcome.evaluation)
-            blocked = any(
-                i.severity == "critical" and i.disposition == "unresolved"
-                for i in issue_dispositions
-            ) or any(
-                i.severity == "critical"
+            # Block on what the re-evaluation still rates critical. An original
+            # critical issue the evaluator now reports only as a warning was
+            # mitigated (e.g. a price claim replaced by a neutral CTA) and goes
+            # to the human final review instead of stopping the run.
+            still_critical = {
+                i.code
                 for i in (
                     *outcome.evaluation.issues,
                     *outcome.evaluation.paid_ad_checks,
                 )
-            )
+                if i.severity == "critical"
+            }
+            blocked = bool(still_critical)
             status = "blocked" if blocked else "revised"
             record = revision_record(
                 status=status,

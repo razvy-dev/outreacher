@@ -159,7 +159,7 @@ def build_transcribe_and_ocr_graph_node(
                 attempt,
                 NODE_ID,
                 code=exc.code,
-                message="Transcription/OCR failed.",
+                message=f"Transcription/OCR failed: {exc}",
                 **source,
             )
         except Exception:

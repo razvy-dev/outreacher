@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any, Literal, Protocol
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.infrastructure.ai.prompts.document import (
     CampaignGenerationPromptService,
@@ -275,6 +275,47 @@ class StrategyResult(BaseModel):
     contradictions: list[str] = Field(default_factory=list, max_length=50)
     unresolved_claims: list[str] = Field(default_factory=list, max_length=50)
     warnings: list[str] = Field(default_factory=list, max_length=50)
+
+    @field_validator(
+        "proof",
+        "objections",
+        "brand_constraints",
+        "scene_instructions",
+        "evidence_ids",
+        "contradictions",
+        "unresolved_claims",
+        "warnings",
+        mode="before",
+    )
+    @classmethod
+    def coerce_text_list(cls, value: object) -> object:
+        """Models sometimes return one string or a keyed object for a list."""
+        return coerce_str_list(value)
+
+
+def coerce_str_list(value: object) -> object:
+    if value is None:
+        return []
+    if isinstance(value, str):
+        lines = [line.strip(" -*\t") for line in value.splitlines()]
+        return [line for line in lines if line] or []
+    if isinstance(value, dict):
+        return [
+            f"{key}: {item}"
+            if not isinstance(item, (list, dict))
+            else f"{key}: {item!s}"
+            for key, item in value.items()
+        ]
+    if isinstance(value, list):
+        return [
+            item
+            if isinstance(item, str)
+            else "; ".join(f"{k}: {v}" for k, v in item.items())
+            if isinstance(item, dict)
+            else str(item)
+            for item in value
+        ]
+    return value
 
 
 class CampaignResearchServices(Protocol):

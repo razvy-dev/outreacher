@@ -168,6 +168,8 @@ def build_copy_extra_context(
             "approved_offer_cta": result.approved_offer_cta,
             "scene_instructions": result.scene_instructions,
             "material_change_rationale": result.material_change_rationale,
+            "unresolved_claims_do_not_assert": result.unresolved_claims,
+            "evidence_mode": "conservative" if strategy.conservative else "standard",
         },
         "source_strategy_analysis": source_analysis,
         "field_limits": {
@@ -320,6 +322,7 @@ def copy_payload(
         else None,
         "strategy_id": str(strategy.artifact_id),
         "strategy_hash": strategy.payload_hash,
+        "strategy_mode": "conservative" if strategy.conservative else "standard",
         "target_language_code": generation.validated.draft.target_language_code,
         "target_language_name": language_name,
         "copy": generation.validated.draft.model_dump(mode="json"),

@@ -139,6 +139,7 @@ def build_evaluation_input(
     critical_issues: list[str],
     copy_artifact_id: UUID | None,
     edit_artifact_id: UUID | None,
+    product_facts: list[str] | None = None,
 ) -> EvaluationDraftInput:
     result = strategy.result
     observations = (
@@ -177,6 +178,13 @@ def build_evaluation_input(
         placement_status=status,
         placement_checks=[c[:500] for c in placement_checks][:50],
         critical_issues=[c[:2000] for c in critical_issues][:100],
+        # First-party facts from the organization's own product records,
+        # frozen in the N01 snapshot (name, dates, price, ticket URL).
+        landing_page_facts=[
+            f"Organization product record: {fact}"[:2000]
+            for fact in (product_facts or [])
+            if fact
+        ][:100],
         strategy_artifact_id=strategy.artifact_id,
         copy_artifact_id=copy_artifact_id,
         edit_plan_artifact_id=edit_artifact_id,

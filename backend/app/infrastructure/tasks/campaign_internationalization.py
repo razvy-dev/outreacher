@@ -898,24 +898,26 @@ async def resume_campaign_workflow_run(outbox_id: str) -> None:
 )
 async def dispatch_campaign_country_outbox() -> None:
     with Session(engine) as session:
-        jobs = claim_dispatch_batch(session)
-    for job in jobs:
+        # Read plain values while bound: rows expire on commit and would be
+        # detached once this session closes.
+        jobs = [(job.id, job.task_name) for job in claim_dispatch_batch(session)]
+    for job_id, task_name in jobs:
         try:
-            if job.task_name == RESUME_TASK_NAME:
-                await resume_campaign_workflow_run.kiq(str(job.id))
+            if task_name == RESUME_TASK_NAME:
+                await resume_campaign_workflow_run.kiq(str(job_id))
             else:
-                await generate_internationalized_country.kiq(str(job.id))
+                await generate_internationalized_country.kiq(str(job_id))
         except Exception:
             with Session(engine) as session:
                 mark_dispatch_failed(
-                    session, job.id, error_code="taskiq_enqueue_failed"
+                    session, job_id, error_code="taskiq_enqueue_failed"
                 )
             logger.warning(
-                "Campaign outbox dispatch failed outbox_id=%s", job.id, exc_info=True
+                "Campaign outbox dispatch failed outbox_id=%s", job_id, exc_info=True
             )
         else:
             with Session(engine) as session:
-                mark_queued(session, job.id)
+                mark_queued(session, job_id)
 
 
 async def enqueue_country_generation(*, campaign_id: str, country_code: str) -> None:

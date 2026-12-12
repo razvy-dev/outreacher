@@ -673,8 +673,11 @@ class CampaignMediaValidationService:
         if probe.video.width <= 0 or probe.video.height <= 0:
             critical.append("Video stream dimensions are invalid.")
         placement = outputs.get("N11", {})
-        if placement.get("status") != "verified":
-            critical.append("Current selected placement requirements are unverified.")
+        placement_unverified = placement.get("status") != "verified"
+        if placement_unverified:
+            # Same integration decision as N16: campaigns do not capture a
+            # platform/placement yet, so this is surfaced as a warning (check
+            # "unknown") and left to the human final review, not a QA failure.
             checks.append(
                 ValidationCheck(
                     key="placement_requirements",
@@ -769,6 +772,14 @@ class CampaignMediaValidationService:
             checks=checks,
             critical_issues=critical,
             warnings=[
+                *(
+                    [
+                        "Selected placement requirements are unverified; aspect and "
+                        "duration were not checked against platform rules."
+                    ]
+                    if placement_unverified
+                    else []
+                ),
                 *(
                     []
                     if drift is not None

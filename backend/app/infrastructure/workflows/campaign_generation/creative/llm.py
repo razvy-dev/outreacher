@@ -103,8 +103,14 @@ def load_prompt(
     deps: CampaignGraphDeps, *, node_code: str, capability: str
 ) -> PromptDocument:
     return deps.prompts.load(
-        f"campaign_generation.{node_code}.{capability}", PROMPT_VERSION
+        f"campaign_generation.{node_code}.{capability}",
+        _PROMPT_VERSIONS.get(capability, PROMPT_VERSION),
     )
+
+
+# Per-capability overrides; a prompt change always ships as a new version file.
+# evaluate_draft 1.1: first-party product facts count as evidence.
+_PROMPT_VERSIONS: dict[str, str] = {"evaluate_draft": "1.1"}
 
 
 # --------------------------------------------------------------------------- N14

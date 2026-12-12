@@ -208,25 +208,48 @@ class ApprovedStrategy:
     result: StrategyResult
     artifact_id: UUID
     payload_hash: str
+    # True when N12 reported insufficient evidence and a human approved that
+    # exact version at N13: downstream copy stays within the strategy's
+    # conservative, evidence-backed claims.
+    conservative: bool = False
+
+
+def _human_approved(state: CampaignGenerationState, strategy_id: UUID) -> bool:
+    gate = output(state, "N13")
+    return gate.get("decision") == "approved" and str(
+        gate.get("artifact_id") or ""
+    ) == str(strategy_id)
 
 
 def read_strategy(
     state: CampaignGenerationState,
 ) -> tuple[ApprovedStrategy | None, str | None]:
-    """Return the ready N12 strategy or an ``unavailable`` reason code."""
+    """Return the usable N12 strategy or an ``unavailable`` reason code.
+
+    A ``ready`` strategy is usable; an ``insufficient_evidence`` one is usable
+    only after a human approved that exact artifact at the N13 strategy gate.
+    ``blocked`` never is.
+    """
     payload = output(state, "N12")
     if not payload:
         return None, "strategy_missing"
-    if payload.get("status") != "ready":
-        return None, "strategy_not_ready"
     strategy_id = artifact_id(state, "N12")
     if strategy_id is None:
         return None, "strategy_artifact_id_missing"
+    status = payload.get("status")
+    conservative = status == "insufficient_evidence" and _human_approved(
+        state, strategy_id
+    )
+    if status != "ready" and not conservative:
+        return None, "strategy_not_ready"
     try:
         result = StrategyResult.model_validate(payload)
     except ValueError:
         return None, "strategy_invalid"
-    return ApprovedStrategy(result, strategy_id, canonical_hash(payload)), None
+    return (
+        ApprovedStrategy(result, strategy_id, canonical_hash(payload), conservative),
+        None,
+    )
 
 
 # --------------------------------------------------------------------------- N11

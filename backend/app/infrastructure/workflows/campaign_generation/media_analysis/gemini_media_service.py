@@ -219,6 +219,18 @@ class GeminiMediaAnalysisService:
                         "gemini_media_rate_limited; fallback model=%s", self._model
                     )
                     continue
+                if mapped.code == "provider_error" and attempt < attempts - 1:
+                    # Transient 5xx (overloaded/unavailable): back off, then try
+                    # the next model when one is configured.
+                    await asyncio.sleep(3.0 * (attempt + 1))
+                    if self._fallback_models:
+                        self._model = self._fallback_models.pop(0)
+                    logger.warning(
+                        "gemini_media_provider_error %s; retry model=%s",
+                        mapped.message,
+                        self._model,
+                    )
+                    continue
                 raise mapped from None
             usage.calls += 1
             usage.add(response)

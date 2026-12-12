@@ -89,6 +89,7 @@ def build_evaluate_draft_graph_node(
             generation_input = state["generation_input"]
             draft_input = build_evaluation_input(
                 objective=generation_input.objective,
+                product_facts=list(generation_input.product_context),
                 strategy=strategy,
                 target_country=generation_input.target_country_name,
                 language_name=str(
