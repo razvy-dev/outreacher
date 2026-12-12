@@ -1331,6 +1331,10 @@ export type ShortPublic = {
      */
     date: string;
     /**
+     * Transcript
+     */
+    transcript?: string | null;
+    /**
      * Mime
      */
     mime: string;

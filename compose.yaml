@@ -44,7 +44,8 @@ services:
     command: >
       sh -c "uv sync --locked
       && exec uv run taskiq worker app.infrastructure.tasks.broker:broker
-      app.infrastructure.tasks.email app.infrastructure.tasks.assets"
+      app.infrastructure.tasks.email app.infrastructure.tasks.assets
+      app.infrastructure.tasks.shorts"
     env_file:
       - ./backend/.env
     volumes:
@@ -65,7 +66,8 @@ services:
     command: >
       sh -c "uv sync --locked
       && exec uv run taskiq scheduler app.infrastructure.tasks.broker:scheduler
-      app.infrastructure.tasks.email app.infrastructure.tasks.assets"
+      app.infrastructure.tasks.email app.infrastructure.tasks.assets
+      app.infrastructure.tasks.shorts"
     env_file:
       - ./backend/.env
     volumes:

@@ -637,6 +637,7 @@ export const zShortPublic = z.object({
     asset_id: z.uuid(),
     name: z.string(),
     date: z.iso.datetime(),
+    transcript: z.string().nullish(),
     mime: z.string(),
     size: z.int(),
     processing_status: zAssetProcessingStatus

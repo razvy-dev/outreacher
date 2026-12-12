@@ -8,6 +8,7 @@ from sqlmodel import Session
 
 from app.core.exceptions import AppError
 from app.infrastructure.storage import get_storage_service
+from app.infrastructure.tasks.shorts import enqueue_short_transcription
 from app.modules.assets.enums import AssetKind
 from app.modules.assets.models import Asset
 from app.modules.assets.service import AssetService
@@ -71,6 +72,12 @@ class ShortService:
                 "short_conflict",
                 "Could not save short due to a database constraint conflict.",
             ) from None
+        # Enqueue only after the short row is committed. A queue failure must not
+        # fail the upload: the short simply keeps transcript = NULL.
+        try:
+            await enqueue_short_transcription(short_id=str(short.id))
+        except Exception:
+            logger.exception("Could not enqueue transcription for short %s", short.id)
         return self._to_public(short, asset)
 
     def list_all(
@@ -174,6 +181,7 @@ class ShortService:
             asset_id=short.asset_id,
             name=short.name,
             date=short.date,
+            transcript=short.transcript,
             mime=asset.mime,
             size=asset.size,
             processing_status=asset.processing_status,
