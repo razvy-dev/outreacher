@@ -7,6 +7,7 @@ import {
   productsCreateProductMutation,
   productsDeleteProductMutation,
   productsGetProductOptions,
+  productsGetProductQueryKey,
   productsListProductsOptions,
   productsListProductsQueryKey,
   productsUpdateProductMutation,
@@ -76,10 +77,18 @@ export function useUpdateProduct() {
   const mutation = useMutation({
     ...productsUpdateProductMutation({ client }),
     retry: false,
-    onSuccess: () =>
+    onSuccess: (product, variables) => {
+      queryClient.setQueryData(
+        productsGetProductQueryKey({
+          client,
+          path: { product_id: variables.path.product_id },
+        }),
+        product,
+      );
       queryClient.invalidateQueries({
         queryKey: productsListProductsQueryKey({ client }),
-      }),
+      });
+    },
   });
 
   return {
