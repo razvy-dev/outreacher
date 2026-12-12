@@ -616,6 +616,9 @@ select.ui-input option {
   overscroll-behavior: contain;
   border-radius: 14px;
 }
+.ui-picker-popover > .ui-menu {
+  max-height: inherit;
+}
 .ui-picker-popover:has(.ui-time-picker) {
   width: min(360px, calc(100vw - 24px));
 }

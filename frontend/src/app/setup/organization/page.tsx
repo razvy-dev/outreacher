@@ -8,9 +8,19 @@ import {
   IndustryMultiSelect,
   type SelectedIndustry,
 } from "@/components/inputs/industry-multi-select";
+import {
+  CountryMultiSelect,
+  type SelectedCountry,
+} from "@/components/inputs/country-multi-select";
+import {
+  LanguageMultiSelect,
+  type SelectedLanguage,
+} from "@/components/inputs/language-multi-select";
 
 export default function OrganizationSetupPage() {
   const [industries, setIndustries] = useState<SelectedIndustry[]>([]);
+  const [countries, setCountries] = useState<SelectedCountry[]>([]);
+  const [languages, setLanguages] = useState<SelectedLanguage[]>([]);
 
   // Placeholder: the form intentionally submits nowhere yet.
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -54,6 +64,30 @@ export default function OrganizationSetupPage() {
           name="industries"
           value={industries}
           onChange={setIndustries}
+        />
+      </Field>
+
+      <Field
+        label="Countries"
+        htmlFor="org-countries"
+      >
+        <CountryMultiSelect
+          id="org-countries"
+          name="countries"
+          value={countries}
+          onChange={setCountries}
+        />
+      </Field>
+
+      <Field
+        label="Languages"
+        htmlFor="org-languages"
+      >
+        <LanguageMultiSelect
+          id="org-languages"
+          name="languages"
+          value={languages}
+          onChange={setLanguages}
         />
       </Field>
 

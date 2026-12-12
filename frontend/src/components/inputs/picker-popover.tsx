@@ -41,11 +41,24 @@ export function PickerPopover({
       if (!trigger) return;
       const rect = trigger.getBoundingClientRect();
       const margin = 12;
-      element.style.maxHeight = `${window.innerHeight - margin * 2}px`;
+      const gap = 8;
+      const maxPanelHeight = 450;
+      const minBelowSpace = 160;
+
+      element.style.maxHeight = "none";
+      const naturalHeight = Math.min(element.scrollHeight, maxPanelHeight);
+      const spaceBelow = window.innerHeight - rect.bottom - gap - margin;
+      const spaceAbove = rect.top - gap - margin;
+      // Always open below the trigger and let the list scroll inside the
+      // available space. Only flip up when there is almost no room below.
+      const openAbove = spaceBelow < minBelowSpace && spaceAbove > spaceBelow;
+      const available = Math.max(120, openAbove ? spaceAbove : spaceBelow);
+      const height = Math.min(naturalHeight, available);
+
+      element.style.maxHeight = `${Math.min(available, maxPanelHeight)}px`;
       element.style.maxWidth = `${window.innerWidth - margin * 2}px`;
       element.style.left = `${Math.max(margin, Math.min(rect.left, window.innerWidth - element.offsetWidth - margin))}px`;
-      const below = rect.bottom + 8;
-      element.style.top = `${below + element.offsetHeight <= window.innerHeight - margin ? below : Math.max(margin, rect.top - element.offsetHeight - 8)}px`;
+      element.style.top = `${openAbove ? rect.top - gap - height : rect.bottom + gap}px`;
     };
     position();
     element
@@ -55,7 +68,12 @@ export function PickerPopover({
       ?.focus();
     window.addEventListener("resize", position);
     window.addEventListener("scroll", position, true);
+    // Options load asynchronously, so re-measure whenever the content resizes.
+    const content = element.firstElementChild;
+    const observer = new ResizeObserver(position);
+    if (content) observer.observe(content);
     return () => {
+      observer.disconnect();
       window.removeEventListener("resize", position);
       window.removeEventListener("scroll", position, true);
     };
