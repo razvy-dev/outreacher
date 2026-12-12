@@ -1,11 +1,14 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   CalendarRange,
   ChevronLeft,
   ChevronRight,
+  Clapperboard,
   FileText,
+  Play,
   Plus,
   SquareCheck,
   StickyNote,
@@ -15,6 +18,10 @@ import {
 import { Button } from "@/components/buttons/button";
 import { Input, Textarea } from "@/components/inputs/input";
 import { PickerPopover } from "@/components/inputs/picker-popover";
+import { client } from "@/lib/api/client";
+import { shortsListShortsOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
+import { shortsGetShortUrl } from "@/lib/api/generated/sdk.gen";
+import type { ShortPublic } from "@/lib/api/generated/types.gen";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** Months drawn at most; longer campaigns show a note instead of a huge page. */
@@ -33,7 +40,8 @@ function parseKey(key: string): { year: number; month: number; day: number } {
 function countDays(start: string, end: string): number {
   const a = parseKey(start);
   const b = parseKey(end);
-  const ms = Date.UTC(b.year, b.month, b.day) - Date.UTC(a.year, a.month, a.day);
+  const ms =
+    Date.UTC(b.year, b.month, b.day) - Date.UTC(a.year, a.month, a.day);
   return Math.round(ms / 86_400_000) + 1;
 }
 
@@ -55,6 +63,28 @@ function formatLongDate(key: string): string {
 type DayTask = { id: number; text: string; done: boolean };
 type DayData = { files: File[]; notes: string[]; tasks: DayTask[] };
 type DayMap = Record<string, DayData>;
+/** Saved shorts of the campaign, by the local day of their `date`. */
+type ShortMap = Record<string, ShortPublic[]>;
+
+const NO_SHORTS: ShortPublic[] = [];
+
+/** Local `YYYY-MM-DD` of an ISO date-time, matching the grid's keys. */
+export function shortDayKey(iso: string): string {
+  const date = new Date(iso);
+  return toKey(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function groupShorts(shorts: ShortPublic[]): ShortMap {
+  const map: ShortMap = {};
+  for (const short of shorts) {
+    const key = shortDayKey(short.date);
+    (map[key] ??= []).push(short);
+  }
+  for (const list of Object.values(map)) {
+    list.sort((a, b) => a.name.localeCompare(b.name));
+  }
+  return map;
+}
 type Section = "files" | "notes" | "tasks";
 
 const EMPTY_DAY: DayData = { files: [], notes: [], tasks: [] };
@@ -65,8 +95,9 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: "tasks", label: "Tasks" },
 ];
 
-function itemCount(day: DayData | undefined): number {
-  return day ? day.files.length + day.notes.length + day.tasks.length : 0;
+function itemCount(day: DayData | undefined, shorts: number): number {
+  const own = day ? day.files.length + day.notes.length + day.tasks.length : 0;
+  return own + shorts;
 }
 
 type MonthProps = {
@@ -76,6 +107,7 @@ type MonthProps = {
   end: string;
   today: string;
   days: DayMap;
+  shorts: ShortMap;
   selected: string | null;
   onSelect: (key: string, trigger: HTMLButtonElement) => void;
 };
@@ -114,6 +146,7 @@ function Month({
   end,
   today,
   days,
+  shorts,
   selected,
   onSelect,
 }: MonthProps) {
@@ -153,8 +186,9 @@ function Month({
           const isStart = key === start;
           const isEnd = key === end;
           const isToday = key === today;
-          const data = days[key];
-          const count = itemCount(data);
+          const data = days[key] ?? EMPTY_DAY;
+          const shortCount = shorts[key]?.length ?? 0;
+          const count = itemCount(days[key], shortCount);
 
           const number = (
             <span
@@ -191,7 +225,9 @@ function Month({
                 aria-pressed={selected === key}
                 onClick={(event) => onSelect(key, event.currentTarget)}
                 className={`${CELL_BASE} h-full w-full cursor-pointer bg-surface-raised/60 transition-colors hover:bg-surface-strong/70 focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${
-                  selected === key ? "z-10 outline-2 -outline-offset-2 outline-brand" : ""
+                  selected === key
+                    ? "z-10 outline-2 -outline-offset-2 outline-brand"
+                    : ""
                 }`}
               >
                 <span
@@ -211,12 +247,17 @@ function Month({
                     </span>
                   )}
                 </span>
-                {data && count > 0 && (
+                {count > 0 && (
                   <span
                     aria-hidden="true"
                     className="flex flex-wrap gap-1"
                   >
                     <span className="hidden flex-wrap gap-1 sm:flex">
+                      <Chip
+                        icon={Clapperboard}
+                        count={shortCount}
+                        label="shorts"
+                      />
                       <Chip
                         icon={FileText}
                         count={data.files.length}
@@ -234,6 +275,9 @@ function Month({
                       />
                     </span>
                     <span className="flex gap-1 sm:hidden">
+                      {shortCount > 0 && (
+                        <span className="size-2 rounded-full bg-ink" />
+                      )}
                       {data.files.length > 0 && (
                         <span className="size-2 rounded-full bg-brand" />
                       )}
@@ -265,12 +309,13 @@ function Month({
 type DayMenuProps = {
   dateKey: string;
   data: DayData;
+  shorts: ShortPublic[];
   onChange: (next: DayData) => void;
   onClose: () => void;
 };
 
 /** Four buttons (Files, Notes, Tasks, Close) and the list behind the chosen one. */
-function DayMenu({ dateKey, data, onChange, onClose }: DayMenuProps) {
+function DayMenu({ dateKey, data, shorts, onChange, onClose }: DayMenuProps) {
   const [section, setSection] = useState<Section>("files");
   const [draft, setDraft] = useState("");
   const nextTaskId = useRef(1);
@@ -301,7 +346,11 @@ function DayMenu({ dateKey, data, onChange, onClose }: DayMenuProps) {
 
   return (
     <div className="flex w-80 max-w-full flex-col gap-3 p-4">
-      <p className="text-sm font-semibold text-ink">{formatLongDate(dateKey)}</p>
+      <p className="text-sm font-semibold text-ink">
+        {formatLongDate(dateKey)}
+      </p>
+
+      {shorts.length > 0 && <DayShorts shorts={shorts} />}
 
       <div
         role="group"
@@ -531,10 +580,101 @@ function DayMenu({ dateKey, data, onChange, onClose }: DayMenuProps) {
   );
 }
 
+/** Saved shorts planned for one day; each plays inline when opened. */
+function DayShorts({ shorts }: { shorts: ShortPublic[] }) {
+  const [playing, setPlaying] = useState<{ id: string; url: string } | null>(
+    null,
+  );
+  const [loading, setLoading] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  // Signed URLs expire, so ask for one only when the video is opened.
+  const play = async (short: ShortPublic) => {
+    if (playing?.id === short.id) {
+      setPlaying(null);
+      return;
+    }
+    setLoading(short.id);
+    setFailed(null);
+    const { data } = await shortsGetShortUrl({
+      client,
+      path: { short_id: short.id },
+    });
+    setLoading(null);
+    if (data?.url) {
+      setPlaying({ id: short.id, url: data.url });
+    } else {
+      setFailed(short.id);
+    }
+  };
+
+  const label = (short: ShortPublic) => {
+    if (loading === short.id) return "Loading…";
+    return playing?.id === short.id ? "Hide" : "Play";
+  };
+
+  return (
+    <div className="space-y-2">
+      <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+        <Clapperboard
+          size={14}
+          aria-hidden="true"
+        />
+        Shorts ({shorts.length})
+      </p>
+      <ul className="space-y-1.5">
+        {shorts.map((short) => (
+          <li
+            key={short.id}
+            className="space-y-2 rounded-lg bg-surface-strong/50 px-2.5 py-2 text-sm text-ink-secondary"
+          >
+            <span className="flex items-center justify-between gap-2">
+              <span className="min-w-0 truncate">{short.name}</span>
+              <button
+                type="button"
+                aria-label={`${label(short)} video ${short.name}`}
+                aria-expanded={playing?.id === short.id}
+                disabled={loading === short.id}
+                onClick={() => void play(short)}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-brand hover:bg-surface-strong focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-wait disabled:opacity-60"
+              >
+                <Play
+                  size={12}
+                  aria-hidden="true"
+                />
+                {label(short)}
+              </button>
+            </span>
+            {playing?.id === short.id && (
+              <video
+                src={playing.url}
+                controls
+                autoPlay
+                playsInline
+                className="aspect-[9/16] max-h-64 w-full rounded-md bg-black object-contain"
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+      {failed && (
+        <p
+          role="alert"
+          className="text-xs text-danger"
+        >
+          The video could not be loaded. Try again.
+        </p>
+      )}
+    </div>
+  );
+}
+
 type CampaignCalendarProps = {
   name: string;
   startDate: string;
   endDate: string;
+  /** Saved campaign whose shorts are drawn on their days. */
+  campaignId?: string;
 };
 
 function todayKey(): string {
@@ -547,6 +687,7 @@ export function CampaignCalendar({
   name,
   startDate,
   endDate,
+  campaignId,
 }: CampaignCalendarProps) {
   const popoverId = useId();
   const anchor = useRef<HTMLButtonElement | null>(null);
@@ -554,6 +695,15 @@ export function CampaignCalendar({
   const [days, setDays] = useState<DayMap>({});
   const [monthIndex, setMonthIndex] = useState(0);
   const [today] = useState(todayKey);
+  const shortsQuery = useQuery({
+    ...shortsListShortsOptions({
+      client,
+      query: { campaign_id: campaignId ?? null },
+    }),
+    enabled: Boolean(campaignId),
+    select: (response) => groupShorts(response.data),
+  });
+  const shorts = shortsQuery.data ?? {};
 
   const first = parseKey(startDate);
   const last = parseKey(endDate);
@@ -656,6 +806,7 @@ export function CampaignCalendar({
         end={endDate}
         today={today}
         days={days}
+        shorts={shorts}
         selected={selected}
         onSelect={(key, trigger) => {
           anchor.current = trigger;
@@ -683,6 +834,7 @@ export function CampaignCalendar({
             key={selected}
             dateKey={selected}
             data={days[selected] ?? EMPTY_DAY}
+            shorts={shorts[selected] ?? NO_SHORTS}
             onChange={(next) =>
               setDays((current) => ({ ...current, [selected]: next }))
             }
