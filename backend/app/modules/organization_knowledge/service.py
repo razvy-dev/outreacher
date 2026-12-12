@@ -638,7 +638,7 @@ class OrganizationKnowledgeService:
                     f"{organization.name} brand profile",
                     {
                         "voice": brand.voice,
-                        "slang_level": brand.slang_level.value
+                        "slang_level": _enum_value(brand.slang_level)
                         if brand.slang_level
                         else None,
                         "colors": brand.colors,
@@ -674,15 +674,15 @@ class OrganizationKnowledgeService:
                         "age_max": icp.age_max,
                         "minors_share": icp.minors_share,
                         "gender_split": icp.gender_split,
-                        "purchasing_power": icp.purchasing_power.value,
-                        "payer": icp.payer.value,
-                        "group_types": [str(item) for item in icp.group_types],
+                        "purchasing_power": _enum_value(icp.purchasing_power),
+                        "payer": _enum_value(icp.payer),
+                        "group_types": [_enum_value(item) for item in icp.group_types],
                         "motivations": icp.motivations,
                         "pain_points": icp.pain_points,
                         "interests": icp.interests,
-                        "platforms": [str(item) for item in icp.platforms],
+                        "platforms": [_enum_value(item) for item in icp.platforms],
                         "discovery_channels": [
-                            str(item) for item in icp.discovery_channels
+                            _enum_value(item) for item in icp.discovery_channels
                         ],
                         "languages": language_codes,
                         "occupations": occupations,
@@ -760,6 +760,11 @@ class OrganizationKnowledgeService:
             passage_count=passage_count,
             updated_at=index.updated_at,
         )
+
+
+def _enum_value(item: object) -> str:
+    """Enum lists stored as JSON load back as plain strings, not enum members."""
+    return str(getattr(item, "value", item))
 
 
 def _source(
