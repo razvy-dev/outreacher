@@ -30,7 +30,12 @@ def upgrade() -> None:
         sa.Column("day", sa.Date(), nullable=False),
         sa.Column(
             "kind",
-            sa.Enum("note", "task", name="campaign_day_campaigndayitemkind", native_enum=False),
+            sa.Enum(
+                "note",
+                "task",
+                name="campaign_day_campaigndayitemkind",
+                native_enum=False,
+            ),
             nullable=False,
         ),
         sa.Column("text", sa.Text(), nullable=False),
