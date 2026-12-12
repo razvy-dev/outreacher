@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/buttons/button";
 import { Field } from "@/components/inputs/field";
@@ -29,6 +30,7 @@ export default function OrganizationSetupPage() {
   const [countries, setCountries] = useState<SelectedCountry[]>([]);
   const [languages, setLanguages] = useState<SelectedLanguage[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
+  const router = useRouter();
   const { saveOrganization, organization, isSaving, isSaved } =
     useSaveOrganization();
 
@@ -62,13 +64,14 @@ export default function OrganizationSetupPage() {
     }
 
     try {
-      await saveOrganization({
+      const saved = await saveOrganization({
         name,
         website,
         industry_code: industries[0].code,
         home_country_code: countries[0].code,
         primary_language_code: languages[0].code,
       });
+      router.push(`/setup/icp/${saved.id}`);
     } catch (error) {
       setFormError(
         error instanceof ApiError
@@ -161,7 +164,7 @@ export default function OrganizationSetupPage() {
           role="status"
           className="text-sm text-success"
         >
-          Saved “{organization.name}”.
+          Saved “{organization.name}”. Taking you to the next step…
         </p>
       )}
 
