@@ -1,0 +1,8 @@
+interface:
+  display_name: "Outreacher Frontend Designer"
+  short_description: "Design and build original Outreacher interfaces"
+  brand_color: "#2EE89A"
+  default_prompt: "Use $outreacher-frontend-designer to design and implement this Outreacher frontend workflow."
+
+policy:
+  allow_implicit_invocation: true
