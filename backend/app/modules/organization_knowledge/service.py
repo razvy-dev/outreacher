@@ -676,13 +676,13 @@ class OrganizationKnowledgeService:
                         "gender_split": icp.gender_split,
                         "purchasing_power": icp.purchasing_power.value,
                         "payer": icp.payer.value,
-                        "group_types": [item.value for item in icp.group_types],
+                        "group_types": [str(item) for item in icp.group_types],
                         "motivations": icp.motivations,
                         "pain_points": icp.pain_points,
                         "interests": icp.interests,
-                        "platforms": [item.value for item in icp.platforms],
+                        "platforms": [str(item) for item in icp.platforms],
                         "discovery_channels": [
-                            item.value for item in icp.discovery_channels
+                            str(item) for item in icp.discovery_channels
                         ],
                         "languages": language_codes,
                         "occupations": occupations,
