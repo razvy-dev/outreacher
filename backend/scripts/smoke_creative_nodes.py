@@ -1,12 +1,20 @@
 """Smoke-run the creative graph slice N04 -> N14 -> N15 -> N17 -> N18.
 
-Uses an in-memory fake persistence (no DB rows) and hand-written upstream
-payloads (N01/N02/N03/N11/N12) for a Beach, Please! festival reel adapted from
-Romania (ro) to Bulgaria (bg). ``--live`` calls the configured AI provider
-(Gemini); without it the script only validates the fixture contracts.
+Uses an in-memory fake persistence (no DB rows) and one of two fixtures:
+
+* ``builtin`` - hand-written upstream payloads (N01/N02/N03/N11/N12) for a
+  Romanian-source Beach, Please! reel (24 s, OCR boxes); target bg by default.
+* ``reel01`` - real N02/N03/N12 payloads captured for Short "Reel 01"
+  (English source, 42.6 s, persistent POV caption naming an artist, artist
+  poster at the end; N12 insufficient_evidence approved at N13), stored in
+  ``scripts/fixtures/creative-reel01-en-v1.json`` (no Gemini call needed).
+
+``--live`` calls the configured chat provider (settings.AI_PROVIDER/AI_MODEL with
+AI_MODEL_FALLBACKS); without it the script only validates the fixture contracts.
 
     docker compose exec -T backend sh -c \
-      'cd /app && uv run python scripts/smoke_creative_nodes.py --live'
+      'cd /app && uv run python scripts/smoke_creative_nodes.py --live \
+         --fixture reel01 --target-language ro'
 """
 
 from __future__ import annotations
@@ -24,6 +32,10 @@ from typing import Any, cast
 
 from app.core.config import settings
 from app.infrastructure.ai.messages import ChatResult, Usage, build_client
+from app.infrastructure.ai.messages.fallback import (
+    FallbackAIClient,
+    configured_fallback_models,
+)
 from app.infrastructure.ai.prompts.loader import FileCampaignGenerationPromptService
 from app.infrastructure.workflows.campaign_generation.artifacts import (
     EditDecisionList,
@@ -229,9 +241,68 @@ class FakeAI:
         return None
 
 
-def fixture() -> tuple[
-    CountryGenerationInput, dict[str, dict[str, Any]], dict[str, uuid.UUID]
-]:
+TARGETS: dict[str, tuple[str, str, str]] = {
+    "bg": ("BG", "Bulgaria", "Bulgarian"),
+    "ro": ("RO", "Romania", "Romanian"),
+    "de": ("DE", "Germany", "German"),
+    "en": ("US", "United States", "English"),
+}
+REEL01_FIXTURE = Path(__file__).parent / "fixtures" / "creative-reel01-en-v1.json"
+
+
+def reel01_fixture(
+    target: str,
+) -> tuple[CountryGenerationInput, dict[str, dict[str, Any]], dict[str, uuid.UUID]]:
+    data = json.loads(REEL01_FIXTURE.read_text(encoding="utf-8"))
+    source = data["source"]
+    org, campaign, generation = (uuid.uuid4() for _ in range(3))
+    short_id = uuid.UUID(source["short_id"])
+    country_code, country_name, language_name = TARGETS[target]
+    generation_input = CountryGenerationInput(
+        campaign_id=campaign,
+        organization_id=org,
+        organization_owner_id=uuid.uuid4(),
+        original_text=source["original_text"],
+        source_country_name=source["source_country_name"],
+        source_country_code=source["source_country_code"],
+        source_language_name=source["source_language_name"],
+        source_language_code=source["source_language_code"],
+        objective=source["objective"],
+        product_context=source["product_context"],
+        target_country_code=country_code,
+        target_country_name=country_name,
+        target_language_code=target,
+        target_language_name=language_name,
+        shorts=[
+            CountryShortInput(
+                source_short_id=short_id,
+                name=source["short_name"],
+                date=datetime(2026, 12, 12, tzinfo=UTC),
+                transcript=None,
+                storage_key=source["storage_key"],
+                generation_id=generation,
+                status=CampaignCountryGenerationStatus.PENDING,
+            )
+        ],
+        generation_id=generation,
+        focus_short_id=short_id,
+    )
+    ids = {node: uuid.uuid4() for node in ("N01", "N02", "N03", "N11", "N12", "N13")}
+    outputs: dict[str, dict[str, Any]] = {
+        "N01": {"status": "ready", "schema_version": "1", "asset_count": 1},
+        "N02": data["N02"],
+        "N03": data["N03"],
+        "N11": data["N11"],
+        "N12": data["N12"],
+        # N12 is insufficient_evidence: a human approved that exact artifact.
+        "N13": {"decision": "approved", "artifact_id": str(ids["N12"])},
+    }
+    return generation_input, outputs, ids
+
+
+def fixture(
+    target: str = "bg",
+) -> tuple[CountryGenerationInput, dict[str, dict[str, Any]], dict[str, uuid.UUID]]:
     org, campaign, generation, short_id = (uuid.uuid4() for _ in range(4))
     asset_id = uuid.uuid4()
     generation_input = CountryGenerationInput(
@@ -255,10 +326,10 @@ def fixture() -> tuple[
             "Camping on site available; shuttle buses from Bucharest and Constanta.",
             "Lineup: international trap and hip-hop headliners plus Romanian artists (full lineup TBA).",
         ],
-        target_country_code="BG",
-        target_country_name="Bulgaria",
-        target_language_code="bg",
-        target_language_name="Bulgarian",
+        target_country_code=TARGETS[target][0],
+        target_country_name=TARGETS[target][1],
+        target_language_code=target,
+        target_language_name=TARGETS[target][2],
         shorts=[
             CountryShortInput(
                 source_short_id=short_id,
@@ -442,6 +513,17 @@ def summarize(node: str, payload: dict[str, Any]) -> None:
         out(f"  cta: {payload.get('call_to_action')}")
         out(f"  hook: {payload.get('on_screen_hook')}")
         out(f"  captions: {payload.get('caption_lines')}")
+        out(f"  voiceover: {payload.get('voiceover_text')}")
+        vo = payload.get("voiceover_budget") or {}
+        if vo:
+            out(
+                f"  voiceover budget: target={vo['target_duration_ms']}ms "
+                f"budget={vo['budget_ms']}ms max_words={vo['max_words']} "
+                f"max_chars={vo['max_characters']} | initial={vo['initial_estimated_ms']}ms "
+                f"({vo['initial_word_count']} words) -> final={vo['estimated_ms']}ms "
+                f"({vo['word_count']} words, {vo['character_count']} chars) "
+                f"action={vo['action']} within_budget={vo['within_budget']}"
+            )
         out(f"  issues: {[i['code'] for i in payload.get('issues', [])]}")
         LocalizedCampaignDraft.model_validate(payload["legacy_campaign_draft"])
         LocalizedShortDraft.model_validate(payload["legacy_short_draft"])
@@ -460,9 +542,12 @@ def summarize(node: str, payload: dict[str, Any]) -> None:
                 out(
                     f"   - {s.output_start_ms:>6}ms {s.operation:<8} src {s.source_in_ms}-{s.source_out_ms} audio={s.audio_action}{text}"
                 )
+        summarize_edit_rules(payload)
         out(f"  plan_validation={payload.get('plan_validation')}")
         out(f"  self_check={payload.get('self_check')}")
-        out(f"  non_translation_changes={payload.get('non_translation_changes')}")
+        out("  non_translation_changes:")
+        for change in payload.get("non_translation_changes") or []:
+            out(f"   * {change}")
     elif node == "N17":
         out(
             f"  overall={payload.get('overall_status')} scores={payload.get('rubric_scores')}"
@@ -482,35 +567,201 @@ def summarize(node: str, payload: dict[str, Any]) -> None:
             out(f"  revised headline: {revised.get('headline')}")
             out(f"  revised cta: {revised.get('call_to_action')}")
             out(f"  revised captions: {revised.get('caption_lines')}")
+        if revised.get("voiceover_budget"):
+            vo = revised["voiceover_budget"]
+            out(
+                f"  revised voiceover: {vo['estimated_ms']}ms <= budget {vo['budget_ms']}ms "
+                f"({vo['action']}): {revised.get('voiceover_text')}"
+            )
         edit = payload.get("revised_edit") or {}
         if edit.get("edit_decision_list"):
             edl = EditDecisionList.model_validate(edit["edit_decision_list"])
             out(
                 f"  revised EDL valid: ops={[s.operation for s in edl.scenes]} self_check_passed={edit['self_check']['passed']}"
             )
+            summarize_edit_rules(edit)
+        out(
+            f"  revised verdict: overall={payload.get('revised_overall_status')} "
+            f"remaining={len(payload.get('remaining_actionable_issues') or [])}"
+        )
 
 
-async def run(live: bool, model: str | None, force_revision: bool) -> int:
-    generation_input, outputs, ids = fixture()
+def summarize_edit_rules(payload: dict[str, Any]) -> None:
+    rules = payload.get("edit_rules") or {}
+    if not rules:
+        return
     out(
-        f"fixture=beach-please-ro-bg-v1 org={generation_input.organization_id} live={live}"
+        f"  output={rules['output_duration_ms']}ms target={rules['target_output_ms']}ms "
+        f"required={rules['required_output_ms']}ms (min {rules['minimum_output_ms']}ms, "
+        f"voiceover est. {rules['voiceover_estimated_ms']}ms)"
     )
-    if live and settings.GEMINI_API_KEY is None:
-        out("GEMINI_API_KEY is not configured; live mode blocked.")
+    for cap in rules["captions"]:
+        box = cap["box"]
+        out(
+            f"   caption #{cap['output_index']} {cap['source_scene_id']} "
+            f"{cap['duration_ms']}ms {cap['characters']}ch {cap['chars_per_second']}cps "
+            f"box=({box['x']},{box['y']},{box['width']}x{box['height']}) "
+            f"covers={cap['covers_source_text_ids']} '{cap['text']}'"
+        )
+    for conflict in rules["strategy_conflicts"]:
+        out(
+            f"   conflict {conflict['evidence_id']} {conflict['start_ms']}-{conflict['end_ms']}ms "
+            f"action={conflict['action']} '{conflict['text'][:60]}' ({conflict['reason']})"
+        )
+    for leak in rules["source_text_leakage"]:
+        out(
+            f"   leakage {leak['evidence_id']} reason={leak['reason']} "
+            f"scenes={leak['output_scene_indexes']} conflict={leak['strategy_conflict']} "
+            f"'{leak['text'][:60]}'"
+        )
+    card = rules["end_card"]
+    out(
+        f"   end card {card['source_scene_id']} {card['source_in_ms']}-{card['source_out_ms']}ms "
+        f"box=({card['box']['x']},{card['box']['y']},{card['box']['width']}x{card['box']['height']})"
+    )
+
+
+def rules_check() -> int:
+    """No provider: run N15's deterministic post-processing on the reel01 fixture
+    with an adversarial brief (tiny captioned scene, over-long caption, the artist
+    poster kept and chosen as end-card background)."""
+    from app.infrastructure.workflows.campaign_generation.creative.edit_rules import (
+        StrategyTextRules,
+    )
+    from app.infrastructure.workflows.campaign_generation.creative.edl import (
+        EditRulesInput,
+        build_video_edit_plan,
+        to_edit_decision_list,
+    )
+    from app.infrastructure.workflows.campaign_generation.creative.inputs import (
+        read_placement,
+        read_source_media,
+        read_source_text,
+    )
+    from app.infrastructure.workflows.campaign_generation.creative.llm import (
+        EditBriefResponse,
+    )
+
+    _, outputs, _ = reel01_fixture("ro")
+    state = cast(Any, {"node_outputs": outputs})
+    media = read_source_media(state)
+    assert media is not None
+    text, placement = read_source_text(state), read_placement(state)
+    brief = EditBriefResponse.model_validate(
+        {
+            "sequence": [
+                {
+                    "scene_id": "scene-2",
+                    "caption_text": "5 zile de hip-hop la mare, la NIBIRU",
+                    "rationale": "tiny captioned scene",
+                },
+                {
+                    "scene_id": "scene-1",
+                    "source_in_ms": 2000,
+                    "source_out_ms": 3500,
+                    "caption_text": "Biletele sunt deja disponibile, iar line-up-ul urmează",
+                    "rationale": "over-long caption",
+                },
+                {"scene_id": "scene-3", "rationale": "short uncaptioned scene"},
+                {
+                    "scene_id": "scene-4",
+                    "source_in_ms": 33000,
+                    "source_out_ms": 42606,
+                    "caption_text": "Ne vedem la mare",
+                    "rationale": "keeps the artist poster",
+                },
+            ],
+            "end_card_scene_id": "scene-4",
+            "end_card_text": "Bilete pe beach-please.ro",
+            "rationale": "adversarial smoke brief",
+        }
+    )
+    n12 = outputs["N12"]
+    built = build_video_edit_plan(
+        brief,
+        media=media,
+        placement=placement,
+        language_code="ro",
+        cta="beach-please.ro",
+        strategy_id=uuid.uuid4(),
+        copy_artifact_id=uuid.uuid4(),
+        allowed_evidence=set(),
+        on_screen=text.on_screen,
+        rules=EditRulesInput(
+            strategy=StrategyTextRules(
+                brand_constraints=n12["brand_constraints"],
+                unresolved_claims=n12["unresolved_claims"],
+                scene_instructions=n12["scene_instructions"],
+                approved_text=f"{n12['hook']} {n12['positioning']}",
+            ),
+            fallback_captions=["5 zile de hip-hop la mare", "NIBIRU, Costinești"],
+            voiceover_estimated_ms=11_000,
+            target_output_ms=15_000,
+        ),
+    )
+    edl = to_edit_decision_list(
+        built.plan, end_card_index=built.end_card_index, placement=placement, cta="x"
+    )
+    out(f"rules-check: EDL valid, {len(edl.scenes)} scenes")
+    for scene in edl.scenes:
+        out(
+            f"   - {scene.output_start_ms:>6}ms {scene.operation:<8} "
+            f"src {scene.source_in_ms}-{scene.source_out_ms} {scene.overlay_text!r}"
+        )
+    summarize_edit_rules({"edit_rules": built.report})
+    for change in built.non_translation_changes:
+        out(f"   * {change}")
+    ok = all(c["within_limits"] for c in built.report["captions"]) and not any(
+        leak["strategy_conflict"] for leak in built.report["source_text_leakage"]
+    )
+    out(f"rules-check passed={ok}")
+    return 0 if ok else 1
+
+
+def _chat_api_key() -> str | None:
+    setting = {
+        "openai": settings.OPENAI_API_KEY,
+        "anthropic": settings.ANTHROPIC_API_KEY,
+        "gemini": settings.GEMINI_API_KEY,
+    }.get(settings.AI_PROVIDER)
+    return setting.get_secret_value() if setting is not None else None
+
+
+async def run(
+    live: bool,
+    model: str | None,
+    force_revision: bool,
+    fixture_name: str = "builtin",
+    target: str = "bg",
+) -> int:
+    if fixture_name == "reel01":
+        generation_input, outputs, ids = reel01_fixture(target)
+    else:
+        generation_input, outputs, ids = fixture(target)
+    out(
+        f"fixture={fixture_name} target={target} org={generation_input.organization_id} live={live}"
+    )
+    api_key = _chat_api_key()
+    if live and not api_key:
+        out(f"{settings.AI_PROVIDER} API key is not configured; live mode blocked.")
         return 2
     run_row = CampaignWorkflowRun(
         organization_id=generation_input.organization_id,
         campaign_id=generation_input.campaign_id,
         generation_id=generation_input.generation_id,
-        country_code="BG",
+        country_code=generation_input.target_country_code,
         input_hash="0" * 64,
         snapshot={},
         status=WorkflowStatus.RUNNING,
     )
     persistence = FakePersistence()
+    ai_model = model or settings.AI_MODEL
     client: Any = (
-        build_client("gemini", settings.GEMINI_API_KEY.get_secret_value())
-        if live and settings.GEMINI_API_KEY is not None
+        FallbackAIClient(
+            build_client(settings.AI_PROVIDER, api_key),
+            configured_fallback_models(ai_model),
+        )
+        if live and api_key
         else FakeAI()
     )
     deps = CampaignGraphDeps(
@@ -518,8 +769,8 @@ async def run(live: bool, model: str | None, force_revision: bool) -> int:
         persistence=cast(Any, persistence),
         run=run_row,
         ai=client,
-        ai_provider="gemini",
-        ai_model=model or settings.AI_MODEL,
+        ai_provider=settings.AI_PROVIDER,
+        ai_model=ai_model,
         gemini_api_key=None,
         storage=cast(Any, None),
         prompts=FileCampaignGenerationPromptService(),
@@ -624,8 +875,32 @@ def main() -> int:
         action="store_true",
         help="smoke only: inject an actionable N17 issue so N18 revises",
     )
+    parser.add_argument(
+        "--fixture",
+        choices=["builtin", "reel01"],
+        default="builtin",
+        help="builtin (ro source, hand-written) or reel01 (real en-source payloads)",
+    )
+    parser.add_argument(
+        "--target-language", choices=sorted(TARGETS), default="bg", help="target"
+    )
+    parser.add_argument(
+        "--rules-check",
+        action="store_true",
+        help="no provider: deterministic N15 rules on reel01 with an adversarial brief",
+    )
     args = parser.parse_args()
-    return asyncio.run(run(args.live, args.model, args.force_revision))
+    if args.rules_check:
+        return rules_check()
+    return asyncio.run(
+        run(
+            args.live,
+            args.model,
+            args.force_revision,
+            args.fixture,
+            args.target_language,
+        )
+    )
 
 
 if __name__ == "__main__":

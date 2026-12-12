@@ -1,0 +1,257 @@
+{
+ "fixture": "beach-please-reel01-en-v1",
+ "description": "Real upstream payloads (N02 ffprobe/scenes, N03 Gemini transcript+OCR, N12 insufficient_evidence strategy approved at N13) captured from run efd0bd6f on 2026-12-12 for Short 'Reel 01' (6a405fdf-bb60-4209-bf09-dcaf016fdd7d), English source -> target market. Public demo festival content; no personal data.",
+ "source": {
+  "short_id": "6a405fdf-bb60-4209-bf09-dcaf016fdd7d",
+  "short_name": "Reel 01 — beachplease_01_Dg2ruIWxJ1o",
+  "storage_key": "demo/reels/beachplease_01_Dg2ruIWxJ1o.mp4",
+  "source_country_code": "GB",
+  "source_country_name": "United Kingdom",
+  "source_language_code": "en",
+  "source_language_name": "English",
+  "original_text": "Beach, Please! is back at NIBIRU, 7–11 July 2027: five days of hip-hop on the Black Sea shore in Costinești, Romania. The line-up will be announced soon, and discounted tickets are already on beach-please.ro, from 189 EUR. #BeachPlease\n\nAges 14+. Line-up subject to change.",
+  "product_context": [
+   "Beach, Please! 2027 at NIBIRU, Costinești, Romania, 7–11 July 2027 (5 days).",
+   "Tickets from 189 EUR on beach-please.ro.",
+   "Ages 14+. Line-up not announced yet (subject to change)."
+  ],
+  "objective": "ticket_sales"
+ },
+ "N02": {
+  "status": "completed",
+  "source_short_id": "6a405fdf-bb60-4209-bf09-dcaf016fdd7d",
+  "source_asset_id": "de39f0cd-95b2-4686-b4a9-524de581828d",
+  "checksum": "0abef3dc4f5942678104ae1d2c75c61a012f63e9a78099b2d43b9a381a1fa50f",
+  "duration_ms": 42606,
+  "width": 720,
+  "height": 1280,
+  "fps": 30.0,
+  "has_audio": true,
+  "scene_candidates": [
+   {
+    "start_ms": 0,
+    "end_ms": 19433,
+    "representative_frame_ms": 9716,
+    "score": 0.5
+   },
+   {
+    "start_ms": 19433,
+    "end_ms": 19900,
+    "representative_frame_ms": 19666,
+    "score": 0.5
+   },
+   {
+    "start_ms": 19900,
+    "end_ms": 20733,
+    "representative_frame_ms": 20316,
+    "score": 0.5
+   },
+   {
+    "start_ms": 20733,
+    "end_ms": 42606,
+    "representative_frame_ms": 31669,
+    "score": 0.5
+   }
+  ],
+  "scene_detection": {
+   "method": "ffmpeg_scene",
+   "threshold": 0.35
+  },
+  "warnings": []
+ },
+ "N03": {
+  "status": "completed",
+  "source_short_id": "6a405fdf-bb60-4209-bf09-dcaf016fdd7d",
+  "source_asset_id": "de39f0cd-95b2-4686-b4a9-524de581828d",
+  "checksum": "0abef3dc4f5942678104ae1d2c75c61a012f63e9a78099b2d43b9a381a1fa50f",
+  "on_screen_text": [
+   {
+    "start_ms": 0,
+    "end_ms": 42606,
+    "text": "POV: it's July 2027 and Ken Carson is going crazy on the Beach, Please! stage",
+    "x": 0.17,
+    "y": 0.15,
+    "width": 0.65,
+    "height": 0.05,
+    "confidence": 0.98
+   },
+   {
+    "start_ms": 0,
+    "end_ms": 42606,
+    "text": "BEACH, PLEASE!",
+    "x": 0.85,
+    "y": 0.23,
+    "width": 0.11,
+    "height": 0.04,
+    "confidence": 0.95
+   },
+   {
+    "start_ms": 37800,
+    "end_ms": 41800,
+    "text": "OFFICIAL ARTIST ANNOUNCEMENT",
+    "x": 0.34,
+    "y": 0.68,
+    "width": 0.32,
+    "height": 0.02,
+    "confidence": 0.95
+   },
+   {
+    "start_ms": 37800,
+    "end_ms": 41800,
+    "text": "KEN CARSON",
+    "x": 0.15,
+    "y": 0.71,
+    "width": 0.7,
+    "height": 0.07,
+    "confidence": 0.99
+   },
+   {
+    "start_ms": 37800,
+    "end_ms": 41800,
+    "text": "GET YOUR TICKET NOW BEACH-PLEASE.RO",
+    "x": 0.38,
+    "y": 0.8,
+    "width": 0.24,
+    "height": 0.03,
+    "confidence": 0.93
+   }
+  ],
+  "detected_language": "en",
+  "warnings": [
+   "Concert performance audio with vocals over trap beat",
+   "POV caption persistent at top of frame",
+   "Tour/festival poster at end announcing Ken Carson"
+  ],
+  "speech_segments": [
+   {
+    "start_ms": 17400,
+    "end_ms": 20400,
+    "text": "Call me",
+    "language": "en",
+    "confidence": 0.85
+   },
+   {
+    "start_ms": 20500,
+    "end_ms": 22200,
+    "text": "Call me",
+    "language": "en",
+    "confidence": 0.85
+   },
+   {
+    "start_ms": 23400,
+    "end_ms": 25200,
+    "text": "Bleed",
+    "language": "en",
+    "confidence": 0.8
+   },
+   {
+    "start_ms": 26400,
+    "end_ms": 28600,
+    "text": "Never bleed",
+    "language": "en",
+    "confidence": 0.8
+   },
+   {
+    "start_ms": 28800,
+    "end_ms": 30000,
+    "text": "What",
+    "language": "en",
+    "confidence": 0.85
+   },
+   {
+    "start_ms": 30800,
+    "end_ms": 32800,
+    "text": "Yeah, please",
+    "language": "en",
+    "confidence": 0.7
+   },
+   {
+    "start_ms": 34000,
+    "end_ms": 36900,
+    "text": "I ride this thing like it's a Benz",
+    "language": "en",
+    "confidence": 0.88
+   },
+   {
+    "start_ms": 37100,
+    "end_ms": 39600,
+    "text": "Like it's Benz",
+    "language": "en",
+    "confidence": 0.85
+   },
+   {
+    "start_ms": 39800,
+    "end_ms": 41800,
+    "text": "What",
+    "language": "en",
+    "confidence": 0.9
+   }
+  ],
+  "speech_present": true,
+  "music_present": true,
+  "provider": "gemini",
+  "model_version": "gemini-3.8-flash",
+  "prompt_id": "campaign_generation.transcribe_and_ocr",
+  "prompt_version": "1.0"
+ },
+ "N12": {
+  "status": "insufficient_evidence",
+  "audience": "Primar: tineri 18–30 care merg în grup de prieteni sau în cuplu, pe baza ICP-ului NIBIRU cel mai apropiat de un festival hip-hop la mare; secundar, în mod factual, public 14+ eligibil pentru acces, fără segmentare psihografică suplimentară neverificată.",
+  "positioning": "Beach, Please! 2027 poate fi prezentat conservator ca un festival hip-hop de 5 zile la mare, la NIBIRU, pentru publicul care caută experiență de grup și este dispus să cumpere înainte de anunțarea line-up-ului.",
+  "hook": "5 zile de hip-hop la mare, la NIBIRU. Biletele sunt deja disponibile, iar line-up-ul urmează să fie anunțat.",
+  "problem": "Publicul poate ezita să cumpere înainte de anunțarea line-up-ului, iar cercetarea upstream nu validează unghiuri locale mai specifice despre motivații, interese sau psihologie de cumpărare.",
+  "benefit": "Beneficiul susținut de datele furnizate este accesul la un festival hip-hop de 5 zile pe litoral, la NIBIRU, într-o perioadă și locație clar definite.",
+  "proof": [],
+  "objections": [
+   "Line-up-ul nu este încă anunțat; comunicarea trebuie să rămână factuală și să nu sugereze artiști neconfirmați.",
+   "Prețul de intrare poate crea ezitare pentru cumpărarea timpurie; nu trebuie adăugate avantaje financiare nesusținute.",
+   "Pentru segmentul 14–17 pot exista bariere de organizare sau aprobare parentală, dar nu există dovezi suficiente pentru mesaje dedicate."
+  ],
+  "approved_offer_cta": "Unknown; no approved CTA or offer is available.",
+  "brand_constraints": [
+   "Folosește voce caldă, energică și incluzivă, cu propoziții scurte și invitații directe.",
+   "Poate folosi moderat vocabularul cosmic specific NIBIRU.",
+   "Nu afirma artiști sau line-up neanunțat.",
+   "Nu promite reduceri, rate, beneficii comerciale, disponibilitate sau avantaje nesusținute.",
+   "Nu afirma aprobare de platformă, acceptare ads sau performanță estimată.",
+   "Nu transforma analogiile de audiență în fapte verificate.",
+   "Ghidul de brand marcat demo trebuie tratat ca orientativ, nu definitiv validat."
+  ],
+  "scene_instructions": [
+   "Arată context de festival la mare și energie de grup, fără a implica artiști specifici neconfirmați.",
+   "Poți ancora vizual în universul NIBIRU, dar informațiile esențiale despre eveniment trebuie să rămână clare.",
+   "Include, dacă spațiul permite, perioada, locația generală, 14+ și faptul că line-up-ul urmează să fie anunțat."
+  ],
+  "material_change_rationale": "Strategia este limitată la o sinteză factuală deoarece ramurile necesare de cercetare pentru audience, interests, competitors, consumer_psychology, offer_fit, creative_conventions și platform_policy sunt nevalidate sau indisponibile upstream. În lipsa acestor dovezi, recomandările rămân conservative și nu includ adaptări comerciale sau promisiuni de performanță.",
+  "evidence_ids": [
+   "260a1c25-44da-4eb3-9040-1e2519aebd7d",
+   "fbc3e046-cb95-43d3-a2fd-0de4dc1293bb",
+   "6c9e2125-06ec-4fb2-8ec0-3ec9f0b4f74d"
+  ],
+  "contradictions": [
+   "Contextul organizației include mai multe ICP-uri NIBIRU, dar nu există dovadă că unul este ICP validat specific pentru Beach, Please! 2027.",
+   "source_country_code este GB, în timp ce produsul și piața țintă sunt ancorate în România; nu există cercetare care să clarifice implicațiile acestei nepotriviri.",
+   "Ghidul de brand este marcat explicit ca document demo și propunere de confirmat cu clientul, deci regulile de comunicare nu trebuie tratate ca definitiv validate."
+  ],
+  "unresolved_claims": [
+   "\"discounted tickets / bilete reduse\" rămâne nerezolvat: în input avem doar prețul minim de la 189 EUR, fără dovadă suficientă pentru a comunica o reducere ca afirmație verificată.",
+   "Orice afirmație de tip \"cel mai mare\" sau \"major\" festival hip-hop este nesusținută de dovezi comparative aprobate.",
+   "Orice afirmație despre \"line-up puternic\" sau artiști mari este nerezolvată deoarece line-up-ul nu este încă anunțat."
+  ],
+  "warnings": [
+   "Nu există approved_claims explicite în input; strategia se bazează doar pe faptele descriptive furnizate despre ofertă și pe contextul de brand.",
+   "N11 este unverified; nu există platformă sau placement selectat.",
+   "No approved CTA was supplied; CTA remains unknown."
+  ]
+ },
+ "N11": {
+  "status": "unverified",
+  "platform": null,
+  "placement": null,
+  "constraints": [],
+  "rule_set_version": null,
+  "warnings": [
+   "No platform or placement selected."
+  ]
+ }
+}

@@ -17,9 +17,17 @@ from app.infrastructure.workflows.campaign_generation.creative.inputs import (
 )
 from app.infrastructure.workflows.campaign_generation.creative.llm import (
     CreativeLLM,
+    CreativeProviderError,
     LocalizedCopyResponse,
+    VoiceoverShorteningResponse,
 )
 from app.infrastructure.workflows.campaign_generation.creative.support import fit_text
+from app.infrastructure.workflows.campaign_generation.creative.timing import (
+    VoiceoverBudget,
+    cut_to_budget,
+    estimate_speech_ms,
+    word_count,
+)
 from app.infrastructure.workflows.campaign_generation.nodes.draft_localized_copy import (
     ApprovedCopyContext,
     CopyValidationError,
@@ -39,6 +47,10 @@ _TASK = (
     "Follow the Task section of the system prompt. Target language: {language_name} "
     "(code {language_code})."
 )
+_SHORTEN_TASK = (
+    "Follow the Voiceover shortening mode section of the system prompt. Target "
+    "language: {language_name} (code {language_code})."
+)
 
 
 @dataclass(frozen=True)
@@ -49,6 +61,7 @@ class CopyGeneration:
     legacy_campaign_draft: LocalizedCampaignDraft
     legacy_short_draft: LocalizedShortDraft | None
     warnings: list[str]
+    voiceover_check: dict[str, Any] | None = None
 
 
 def build_copy_context(
@@ -147,6 +160,7 @@ def build_copy_extra_context(
     source_speech: list[dict[str, Any]],
     source_on_screen: list[dict[str, Any]],
     previous_draft: dict[str, Any] | None = None,
+    voiceover_budget: VoiceoverBudget | None = None,
 ) -> dict[str, Any]:
     result = strategy.result
     context: dict[str, Any] = {
@@ -195,9 +209,71 @@ def build_copy_extra_context(
                 for s in source_on_screen[:40]
             ],
         }
+        if voiceover_budget is not None:
+            context["voiceover_budget"] = voiceover_budget.prompt_context()
+            context["field_limits"]["voiceover_text"] = voiceover_budget.max_characters
     if previous_draft:
         context["previous_draft"] = previous_draft
     return context
+
+
+async def fit_voiceover(
+    llm: CreativeLLM,
+    text: str,
+    *,
+    budget: VoiceoverBudget,
+    language_code: str,
+    language_name: str,
+) -> tuple[str, dict[str, Any]]:
+    """Keep the voiceover within its duration budget.
+
+    Estimate the spoken duration; when over budget make one bounded shortening
+    call, then cut at a sentence boundary if it is still too long.
+    """
+    initial_ms = estimate_speech_ms(text, language_code)
+    report: dict[str, Any] = {
+        **budget.as_dict(),
+        "language_code": language_code,
+        "initial_estimated_ms": initial_ms,
+        "initial_word_count": word_count(text),
+        "action": "within_budget",
+    }
+    final = text
+    if initial_ms > budget.budget_ms:
+        report["action"] = "llm_shortened"
+        try:
+            shortened = await llm.generate(
+                task=_SHORTEN_TASK.format(
+                    language_name=language_name, language_code=language_code
+                ),
+                context={
+                    "shorten_voiceover": {
+                        "voiceover_text": text,
+                        "max_words": budget.max_words,
+                        "max_characters": budget.max_characters,
+                        "target_duration_ms": budget.target_duration_ms,
+                    }
+                },
+                response_model=VoiceoverShorteningResponse,
+                max_tokens=4_000,
+            )
+            final = " ".join(shortened.voiceover_text.split())
+        except CreativeProviderError as exc:
+            report["shortening_error"] = exc.code
+        if estimate_speech_ms(final, language_code) > budget.budget_ms:
+            final = cut_to_budget(final, budget, language_code) or cut_to_budget(
+                text, budget, language_code
+            )
+            report["action"] = (
+                "llm_shortened_then_sentence_cut"
+                if "shortening_error" not in report
+                else "sentence_cut"
+            )
+    report["estimated_ms"] = estimate_speech_ms(final, language_code)
+    report["word_count"] = word_count(final)
+    report["character_count"] = len(final)
+    report["within_budget"] = report["estimated_ms"] <= budget.budget_ms
+    return final, report
 
 
 async def generate_localized_copy(
@@ -208,6 +284,7 @@ async def generate_localized_copy(
     extra_context: dict[str, Any],
     short: CountryShortInput | None,
     previous_issues: list[str] | None = None,
+    voiceover_budget: VoiceoverBudget | None = None,
 ) -> CopyGeneration:
     drafter = LLMCopyDrafter(
         llm, language_name=language_name, extra_context=extra_context
@@ -253,10 +330,27 @@ async def generate_localized_copy(
         rationale=fit_text(draft.rationale, 2000),
     )
     legacy_short = None
+    voiceover_check: dict[str, Any] | None = None
     if short is not None:
+        voiceover = response.voiceover_text[:4000]
+        if voiceover_budget is not None:
+            voiceover, voiceover_check = await fit_voiceover(
+                llm,
+                voiceover,
+                budget=voiceover_budget,
+                language_code=copy_context.target_language_code,
+                language_name=language_name,
+            )
+            if voiceover_check["action"] != "within_budget":
+                warnings.append(
+                    "Voiceover shortened to fit the video "
+                    f"({voiceover_check['initial_estimated_ms']} ms -> "
+                    f"{voiceover_check['estimated_ms']} ms estimated, budget "
+                    f"{voiceover_budget.budget_ms} ms)."
+                )
         legacy_short = LocalizedShortDraft(
             localized_name=fit_text(response.short_title, 255),
-            voiceover_text=response.voiceover_text[:4000],
+            voiceover_text=voiceover,
             rationale=fit_text(draft.rationale, 2000),
         )
     return CopyGeneration(
@@ -266,6 +360,7 @@ async def generate_localized_copy(
         legacy_campaign_draft=legacy_campaign,
         legacy_short_draft=legacy_short,
         warnings=warnings,
+        voiceover_check=voiceover_check,
     )
 
 
@@ -335,6 +430,13 @@ def copy_payload(
         "voiceover_text": (
             generation.legacy_short_draft.voiceover_text
             if generation.legacy_short_draft
+            else None
+        ),
+        # Duration budget + estimated speech duration of voiceover_text (N19/N20).
+        "voiceover_budget": generation.voiceover_check,
+        "voiceover_estimated_ms": (
+            generation.voiceover_check["estimated_ms"]
+            if generation.voiceover_check
             else None
         ),
         "rationale": generation.validated.draft.rationale,

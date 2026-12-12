@@ -110,7 +110,17 @@ def load_prompt(
 
 # Per-capability overrides; a prompt change always ships as a new version file.
 # evaluate_draft 1.1: first-party product facts count as evidence.
-_PROMPT_VERSIONS: dict[str, str] = {"evaluate_draft": "1.1"}
+# draft_localized_copy / revise_draft_once 1.1: voiceover duration budget and a
+# bounded voiceover-shortening mode.
+# plan_video_edit 1.1: caption reading speed / display time, target output length,
+# covering burned-in source text, and flagging source text that contradicts the
+# approved strategy.
+_PROMPT_VERSIONS: dict[str, str] = {
+    "evaluate_draft": "1.1",
+    "draft_localized_copy": "1.1",
+    "revise_draft_once": "1.1",
+    "plan_video_edit": "1.1",
+}
 
 
 # --------------------------------------------------------------------------- N14
@@ -136,6 +146,15 @@ class LocalizedCopyResponse(BaseModel):
     strategy_change_reason: str | None = Field(default=None, max_length=1000)
 
 
+class VoiceoverShorteningResponse(BaseModel):
+    """Bounded second call when ``voiceover_text`` exceeds its duration budget."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    voiceover_text: str = Field(min_length=1, max_length=4000)
+    warnings: list[str] = Field(default_factory=list, max_length=10)
+
+
 # --------------------------------------------------------------------------- N15
 class SceneChoice(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -156,6 +175,11 @@ class EditBriefResponse(BaseModel):
     end_card_scene_id: str | None = Field(default=None, max_length=128)
     end_card_text: str | None = Field(default=None, max_length=200)
     non_translation_changes: list[str] = Field(default_factory=list, max_length=10)
+    # evidence_ids of source on-screen text (ocr-N) that contradicts the approved
+    # strategy (e.g. names unannounced artists); code trims or covers those frames.
+    strategy_conflicting_text_ids: list[str] = Field(
+        default_factory=list, max_length=40
+    )
     rationale: str = Field(min_length=1, max_length=2000)
     warnings: list[str] = Field(default_factory=list, max_length=20)
 

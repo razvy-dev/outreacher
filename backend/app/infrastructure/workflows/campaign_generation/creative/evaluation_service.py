@@ -209,7 +209,47 @@ def video_context(edit: dict[str, Any], preflight: dict[str, Any]) -> dict[str, 
             if isinstance(s, dict)
         ],
         "non_translation_changes": edit.get("non_translation_changes"),
+        "source_text_handling": _source_text_handling(edit),
         "preflight_status": preflight.get("status"),
+    }
+
+
+def _source_text_handling(edit: dict[str, Any]) -> dict[str, Any]:
+    """N15's deterministic evidence: which burned-in source text each caption
+    hides (opaque caption box over the OCR region), what was cut, what stays."""
+    rules = as_dict(edit.get("edit_rules"))
+    if not rules:
+        return {}
+    return {
+        "captions": [
+            {
+                "output_index": c.get("output_index"),
+                "text": c.get("text"),
+                "duration_ms": c.get("duration_ms"),
+                "chars_per_second": c.get("chars_per_second"),
+                "covers_source_text_ids": c.get("covers_source_text_ids"),
+            }
+            for c in as_list(rules.get("captions"))
+            if isinstance(c, dict)
+        ],
+        "end_card": rules.get("end_card"),
+        "strategy_conflicts": [
+            {
+                "evidence_id": c.get("evidence_id"),
+                "text": c.get("text"),
+                "action": c.get("action"),
+                "reason": c.get("reason"),
+            }
+            for c in as_list(rules.get("strategy_conflicts"))
+            if isinstance(c, dict)
+        ],
+        "source_text_left_visible": rules.get("source_text_leakage") or [],
+        "note": (
+            "Conflicts with action 'trimmed' are not in the edit; action 'cover' "
+            "text is hidden under an opaque localized caption box on every output "
+            "scene listed in covers_source_text_ids (and the end card when it covers "
+            "it). Only source_text_left_visible items remain visible."
+        ),
     }
 
 

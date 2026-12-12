@@ -15,6 +15,11 @@ from app.infrastructure.workflows.campaign_generation.artifacts import (
     NormalizedBox,
     canonical_hash,
 )
+from app.infrastructure.workflows.campaign_generation.creative.timing import (
+    VoiceoverBudget,
+    planned_output_ms,
+    voiceover_budget,
+)
 from app.infrastructure.workflows.campaign_generation.nodes.plan_video_edit import (
     SourceScene,
 )
@@ -295,6 +300,26 @@ def read_placement(state: CampaignGenerationState) -> PlacementContext:
         if status == "verified"
         else None,
     )
+
+
+def planned_output_for(state: CampaignGenerationState) -> int | None:
+    """Target output length of the localized Short (shared by N14 and N15)."""
+    media = read_source_media(state)
+    if media is None:
+        return None
+    placement = read_placement(state)
+    return planned_output_ms(
+        media.duration_ms,
+        max_duration_ms=placement.max_duration_ms,
+        min_duration_ms=placement.min_duration_ms,
+    )
+
+
+def voiceover_budget_for(
+    state: CampaignGenerationState, language_code: str
+) -> VoiceoverBudget | None:
+    target = planned_output_for(state)
+    return voiceover_budget(target, language_code) if target else None
 
 
 # ----------------------------------------------------------- revision-aware views

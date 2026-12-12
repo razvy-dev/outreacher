@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, replace
 from typing import Any
 from uuid import UUID
 
+from app.infrastructure.workflows.campaign_generation.creative.edit_rules import (
+    StrategyTextRules,
+)
 from app.infrastructure.workflows.campaign_generation.creative.edl import (
     CAPTION_FONT,
     BuiltPlan,
+    EditRulesInput,
     EdlSelfCheck,
     build_video_edit_plan,
     self_check,
@@ -23,6 +28,13 @@ from app.infrastructure.workflows.campaign_generation.creative.inputs import (
 from app.infrastructure.workflows.campaign_generation.creative.llm import (
     CreativeLLM,
     EditBriefResponse,
+)
+from app.infrastructure.workflows.campaign_generation.creative.timing import (
+    MAX_CAPTION_CPS,
+    MIN_CAPTION_MS,
+    MIN_OUTPUT_MS,
+    VOICEOVER_FILL,
+    planned_output_ms,
 )
 from app.infrastructure.workflows.campaign_generation.nodes.plan_video_edit import (
     EditPlanContext,
@@ -48,6 +60,7 @@ class LLMEditPlanner:
         cta: str,
         prompt_context: dict[str, Any],
         on_screen: list[dict[str, Any]],
+        rules: EditRulesInput | None = None,
     ) -> None:
         self.llm = llm
         self.media = media
@@ -56,6 +69,7 @@ class LLMEditPlanner:
         self.cta = cta
         self.prompt_context = prompt_context
         self.on_screen = on_screen
+        self.rules = rules or EditRulesInput()
         self.brief: EditBriefResponse | None = None
         self.built: BuiltPlan | None = None
 
@@ -64,6 +78,13 @@ class LLMEditPlanner:
             task=_TASK, context=self.prompt_context, response_model=EditBriefResponse
         )
         self.brief = brief
+        rules = replace(
+            self.rules,
+            strategy=replace(
+                self.rules.strategy,
+                model_flagged_ids=frozenset(brief.strategy_conflicting_text_ids),
+            ),
+        )
         self.built = build_video_edit_plan(
             brief,
             media=self.media,
@@ -74,6 +95,7 @@ class LLMEditPlanner:
             copy_artifact_id=context.copy_artifact_id,
             allowed_evidence=set(context.evidence_ids),
             on_screen=self.on_screen,
+            rules=rules,
         )
         return self.built.plan
 
@@ -100,6 +122,15 @@ def build_prompt_context(
     target_country: str,
     revision_issues: list[str] | None = None,
 ) -> dict[str, Any]:
+    target_ms = planned_output_ms(
+        media.duration_ms,
+        max_duration_ms=placement.max_duration_ms,
+        min_duration_ms=placement.min_duration_ms,
+    )
+    voiceover_ms = copy.get("voiceover_estimated_ms")
+    minimum_ms = max(MIN_OUTPUT_MS, placement.min_duration_ms or 0)
+    if isinstance(voiceover_ms, int):
+        minimum_ms = max(minimum_ms, math.ceil(voiceover_ms / VOICEOVER_FILL))
     context: dict[str, Any] = {
         "target_country": target_country,
         "target_language_code": copy.get("target_language_code"),
@@ -117,9 +148,29 @@ def build_prompt_context(
             for s in text.speech[:80]
         ],
         "on_screen_text_to_replace": [
-            {"text": s["text"], "start_ms": s["start_ms"], "end_ms": s["end_ms"]}
+            {
+                "evidence_id": s["evidence_id"],
+                "text": s["text"],
+                "start_ms": s["start_ms"],
+                "end_ms": s["end_ms"],
+                "box": s.get("box"),
+            }
             for s in text.on_screen[:40]
         ],
+        "source_on_screen_language": text.detected_language,
+        "strategy_constraints": {
+            "brand_constraints": strategy.result.brand_constraints,
+            "unresolved_claims": strategy.result.unresolved_claims,
+            "scene_instructions": strategy.result.scene_instructions,
+        },
+        "target_output_duration_ms": target_ms,
+        "minimum_output_duration_ms": min(minimum_ms, media.duration_ms),
+        "voiceover_estimated_ms": voiceover_ms,
+        "caption_rules": {
+            "max_chars_per_second": MAX_CAPTION_CPS,
+            "min_display_ms": MIN_CAPTION_MS,
+            "end_card_ms": 2500,
+        },
         "approved_strategy": {
             "hook": strategy.result.hook,
             "audience": strategy.result.audience,
@@ -170,6 +221,40 @@ async def generate_edit(
         allowed_fonts=[CAPTION_FONT],
         safe_zone=(zone.x, zone.y, zone.width, zone.height),
     )
+    result = strategy.result
+    source_language = (text.detected_language or "").lower().split("-")[0]
+    voiceover_ms = copy.get("voiceover_estimated_ms")
+    rules = EditRulesInput(
+        strategy=StrategyTextRules(
+            brand_constraints=list(result.brand_constraints),
+            unresolved_claims=list(result.unresolved_claims),
+            scene_instructions=list(result.scene_instructions),
+            approved_text=" ".join(
+                [
+                    result.hook,
+                    result.positioning,
+                    result.benefit,
+                    result.approved_offer_cta,
+                ]
+            ),
+        ),
+        fallback_captions=[
+            str(item)
+            for item in [
+                copy.get("on_screen_hook"),
+                *(copy.get("caption_lines") or []),
+                copy.get("call_to_action"),
+            ]
+            if item
+        ],
+        voiceover_estimated_ms=voiceover_ms if isinstance(voiceover_ms, int) else None,
+        target_output_ms=planned_output_ms(
+            media.duration_ms,
+            max_duration_ms=placement.max_duration_ms,
+            min_duration_ms=placement.min_duration_ms,
+        ),
+        source_text_needs_cover=source_language != language_code.lower().split("-")[0],
+    )
     planner = LLMEditPlanner(
         llm,
         media=media,
@@ -178,6 +263,7 @@ async def generate_edit(
         cta=cta,
         prompt_context=prompt_context,
         on_screen=text.on_screen,
+        rules=rules,
     )
     try:
         validated = await plan_video_edit(context, planner=planner)
@@ -243,6 +329,9 @@ def edit_payload(
         if generation.check
         else None,
         "non_translation_changes": generation.built.non_translation_changes,
+        # Deterministic post-processing evidence: per-caption duration/cps/box,
+        # strategy conflicts (trimmed/covered) and source text left visible.
+        "edit_rules": generation.built.report,
         "rationale": generation.brief.rationale,
         "safe_zone": placement.safe_zone.model_dump(mode="json"),
         "safe_zone_source": placement.safe_zone_source,

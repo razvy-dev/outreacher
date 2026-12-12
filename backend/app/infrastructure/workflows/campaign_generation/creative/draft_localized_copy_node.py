@@ -16,6 +16,7 @@ from app.infrastructure.workflows.campaign_generation.creative.inputs import (
     output,
     read_source_text,
     read_strategy,
+    voiceover_budget_for,
 )
 from app.infrastructure.workflows.campaign_generation.creative.llm import (
     CreativeLLM,
@@ -91,6 +92,11 @@ def build_draft_localized_copy_graph_node(
                 )
             short = focus_short(state)
             text = read_source_text(state)
+            budget = (
+                voiceover_budget_for(state, language_code)
+                if short is not None
+                else None
+            )
             copy_context = build_copy_context(
                 strategy,
                 language_code=language_code,
@@ -105,6 +111,7 @@ def build_draft_localized_copy_graph_node(
                 short=short,
                 source_speech=text.speech,
                 source_on_screen=text.on_screen,
+                voiceover_budget=budget,
             )
             generation = await generate_localized_copy(
                 llm,
@@ -112,6 +119,7 @@ def build_draft_localized_copy_graph_node(
                 language_name=language_name,
                 extra_context=extra,
                 short=short,
+                voiceover_budget=budget,
             )
             payload = copy_payload(
                 generation, strategy=strategy, language_name=language_name, revision=0

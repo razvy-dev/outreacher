@@ -48,6 +48,7 @@ from app.infrastructure.workflows.campaign_generation.creative.inputs import (
     read_source_media,
     read_source_text,
     read_strategy,
+    voiceover_budget_for,
 )
 from app.infrastructure.workflows.campaign_generation.creative.llm import (
     CreativeLLM,
@@ -173,6 +174,11 @@ def build_revise_draft_once_graph_node(
             ]
             short = focus_short(state)
             text = read_source_text(state)
+            budget = (
+                voiceover_budget_for(state, language_code)
+                if short is not None
+                else None
+            )
             extra = build_copy_extra_context(
                 generation_input,
                 strategy,
@@ -188,8 +194,10 @@ def build_revise_draft_once_graph_node(
                         "call_to_action",
                         "on_screen_hook",
                         "caption_lines",
+                        "voiceover_text",
                     )
                 },
+                voiceover_budget=budget,
             )
             copy_generation = await generate_localized_copy(
                 revise_llm,
@@ -204,6 +212,7 @@ def build_revise_draft_once_graph_node(
                 extra_context=extra,
                 short=short,
                 previous_issues=issues_to_fix,
+                voiceover_budget=budget,
             )
             revised_copy = copy_payload(
                 copy_generation,
