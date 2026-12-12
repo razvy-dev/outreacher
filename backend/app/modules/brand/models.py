@@ -31,7 +31,8 @@ class Brand(SQLModel, table=True):
     slang_level: SlangLevel | None = Field(default=None, sa_column=enum_column(SlangLevel))
     colors: list[dict[str, str]] = Field(default_factory=list, sa_type=JSON)
     fonts: list[dict[str, Any]] = Field(default_factory=list, sa_type=JSON)
-    logo_asset_ids: list[uuid.UUID] = Field(default_factory=list, sa_type=JSON)
+    # Asset ids as strings: a JSON column cannot serialize UUID objects.
+    logo_asset_ids: list[str] = Field(default_factory=list, sa_type=JSON)
     brand_guide_asset_id: uuid.UUID | None = Field(
         default=None, foreign_key="asset.id"
     )

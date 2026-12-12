@@ -10,6 +10,8 @@ import {
   industriesSearchIndustriesOptions,
   languagesReadLanguagesOptions,
   languagesSearchLanguagesOptions,
+  marketsReadMarketsOptions,
+  marketsSearchMarketsOptions,
   organizationsCreateOrganizationMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import type { OrganizationCreate } from "@/lib/api/generated/types.gen";
@@ -18,7 +20,11 @@ import { debounce } from "@/utils/debounce";
 const PAGE_SIZE = 50;
 const SEARCH_DEBOUNCE_MS = 250;
 
-export type SetupResource = "industries" | "countries" | "languages";
+export type SetupResource =
+  | "industries"
+  | "countries"
+  | "languages"
+  | "markets";
 
 export type SetupOption = {
   code: string;
@@ -124,10 +130,30 @@ export function useOrganizationSetup({
     placeholderData: (previous) => previous,
   });
 
+  const marketsList = useQuery({
+    ...marketsReadMarketsOptions({ client, query: { limit } }),
+    enabled: isListEnabled && resource === "markets",
+    placeholderData: (previous) => previous,
+  });
+  const marketsSearch = useQuery({
+    ...marketsSearchMarketsOptions({
+      client,
+      query: { q: debouncedSearch, limit },
+    }),
+    enabled: isSearchEnabled && resource === "markets",
+    placeholderData: (previous) => previous,
+  });
+
   let activeQuery;
   let options: SetupOption[];
 
-  if (resource === "countries") {
+  if (resource === "markets") {
+    activeQuery = isSearching ? marketsSearch : marketsList;
+    options = (activeQuery.data?.data ?? []).map((market) => ({
+      code: market.id,
+      label: market.name,
+    }));
+  } else if (resource === "countries") {
     activeQuery = isSearching ? countriesSearch : countriesList;
     options = (activeQuery.data?.data ?? []).map((country) => ({
       code: country.alpha2_code,

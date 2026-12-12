@@ -1,4 +1,4 @@
-from sqlmodel import Session, col, func, or_, select
+from sqlmodel import Session, case, col, func, or_, select
 
 from app.modules.language.models import Language
 
@@ -35,7 +35,11 @@ class LanguageRepository:
         statement = (
             select(Language)
             .where(filters)
-            .order_by(col(Language.name), col(Language.glottocode))
+            .order_by(
+                case((col(Language.name).ilike(f"{query}%"), 0), else_=1),
+                col(Language.name),
+                col(Language.glottocode),
+            )
             .offset(skip)
             .limit(limit)
         )

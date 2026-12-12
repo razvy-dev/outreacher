@@ -71,7 +71,7 @@ export default function OrganizationSetupPage() {
         home_country_code: countries[0].code,
         primary_language_code: languages[0].code,
       });
-      router.push(`/setup/icp/${saved.id}`);
+      router.push(`/setup/profile/${saved.id}`);
     } catch (error) {
       setFormError(
         error instanceof ApiError

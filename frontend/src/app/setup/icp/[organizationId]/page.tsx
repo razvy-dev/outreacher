@@ -1,69 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
-import type { ReactNode } from "react";
-import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/buttons/button";
 import { IcpForm } from "@/components/setup/icp-form";
+import { LinkButton, Notice } from "@/components/setup/setup-ui";
 import {
   isOrganizationId,
   useOrganizationIcp,
   useSaveIcp,
   useSetupOrganization,
 } from "@/hooks/use-icp-setup";
-
-function Notice({
-  tone = "default",
-  title,
-  children,
-}: {
-  tone?: "default" | "success" | "danger";
-  title: string;
-  children?: ReactNode;
-}) {
-  const toneClass = {
-    default: "text-ink",
-    success: "text-success",
-    danger: "text-danger",
-  }[tone];
-  return (
-    <section
-      role={tone === "danger" ? "alert" : "status"}
-      className="material-glass space-y-4 rounded-2xl border border-border-subtle p-6"
-    >
-      <h2
-        className={`flex items-center gap-2 text-lg font-semibold ${toneClass}`}
-      >
-        {tone === "success" && (
-          <CheckCircle2
-            size={20}
-            aria-hidden="true"
-          />
-        )}
-        {title}
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-function LinkButton({
-  href,
-  children,
-}: {
-  href: string;
-  children: ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      className="ui-button ui-button-primary"
-    >
-      {children}
-    </Link>
-  );
-}
 
 export default function IcpSetupPage() {
   const params = useParams<{ organizationId: string }>();
@@ -95,8 +41,8 @@ export default function IcpSetupPage() {
         title="ICP saved"
       >
         <p className="text-sm text-ink-secondary">
-          Your ideal customer profile is stored. The product step comes next;
-          until it&apos;s available you can continue to your dashboard.
+          Your ideal customer profile is stored. That was the last step of the
+          setup, so you can continue to your dashboard.
         </p>
         <LinkButton href="/dashboard">Go to dashboard</LinkButton>
       </Notice>

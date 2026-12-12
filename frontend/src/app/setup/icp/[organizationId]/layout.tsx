@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 export default function IcpSetupLayout({ children }: { children: ReactNode }) {
   return (
     <SetupShell
-      step={2}
+      step={4}
       title="Define your ideal customer"
       description="Describe who you want to reach. Everything is optional: leave out what you don't know yet."
     >

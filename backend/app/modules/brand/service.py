@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi import UploadFile
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
@@ -88,7 +90,7 @@ class BrandService:
                 colors=data.colors,
                 fonts=data.fonts,
                 logo_asset_ids=[
-                    asset.id
+                    str(asset.id)
                     for asset in created_assets
                     if asset.kind == AssetKind.LOGO
                 ],
@@ -112,7 +114,7 @@ class BrandService:
             fonts=brand.fonts,
             visual_style=brand.visual_style,
             id=brand.id,
-            logo_asset_ids=brand.logo_asset_ids,
+            logo_asset_ids=[uuid.UUID(item) for item in brand.logo_asset_ids],
             brand_guide_asset_id=brand.brand_guide_asset_id,
             assets=[
                 AssetPublic.model_validate(asset, from_attributes=True)

@@ -1,4 +1,4 @@
-from sqlmodel import Session, col, func, or_, select
+from sqlmodel import Session, case, col, func, or_, select
 
 from app.modules.country.models import Country
 
@@ -35,7 +35,11 @@ class CountryRepository:
         statement = (
             select(Country)
             .where(filters)
-            .order_by(col(Country.name), col(Country.alpha2_code))
+            .order_by(
+                case((col(Country.name).ilike(f"{query}%"), 0), else_=1),
+                col(Country.name),
+                col(Country.alpha2_code),
+            )
             .offset(skip)
             .limit(limit)
         )

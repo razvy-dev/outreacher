@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "@/components/buttons/button";
 import { ChoiceChips, type ChoiceOption } from "@/components/inputs/choice-chips";
 import { CustomSelect } from "@/components/inputs/custom-select";
@@ -15,6 +15,7 @@ import {
   type SelectedLanguage,
 } from "@/components/inputs/language-multi-select";
 import { TagInput } from "@/components/inputs/tag-input";
+import { FieldError, Section } from "@/components/setup/setup-ui";
 import { ApiError } from "@/lib/api/api-error";
 import type {
   DiscoveryChannel,
@@ -226,39 +227,6 @@ function buildPayload(state: IcpFormState): BuildResult {
       occupation_codes: state.occupations.map((item) => item.code),
     },
   };
-}
-
-function Section({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="material-glass space-y-5 rounded-2xl border border-border-subtle p-5 sm:p-6">
-      <header className="space-y-1">
-        <h2 className="text-lg font-semibold text-ink">{title}</h2>
-        <p className="text-sm text-ink-secondary">{description}</p>
-      </header>
-      {children}
-    </section>
-  );
-}
-
-function FieldError({ id, message }: { id: string; message?: string }) {
-  if (!message) return null;
-  return (
-    <p
-      id={id}
-      role="alert"
-      className="text-sm text-danger"
-    >
-      {message}
-    </p>
-  );
 }
 
 type IcpFormProps = {

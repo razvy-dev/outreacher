@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { RequireAuth } from "@/components/auth/require-auth";
 
-export const SETUP_STEPS = ["Organization", "ICP", "Product"] as const;
+export const SETUP_STEPS = ["Organization", "Profile", "Brand", "ICP"] as const;
 
 type SetupShellProps = {
   /** 1-based position of the current step in `SETUP_STEPS`. */
