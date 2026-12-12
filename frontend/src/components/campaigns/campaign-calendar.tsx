@@ -488,6 +488,9 @@ function DayMenu({
                   {"source_short_id" in short && short.video_asset_id && (
                     <ShortVideoPreview assetId={short.video_asset_id} />
                   )}
+                  {!("source_short_id" in short) && (
+                    <ShortVideoPreview assetId={short.asset_id} />
+                  )}
                 </li>
               ))}
             </ul>
