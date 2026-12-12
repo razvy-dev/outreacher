@@ -20,9 +20,11 @@ def list_organizations(
     session: SessionDep,
     current_user: CurrentUser,
 ) -> OrganizationsPublic:
-    organizations = OrganizationService(session).list_active(current_user)
+    service = OrganizationService(session)
+    organizations = service.list_active(current_user)
     return OrganizationsPublic(
-        data=[OrganizationPublic.model_validate(item) for item in organizations],
+        # to_public loads additional_language_codes, which model_validate drops.
+        data=[service.to_public(item) for item in organizations],
         count=len(organizations),
     )
 
