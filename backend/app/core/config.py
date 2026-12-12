@@ -61,6 +61,24 @@ class Settings(BaseSettings):
     def emails_enabled(self) -> bool:
         return bool(self.SMTP_HOST and self.EMAILS_FROM_EMAIL)
 
+    # Railway S3-compatible object storage (auto-injected when bucket is linked)
+    BUCKET: str | None = None
+    ENDPOINT: str | None = None
+    ACCESS_KEY_ID: str | None = None
+    SECRET_ACCESS_KEY: str | None = None
+    REGION: str | None = None
+    STORAGE_PRESIGNED_URL_EXPIRE_SECONDS: int = 900
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def storage_enabled(self) -> bool:
+        return bool(
+            self.BUCKET
+            and self.ENDPOINT
+            and self.ACCESS_KEY_ID
+            and self.SECRET_ACCESS_KEY
+        )
+
     FIRST_SUPERUSER: EmailStr
     FIRST_SUPERUSER_PASSWORD: str
 
