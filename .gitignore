@@ -1,0 +1,23 @@
+# Project environments and dependencies
+**/.env
+**/.venv/
+**/node_modules/
+
+# Generated output
+**/.next/
+**/dist/
+**/build/
+**/__pycache__/
+**/*.pyc
+**/.ruff_cache/
+**/.mypy_cache/
+
+# Local tooling
+.DS_Store
+.idea/
+.vscode/
+*.bundle
+
+# playwright
+
+.playwright-cli/

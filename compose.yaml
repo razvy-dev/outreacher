@@ -1,0 +1,128 @@
+services:
+  frontend:
+    # Match the host's glibc-based node_modules so Next.js can load native SWC.
+    image: node:24-slim
+    working_dir: /app
+    user: node
+    init: true
+    command: npm run dev -- --hostname 0.0.0.0
+    environment:
+      API_URL: http://backend:8000
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+
+  backend:
+    build:
+      context: ./backend
+    working_dir: /app
+    init: true
+    command: >
+      sh -c "uv sync --locked
+      && bash scripts/prestart.sh
+      && exec uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000"
+    env_file:
+      - ./backend/.env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+      - backend-venv:/app/.venv
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ./backend
+    working_dir: /app
+    init: true
+    command: >
+      sh -c "uv sync --locked
+      && exec uv run taskiq worker app.infrastructure.tasks.broker:broker
+      app.infrastructure.tasks.email"
+    env_file:
+      - ./backend/.env
+    volumes:
+      - ./backend:/app
+      - worker-venv:/app/.venv
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  scheduler:
+    build:
+      context: ./backend
+    working_dir: /app
+    init: true
+    command: >
+      sh -c "uv sync --locked
+      && exec uv run taskiq scheduler app.infrastructure.tasks.broker:scheduler
+      app.infrastructure.tasks.email"
+    env_file:
+      - ./backend/.env
+    volumes:
+      - ./backend:/app
+      - scheduler-venv:/app/.venv
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  db:
+    image: postgres:18
+    env_file:
+      - ./backend/.env
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.59.0
+    environment:
+      MEILI_ENV: development
+      MEILI_NO_ANALYTICS: "true"
+    ports:
+      - "7700:7700"
+    volumes:
+      - meilisearch-data:/meili_data
+    healthcheck:
+      test:
+        ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:7700/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
+volumes:
+  backend-venv:
+  worker-venv:
+  scheduler-venv:
+  postgres-data:
+  redis-data:
+  meilisearch-data:
