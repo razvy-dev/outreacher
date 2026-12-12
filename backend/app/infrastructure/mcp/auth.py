@@ -106,7 +106,7 @@ def _verify_principal_sync(token: str) -> AccessToken | None:
     expires_at = int(raw_exp) if isinstance(raw_exp, (int, float)) else None
 
     with Session(engine) as session:
-        user = UserRepository(session).get_by_id(user_id)
+        user = UserRepository(session).get(user_id)
         if user is None or not user.is_active:
             return None
 

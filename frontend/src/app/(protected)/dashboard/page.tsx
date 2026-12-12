@@ -26,8 +26,14 @@ export default function DashboardPage() {
         <p className="text-ink-secondary">Signed in as {user?.email}.</p>
         <div className="flex flex-wrap items-center gap-3">
           <Link
-            href="/dashboard/product/add"
+            href="/dashboard/chat"
             className="ui-button ui-button-primary"
+          >
+            Organization RAG chat
+          </Link>
+          <Link
+            href="/dashboard/product/add"
+            className="ui-button ui-button-secondary"
           >
             Add product
           </Link>

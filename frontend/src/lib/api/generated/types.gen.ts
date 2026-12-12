@@ -348,6 +348,169 @@ export type CampaignsPublic = {
 };
 
 /**
+ * ChatMessageCreate
+ */
+export type ChatMessageCreate = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Auto Refresh Knowledge
+     */
+    auto_refresh_knowledge?: boolean;
+};
+
+/**
+ * ChatMessagePublic
+ */
+export type ChatMessagePublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Thread Id
+     */
+    thread_id: string;
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    role: ChatMessageRole;
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Citations
+     */
+    citations: Array<OrganizationKnowledgeCitation>;
+    /**
+     * Tool Calls Count
+     */
+    tool_calls_count: number;
+    /**
+     * Provider
+     */
+    provider?: string | null;
+    /**
+     * Model
+     */
+    model?: string | null;
+    /**
+     * Input Tokens
+     */
+    input_tokens: number;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * ChatMessageRole
+ */
+export type ChatMessageRole = 'user' | 'assistant';
+
+/**
+ * ChatThreadCreate
+ */
+export type ChatThreadCreate = {
+    /**
+     * Title
+     */
+    title?: string | null;
+};
+
+/**
+ * ChatThreadDetail
+ */
+export type ChatThreadDetail = {
+    thread: ChatThreadPublic;
+    /**
+     * Messages
+     */
+    messages: Array<ChatMessagePublic>;
+};
+
+/**
+ * ChatThreadPublic
+ */
+export type ChatThreadPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Message Count
+     */
+    message_count?: number;
+    /**
+     * Last Message Preview
+     */
+    last_message_preview?: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+
+/**
+ * ChatThreadUpdate
+ */
+export type ChatThreadUpdate = {
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * ChatThreadsPublic
+ */
+export type ChatThreadsPublic = {
+    /**
+     * Data
+     */
+    data: Array<ChatThreadPublic>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
+ * ChatTurnResponse
+ */
+export type ChatTurnResponse = {
+    thread: ChatThreadPublic;
+    user_message: ChatMessagePublic;
+    assistant_message: ChatMessagePublic;
+    knowledge_status: OrganizationKnowledgeStatus;
+    /**
+     * Knowledge Refreshed
+     */
+    knowledge_refreshed?: boolean;
+};
+
+/**
  * CountriesPublic
  */
 export type CountriesPublic = {
@@ -2144,6 +2307,10 @@ export type AssetsGetAssetErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -2204,6 +2371,10 @@ export type AssetsUploadAssetErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -2271,6 +2442,10 @@ export type AssetsGetAssetUrlErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -2331,6 +2506,10 @@ export type BrandsCreateBrandErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -2393,6 +2572,10 @@ export type CampaignsListCampaignsErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -2453,6 +2636,10 @@ export type CampaignsCreateCampaignErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -2520,6 +2707,10 @@ export type CampaignsDeleteCampaignErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -2585,6 +2776,10 @@ export type CampaignsGetCampaignErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -2652,6 +2847,10 @@ export type CampaignsUpdateCampaignErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -2675,6 +2874,416 @@ export type CampaignsUpdateCampaignResponses = {
 };
 
 export type CampaignsUpdateCampaignResponse = CampaignsUpdateCampaignResponses[keyof CampaignsUpdateCampaignResponses];
+
+export type ChatListChatThreadsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/chat/threads';
+};
+
+export type ChatListChatThreadsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ChatListChatThreadsError = ChatListChatThreadsErrors[keyof ChatListChatThreadsErrors];
+
+export type ChatListChatThreadsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ChatThreadsPublic;
+};
+
+export type ChatListChatThreadsResponse = ChatListChatThreadsResponses[keyof ChatListChatThreadsResponses];
+
+export type ChatCreateChatThreadData = {
+    body: ChatThreadCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/chat/threads';
+};
+
+export type ChatCreateChatThreadErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ChatCreateChatThreadError = ChatCreateChatThreadErrors[keyof ChatCreateChatThreadErrors];
+
+export type ChatCreateChatThreadResponses = {
+    /**
+     * Successful Response
+     */
+    201: ChatThreadPublic;
+};
+
+export type ChatCreateChatThreadResponse = ChatCreateChatThreadResponses[keyof ChatCreateChatThreadResponses];
+
+export type ChatDeleteChatThreadData = {
+    body?: never;
+    path: {
+        /**
+         * Thread Id
+         */
+        thread_id: string;
+    };
+    query?: never;
+    url: '/api/v1/chat/threads/{thread_id}';
+};
+
+export type ChatDeleteChatThreadErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ChatDeleteChatThreadError = ChatDeleteChatThreadErrors[keyof ChatDeleteChatThreadErrors];
+
+export type ChatDeleteChatThreadResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type ChatDeleteChatThreadResponse = ChatDeleteChatThreadResponses[keyof ChatDeleteChatThreadResponses];
+
+export type ChatGetChatThreadData = {
+    body?: never;
+    path: {
+        /**
+         * Thread Id
+         */
+        thread_id: string;
+    };
+    query?: never;
+    url: '/api/v1/chat/threads/{thread_id}';
+};
+
+export type ChatGetChatThreadErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ChatGetChatThreadError = ChatGetChatThreadErrors[keyof ChatGetChatThreadErrors];
+
+export type ChatGetChatThreadResponses = {
+    /**
+     * Successful Response
+     */
+    200: ChatThreadDetail;
+};
+
+export type ChatGetChatThreadResponse = ChatGetChatThreadResponses[keyof ChatGetChatThreadResponses];
+
+export type ChatUpdateChatThreadData = {
+    body: ChatThreadUpdate;
+    path: {
+        /**
+         * Thread Id
+         */
+        thread_id: string;
+    };
+    query?: never;
+    url: '/api/v1/chat/threads/{thread_id}';
+};
+
+export type ChatUpdateChatThreadErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ChatUpdateChatThreadError = ChatUpdateChatThreadErrors[keyof ChatUpdateChatThreadErrors];
+
+export type ChatUpdateChatThreadResponses = {
+    /**
+     * Successful Response
+     */
+    200: ChatThreadPublic;
+};
+
+export type ChatUpdateChatThreadResponse = ChatUpdateChatThreadResponses[keyof ChatUpdateChatThreadResponses];
+
+export type ChatSendChatMessageData = {
+    body: ChatMessageCreate;
+    path: {
+        /**
+         * Thread Id
+         */
+        thread_id: string;
+    };
+    query?: never;
+    url: '/api/v1/chat/threads/{thread_id}/messages';
+};
+
+export type ChatSendChatMessageErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type ChatSendChatMessageError = ChatSendChatMessageErrors[keyof ChatSendChatMessageErrors];
+
+export type ChatSendChatMessageResponses = {
+    /**
+     * Successful Response
+     */
+    201: ChatTurnResponse;
+};
+
+export type ChatSendChatMessageResponse = ChatSendChatMessageResponses[keyof ChatSendChatMessageResponses];
 
 export type LoginLoginAccessTokenData = {
     body: BodyLoginLoginAccessToken;
@@ -2712,6 +3321,10 @@ export type LoginLoginAccessTokenErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -2774,6 +3387,10 @@ export type LoginLogoutErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -2834,6 +3451,10 @@ export type LoginTestTokenErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -2901,6 +3522,10 @@ export type LoginRecoverPasswordErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -2961,6 +3586,10 @@ export type LoginResetPasswordErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -3027,6 +3656,10 @@ export type LoginRecoverPasswordHtmlContentErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -3098,6 +3731,10 @@ export type UsersReadUsersErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -3158,6 +3795,10 @@ export type UsersCreateUserErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -3220,6 +3861,10 @@ export type UsersDeleteUserMeErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -3280,6 +3925,10 @@ export type UsersReadUserMeErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -3342,6 +3991,10 @@ export type UsersUpdateUserMeErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -3403,6 +4056,10 @@ export type UsersUpdatePasswordMeErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -3463,6 +4120,10 @@ export type UsersRegisterUserErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -3530,6 +4191,10 @@ export type UsersDeleteUserErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -3595,6 +4260,10 @@ export type UsersReadUserByIdErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -3662,6 +4331,10 @@ export type UsersUpdateUserErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -3722,6 +4395,10 @@ export type UtilsHealthCheckErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -3794,6 +4471,10 @@ export type CountriesReadCountriesErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -3869,6 +4550,10 @@ export type CountriesSearchCountriesErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -3934,6 +4619,10 @@ export type CountriesReadCountryDefaultLanguageErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -4003,6 +4692,10 @@ export type CreatorsListCreatorsErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -4065,6 +4758,10 @@ export type CreatorsCreateCreatorErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -4137,6 +4834,10 @@ export type CreatorsGetCreatorErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -4208,6 +4909,10 @@ export type CreatorsUpdateCreatorErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -4273,6 +4978,10 @@ export type CreatorsSearchCreatorsErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -4344,6 +5053,10 @@ export type CreatorsSearchAndSaveFirstErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -4413,6 +5126,10 @@ export type IndustriesReadIndustriesErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -4488,6 +5205,10 @@ export type IndustriesSearchIndustriesErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -4549,6 +5270,10 @@ export type IcpsListIcpsErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -4609,6 +5334,10 @@ export type IcpsCreateIcpErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -4676,6 +5405,10 @@ export type IcpsDeleteIcpErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -4742,6 +5475,10 @@ export type IcpsGetIcpErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -4807,6 +5544,10 @@ export type IcpsUpdateIcpErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -4877,6 +5618,10 @@ export type LanguagesReadLanguagesErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -4952,6 +5697,10 @@ export type LanguagesSearchLanguagesErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -5025,6 +5774,10 @@ export type MarketsReadMarketsErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -5104,6 +5857,10 @@ export type MarketsSearchMarketsErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -5164,6 +5921,10 @@ export type OrganizationsGetCurrentOrganizationErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -5231,6 +5992,10 @@ export type OrganizationsDeleteOrganizationErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -5296,6 +6061,10 @@ export type OrganizationsGetOrganizationErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -5363,6 +6132,10 @@ export type OrganizationsUpdateOrganizationErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -5424,6 +6197,10 @@ export type OrganizationsCreateOrganizationErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -5484,6 +6261,10 @@ export type OrganizationProfilesCreateCurrentOrganizationProfileErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -5551,6 +6332,10 @@ export type OrganizationProfilesCreateOrganizationProfileErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -5616,6 +6401,10 @@ export type OrganizationKnowledgeGetOrganizationKnowledgeStatusErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -5683,6 +6472,10 @@ export type OrganizationKnowledgeRefreshOrganizationKnowledgeErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -5748,6 +6541,10 @@ export type OrganizationKnowledgeSearchOrganizationKnowledgeErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -5815,6 +6612,10 @@ export type OrganizationKnowledgeAskOrganizationKnowledgeErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -5876,6 +6677,10 @@ export type ProductsListProductsErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -5936,6 +6741,10 @@ export type ProductsCreateProductErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -6003,6 +6812,10 @@ export type ProductsDeleteProductErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -6068,6 +6881,10 @@ export type ProductsGetProductErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -6135,6 +6952,10 @@ export type ProductsUpdateProductErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -6195,6 +7016,10 @@ export type ResearchSearchWikipediaErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -6261,6 +7086,10 @@ export type ResearchFetchSourceErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */
@@ -6340,6 +7169,10 @@ export type ResearchListSourcesErrors = {
      */
     422: ErrorResponse;
     /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
      * Internal Server Error
      */
     500: ErrorResponse;
@@ -6410,6 +7243,10 @@ export type ResearchGetSourceErrors = {
      * Unprocessable Content
      */
     422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
     /**
      * Internal Server Error
      */

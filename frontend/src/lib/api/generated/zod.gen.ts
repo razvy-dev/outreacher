@@ -156,6 +156,54 @@ export const zCampaignsPublic = z.object({
 });
 
 /**
+ * ChatMessageCreate
+ */
+export const zChatMessageCreate = z.object({
+    content: z.string().min(1).max(8000),
+    auto_refresh_knowledge: z.boolean().optional().default(true)
+});
+
+/**
+ * ChatMessageRole
+ */
+export const zChatMessageRole = z.enum(['user', 'assistant']);
+
+/**
+ * ChatThreadCreate
+ */
+export const zChatThreadCreate = z.object({
+    title: z.string().max(255).nullish()
+});
+
+/**
+ * ChatThreadPublic
+ */
+export const zChatThreadPublic = z.object({
+    id: z.uuid(),
+    organization_id: z.uuid(),
+    title: z.string(),
+    message_count: z.int().optional().default(0),
+    last_message_preview: z.string().nullish(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * ChatThreadUpdate
+ */
+export const zChatThreadUpdate = z.object({
+    title: z.string().min(1).max(255)
+});
+
+/**
+ * ChatThreadsPublic
+ */
+export const zChatThreadsPublic = z.object({
+    data: z.array(zChatThreadPublic),
+    count: z.int()
+});
+
+/**
  * CountryPublic
  */
 export const zCountryPublic = z.object({
@@ -368,6 +416,32 @@ export const zOrganizationKnowledgeCitation = z.object({
 });
 
 /**
+ * ChatMessagePublic
+ */
+export const zChatMessagePublic = z.object({
+    id: z.uuid(),
+    thread_id: z.uuid(),
+    organization_id: z.uuid(),
+    role: zChatMessageRole,
+    content: z.string(),
+    citations: z.array(zOrganizationKnowledgeCitation),
+    tool_calls_count: z.int(),
+    provider: z.string().nullish(),
+    model: z.string().nullish(),
+    input_tokens: z.int(),
+    output_tokens: z.int(),
+    created_at: z.iso.datetime()
+});
+
+/**
+ * ChatThreadDetail
+ */
+export const zChatThreadDetail = z.object({
+    thread: zChatThreadPublic,
+    messages: z.array(zChatMessagePublic)
+});
+
+/**
  * OrganizationKnowledgeAnswer
  */
 export const zOrganizationKnowledgeAnswer = z.object({
@@ -409,6 +483,17 @@ export const zOrganizationKnowledgeStatus = z.object({
     source_count: z.int(),
     passage_count: z.int(),
     updated_at: z.iso.datetime().nullable()
+});
+
+/**
+ * ChatTurnResponse
+ */
+export const zChatTurnResponse = z.object({
+    thread: zChatThreadPublic,
+    user_message: zChatMessagePublic,
+    assistant_message: zChatMessagePublic,
+    knowledge_status: zOrganizationKnowledgeStatus,
+    knowledge_refreshed: z.boolean().optional().default(false)
 });
 
 /**
@@ -1005,6 +1090,58 @@ export const zCampaignsUpdateCampaignPath = z.object({
  * Successful Response
  */
 export const zCampaignsUpdateCampaignResponse = zCampaignPublic;
+
+/**
+ * Successful Response
+ */
+export const zChatListChatThreadsResponse = zChatThreadsPublic;
+
+export const zChatCreateChatThreadBody = zChatThreadCreate;
+
+/**
+ * Successful Response
+ */
+export const zChatCreateChatThreadResponse = zChatThreadPublic;
+
+export const zChatDeleteChatThreadPath = z.object({
+    thread_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zChatDeleteChatThreadResponse = zMessage;
+
+export const zChatGetChatThreadPath = z.object({
+    thread_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zChatGetChatThreadResponse = zChatThreadDetail;
+
+export const zChatUpdateChatThreadBody = zChatThreadUpdate;
+
+export const zChatUpdateChatThreadPath = z.object({
+    thread_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zChatUpdateChatThreadResponse = zChatThreadPublic;
+
+export const zChatSendChatMessageBody = zChatMessageCreate;
+
+export const zChatSendChatMessagePath = z.object({
+    thread_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zChatSendChatMessageResponse = zChatTurnResponse;
 
 export const zLoginLoginAccessTokenBody = zBodyLoginLoginAccessToken;
 

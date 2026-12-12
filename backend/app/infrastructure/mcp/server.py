@@ -59,7 +59,7 @@ def _read_status_sync(
     organization_id: uuid.UUID,
 ) -> OrganizationKnowledgeStatus:
     with Session(engine) as session:
-        user = UserRepository(session).get_by_id(user_id)
+        user = UserRepository(session).get(user_id)
         if user is None or not user.is_active:
             raise AppError(401, "mcp_unauthenticated", "User is not active.")
         return OrganizationKnowledgeService(session).status(organization_id, user)
@@ -115,7 +115,9 @@ def build_mcp_server() -> MCPServer:
         except AppError as exc:
             return _format_tool_error(exc.code, exc.message)
         except Exception:
-            logger.exception("Unexpected failure in organization_knowledge_status MCP tool")
+            logger.exception(
+                "Unexpected failure in organization_knowledge_status MCP tool"
+            )
             return _format_tool_error(
                 "knowledge_status_failed",
                 "Could not read the organization knowledge status.",
@@ -152,7 +154,7 @@ def build_mcp_server() -> MCPServer:
 
         try:
             with Session(engine) as session:
-                user = UserRepository(session).get_by_id(user_id)
+                user = UserRepository(session).get(user_id)
                 if user is None or not user.is_active:
                     return _format_tool_error(
                         "mcp_unauthenticated",
@@ -179,7 +181,9 @@ def build_mcp_server() -> MCPServer:
         except AppError as exc:
             return _format_tool_error(exc.code, exc.message)
         except Exception:
-            logger.exception("Unexpected failure in organization_knowledge_search MCP tool")
+            logger.exception(
+                "Unexpected failure in organization_knowledge_search MCP tool"
+            )
             return _format_tool_error(
                 "knowledge_search_failed",
                 "Could not search the organization knowledge index.",
