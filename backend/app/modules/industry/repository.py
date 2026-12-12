@@ -7,6 +7,9 @@ class IndustryRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
+    def exists(self, code: str) -> bool:
+        return self.session.get(Industry, code) is not None
+
     def list_industries(self, *, skip: int, limit: int) -> tuple[list[Industry], int]:
         count = self.session.exec(select(func.count()).select_from(Industry)).one()
         statement = (

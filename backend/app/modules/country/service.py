@@ -1,5 +1,6 @@
 from sqlmodel import Session
 
+from app.core.exceptions import AppError
 from app.modules.country.models import Country
 from app.modules.country.repository import CountryRepository
 
@@ -17,3 +18,7 @@ class CountryService:
         return self.repository.search_countries(
             query=query.strip(), skip=skip, limit=limit
         )
+
+    def require_exists(self, alpha2_code: str) -> None:
+        if not self.repository.exists(alpha2_code):
+            raise AppError(422, "invalid_country", "The selected country does not exist.")

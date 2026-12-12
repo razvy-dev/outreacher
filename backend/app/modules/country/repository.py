@@ -7,6 +7,9 @@ class CountryRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
+    def exists(self, alpha2_code: str) -> bool:
+        return self.session.get(Country, alpha2_code) is not None
+
     def list_countries(self, *, skip: int, limit: int) -> tuple[list[Country], int]:
         count = self.session.exec(select(func.count()).select_from(Country)).one()
         statement = (

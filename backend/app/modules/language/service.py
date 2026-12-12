@@ -1,5 +1,6 @@
 from sqlmodel import Session
 
+from app.core.exceptions import AppError
 from app.modules.language.models import Language
 from app.modules.language.repository import LanguageRepository
 
@@ -17,3 +18,7 @@ class LanguageService:
         return self.repository.search_languages(
             query=query.strip(), skip=skip, limit=limit
         )
+
+    def require_exists(self, glottocode: str) -> None:
+        if not self.repository.exists(glottocode):
+            raise AppError(422, "invalid_language", "The selected language does not exist.")
