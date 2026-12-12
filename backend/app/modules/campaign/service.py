@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
 from app.core.exceptions import AppError
+from app.infrastructure.search import indexer
 from app.modules.campaign.enums import CampaignObjective
 from app.modules.campaign.models import Campaign, CampaignInputVersion
 from app.modules.campaign.repository import CampaignRepository
@@ -86,7 +87,9 @@ class CampaignService:
                 "Could not save campaign due to a database constraint conflict.",
             ) from None
 
-        return self._to_public(campaign, input_version, asset_ids)
+        public = self._to_public(campaign, input_version, asset_ids)
+        indexer.index_campaign(public)
+        return public
 
     def list_all(self, organization: Organization) -> tuple[list[CampaignPublic], int]:
         campaigns, count = self.repository.list_for_organization(organization.id)
@@ -164,11 +167,14 @@ class CampaignService:
             ) from None
 
         asset_ids = self.repository.get_asset_ids(latest.id) if latest else []
-        return self._to_public(campaign, latest, asset_ids)
+        public = self._to_public(campaign, latest, asset_ids)
+        indexer.index_campaign(public)
+        return public
 
     def delete(self, campaign_id: uuid.UUID, organization: Organization) -> None:
         campaign = self._get_record(campaign_id, organization)
         self.repository.delete(campaign)
+        indexer.remove_campaign(campaign_id)
 
     def _create_next_input_version(
         self,

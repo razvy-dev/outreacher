@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
 from app.core.exceptions import AppError
+from app.infrastructure.search import indexer
 from app.modules.organization.models import Organization
 from app.modules.product.models import Product, ProductPriceTier
 from app.modules.product.repository import ProductRepository
@@ -73,7 +74,9 @@ class ProductService:
             ) from None
 
         tiers = self.repository.get_price_tiers(product.id)
-        return self._to_public(product, tiers)
+        public = self._to_public(product, tiers)
+        indexer.index_product(public)
+        return public
 
     def list_all(self, organization: Organization) -> tuple[list[ProductPublic], int]:
         products, count = self.repository.list_for_organization(organization.id)
@@ -162,11 +165,14 @@ class ProductService:
             ) from None
 
         tiers = self.repository.get_price_tiers(product.id)
-        return self._to_public(product, tiers)
+        public = self._to_public(product, tiers)
+        indexer.index_product(public)
+        return public
 
     def delete(self, product_id: uuid.UUID, organization: Organization) -> None:
         product = self._get_record(product_id, organization)
         self.repository.delete(product)
+        indexer.remove_product(product_id)
 
     def _get_record(self, product_id: uuid.UUID, organization: Organization) -> Product:
         product = self.repository.get_for_organization(product_id, organization.id)

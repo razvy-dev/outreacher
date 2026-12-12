@@ -76,6 +76,12 @@ class Settings(BaseSettings):
     def emails_enabled(self) -> bool:
         return bool(self.SMTP_HOST and self.EMAILS_FROM_EMAIL)
 
+    # Meilisearch powers product/campaign search; indexing is best-effort so the
+    # app keeps working when it is unreachable. Key is optional in development.
+    MEILISEARCH_URL: str = "http://meilisearch:7700"
+    MEILISEARCH_API_KEY: SecretStr | None = None
+    MEILISEARCH_TIMEOUT_SECONDS: float = 5.0
+
     # Railway S3-compatible object storage (auto-injected when bucket is linked)
     BUCKET: str | None = None
     ENDPOINT: str | None = None
