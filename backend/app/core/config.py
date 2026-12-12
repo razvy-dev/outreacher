@@ -68,6 +68,9 @@ class Settings(BaseSettings):
     SECRET_ACCESS_KEY: str | None = None
     REGION: str | None = None
     STORAGE_PRESIGNED_URL_EXPIRE_SECONDS: int = 900
+    # Mount the same private staging volume into the API and worker services.
+    ASSET_STAGING_DIR: str = "/var/lib/outreacher/asset-staging"
+    ASSET_MAX_UPLOAD_BYTES: int = 104857600
 
     @computed_field  # type: ignore[prop-decorator]
     @property
