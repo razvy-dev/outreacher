@@ -24,6 +24,8 @@ dependencies = [
     "anthropic>=2.19.0",
     "openai>=3.66.0",
     "google-genai>=3.8.0",
+    "boto3>=1.44.23",
+    "httpx>=0.29.0",
 ]
 
 [dependency-groups]
@@ -31,6 +33,7 @@ dev = [
     "mypy<3.0.0,>=1.8.0",
     "ty>=0.0.25",
     "ruff<1.0.0,>=0.16.0",
+    "boto3-stubs[s3]>=1.44.23",
 ]
 
 [build-system]
