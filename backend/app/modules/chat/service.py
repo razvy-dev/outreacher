@@ -1,4 +1,5 @@
 import json
+import logging
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -42,6 +43,8 @@ from app.modules.organization_knowledge.schemas import (
 )
 from app.modules.organization_knowledge.service import OrganizationKnowledgeService
 from app.modules.users.models import User
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_THREAD_TITLE = "New conversation"
 MAX_CONTEXT_MESSAGES = 30
@@ -247,6 +250,7 @@ class ChatService:
             except AppError:
                 raise
             except Exception as exc:
+                logger.exception("chat MCP/tool loop failed (mcp_url=%s)", mcp_url)
                 raise AppError(
                     503,
                     "mcp_connection_failed",
