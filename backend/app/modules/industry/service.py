@@ -1,5 +1,6 @@
 from sqlmodel import Session
 
+from app.core.exceptions import AppError
 from app.modules.industry.models import Industry
 from app.modules.industry.repository import IndustryRepository
 
@@ -17,3 +18,7 @@ class IndustryService:
         return self.repository.search_industries(
             query=query.strip(), skip=skip, limit=limit
         )
+
+    def require_exists(self, code: str) -> None:
+        if not self.repository.exists(code):
+            raise AppError(422, "invalid_industry", "The selected industry does not exist.")

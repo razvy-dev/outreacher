@@ -1,27 +1,27 @@
 import uuid
 
-from app.modules.organization.service import Organization
-from sqlmodel import Session, col, func, select
+from sqlmodel import Session
 
-class UserRepository:
+from app.modules.organization.models import Organization
+
+
+class OrganizationRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def get(self, org_id: uuid.UUID) -> Organization | None:
-        return self.session.get(Organization, org_id)
+    def get_for_user(
+        self, organization_id: uuid.UUID, user_id: uuid.UUID
+    ) -> Organization | None:
+        organization = self.session.get(Organization, organization_id)
+        if organization is None or organization.user_id != user_id:
+            return None
+        return organization
 
-    def save(self, org: Organization) -> Organization:
-        self.session.add(org)
+    def save(self, organization: Organization) -> Organization:
+        self.session.add(organization)
         self.session.commit()
-        self.session.refresh(org)
-        return org
+        self.session.refresh(organization)
+        return organization
 
-    def delete(self, org: Organization) -> None:
-        self.session.delete(org)
-        self.session.commit()
-
-    def edit(self, org: Organization) -> Organization:
-        self.session.add(org)
-        self.session.commit()
-        self.session.refresh(org)
-        return org
+    def rollback(self) -> None:
+        self.session.rollback()

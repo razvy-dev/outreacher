@@ -5,6 +5,7 @@ from app.modules.country.router import router as country_router
 from app.modules.health.router import router as health_router
 from app.modules.industry.router import router as industry_router
 from app.modules.language.router import router as language_router
+from app.modules.organization.router import router as organization_router
 from app.modules.users.router import router as users_router
 
 api_router = APIRouter()
@@ -14,3 +15,4 @@ api_router.include_router(health_router)
 api_router.include_router(country_router)
 api_router.include_router(industry_router)
 api_router.include_router(language_router)
+api_router.include_router(organization_router)

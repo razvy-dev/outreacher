@@ -7,6 +7,9 @@ class LanguageRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
+    def exists(self, glottocode: str) -> bool:
+        return self.session.get(Language, glottocode) is not None
+
     def list_languages(self, *, skip: int, limit: int) -> tuple[list[Language], int]:
         count = self.session.exec(select(func.count()).select_from(Language)).one()
         statement = (

@@ -24,6 +24,7 @@ from app.modules.country.models import Country  # noqa: E402, F401
 from app.modules.industry.models import Industry  # noqa: E402, F401
 from app.modules.language.models import Language  # noqa: E402, F401
 from app.modules.organization.models import Organization  # noqa: E402, F401
+from app.modules.organization.enums import DeletionState, OnboardingState  # noqa: E402, F401
 from app.modules.users.models import User  # noqa: E402, F401
 
 target_metadata = SQLModel.metadata
