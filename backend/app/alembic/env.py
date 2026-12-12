@@ -24,11 +24,21 @@ from app.modules.assets.enums import AssetKind, AssetProcessingStatus  # noqa: E
 from app.modules.assets.models import Asset  # noqa: E402, F401
 from app.modules.brand.enums import SlangLevel  # noqa: E402, F401
 from app.modules.brand.models import Brand  # noqa: E402, F401
-from app.modules.campaign.enums import CampaignObjective  # noqa: E402, F401
+from app.modules.campaign.enums import (  # noqa: E402, F401
+    CampaignObjective,
+    CampaignStatus,
+)
 from app.modules.campaign.models import (  # noqa: E402, F401
     Campaign,
     CampaignInputAsset,
     CampaignInputVersion,
+    CampaignProduct,
+)
+from app.modules.campaign_day.enums import CampaignDayItemKind  # noqa: E402, F401
+from app.modules.campaign_day.models import CampaignDayItem  # noqa: E402, F401
+from app.modules.campaign_internationalization.models import (  # noqa: E402, F401
+    CampaignCountryGeneration,
+    CampaignTargetCountry,
 )
 from app.modules.chat.enums import ChatMessageRole  # noqa: E402, F401
 from app.modules.chat.models import ChatMessage, ChatThread  # noqa: E402, F401

@@ -8,6 +8,7 @@ from app.modules.campaign.models import (
     Campaign,
     CampaignInputAsset,
     CampaignInputVersion,
+    CampaignProduct,
 )
 from app.modules.country.models import Country
 from app.modules.language.models import Language
@@ -106,14 +107,64 @@ class CampaignRepository:
         ]
         self.session.add_all(links)
 
-    def product_exists_for_organization(
-        self, product_id: uuid.UUID, organization_id: uuid.UUID
-    ) -> bool:
+    def count_products_for_organization(
+        self, product_ids: list[uuid.UUID], organization_id: uuid.UUID
+    ) -> int:
+        if not product_ids:
+            return 0
         statement = select(Product.id).where(
-            col(Product.id) == product_id,
+            col(Product.id).in_(product_ids),
             col(Product.organization_id) == organization_id,
         )
-        return self.session.exec(statement).first() is not None
+        return len(self.session.exec(statement).all())
+
+    def add_campaign_products(
+        self, campaign_id: uuid.UUID, product_ids: list[uuid.UUID]
+    ) -> None:
+        self.session.add_all(
+            [
+                CampaignProduct(campaign_id=campaign_id, product_id=product_id)
+                for product_id in product_ids
+            ]
+        )
+
+    def replace_campaign_products(
+        self, campaign_id: uuid.UUID, product_ids: list[uuid.UUID]
+    ) -> None:
+        existing = self.session.exec(
+            select(CampaignProduct).where(
+                col(CampaignProduct.campaign_id) == campaign_id
+            )
+        ).all()
+        for row in existing:
+            self.session.delete(row)
+        self.add_campaign_products(campaign_id, product_ids)
+
+    def get_product_ids(self, campaign_id: uuid.UUID) -> list[uuid.UUID]:
+        statement = (
+            select(CampaignProduct.product_id)
+            .where(col(CampaignProduct.campaign_id) == campaign_id)
+            .order_by(col(CampaignProduct.product_id))
+        )
+        return list(self.session.exec(statement).all())
+
+    def get_product_ids_for_campaigns(
+        self, campaign_ids: list[uuid.UUID]
+    ) -> dict[uuid.UUID, list[uuid.UUID]]:
+        if not campaign_ids:
+            return {}
+        statement = (
+            select(CampaignProduct)
+            .where(col(CampaignProduct.campaign_id).in_(campaign_ids))
+            .order_by(
+                col(CampaignProduct.campaign_id),
+                col(CampaignProduct.product_id),
+            )
+        )
+        grouped: dict[uuid.UUID, list[uuid.UUID]] = defaultdict(list)
+        for row in self.session.exec(statement).all():
+            grouped[row.campaign_id].append(row.product_id)
+        return dict(grouped)
 
     def count_assets_for_organization(
         self, asset_ids: list[uuid.UUID], organization_id: uuid.UUID
