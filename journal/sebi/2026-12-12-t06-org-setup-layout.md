@@ -5,7 +5,7 @@
 
 ## What changed and why
 - `setup/organization/layout.tsx`: wraps the route in `RequireAuth` (redirects to `/login` when the current-user query returns 401) with a page shell and heading.
-- `setup/organization/page.tsx`: placeholder form (name, website, industry, product, ICP). `onSubmit` only calls `preventDefault`; nothing is sent anywhere.
+- `setup/organization/page.tsx`: placeholder form (name, website). `onSubmit` only calls `preventDefault`; nothing is sent anywhere.
 
 ## Files touched
 - frontend/src/app/setup/organization/layout.tsx
