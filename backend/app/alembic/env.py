@@ -17,8 +17,14 @@ fileConfig(config.config_file_name)
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
 # target_metadata = None
-from app.core.config import settings  # noqa: E402
 from sqlmodel import SQLModel  # noqa: E402
+
+from app.core.config import settings  # noqa: E402
+from app.modules.country.models import Country  # noqa: E402, F401
+from app.modules.industry.models import Industry  # noqa: E402, F401
+from app.modules.language.models import Language  # noqa: E402, F401
+from app.modules.organization.models import Organization  # noqa: E402, F401
+from app.modules.users.models import User  # noqa: E402, F401
 
 target_metadata = SQLModel.metadata
 

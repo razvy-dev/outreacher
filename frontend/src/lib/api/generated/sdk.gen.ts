@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, type Options as Options2, type RequestResult, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { IndustriesReadIndustriesData, IndustriesReadIndustriesErrors, IndustriesReadIndustriesResponses, IndustriesSearchIndustriesData, IndustriesSearchIndustriesErrors, IndustriesSearchIndustriesResponses, LoginLoginAccessTokenData, LoginLoginAccessTokenErrors, LoginLoginAccessTokenResponses, LoginLogoutData, LoginLogoutErrors, LoginLogoutResponses, LoginRecoverPasswordData, LoginRecoverPasswordErrors, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentErrors, LoginRecoverPasswordHtmlContentResponses, LoginRecoverPasswordResponses, LoginResetPasswordData, LoginResetPasswordErrors, LoginResetPasswordResponses, LoginTestTokenData, LoginTestTokenErrors, LoginTestTokenResponses, UsersCreateUserData, UsersCreateUserErrors, UsersCreateUserResponses, UsersDeleteUserData, UsersDeleteUserErrors, UsersDeleteUserMeData, UsersDeleteUserMeErrors, UsersDeleteUserMeResponses, UsersDeleteUserResponses, UsersReadUserByIdData, UsersReadUserByIdErrors, UsersReadUserByIdResponses, UsersReadUserMeData, UsersReadUserMeErrors, UsersReadUserMeResponses, UsersReadUsersData, UsersReadUsersErrors, UsersReadUsersResponses, UsersRegisterUserData, UsersRegisterUserErrors, UsersRegisterUserResponses, UsersUpdatePasswordMeData, UsersUpdatePasswordMeErrors, UsersUpdatePasswordMeResponses, UsersUpdateUserData, UsersUpdateUserErrors, UsersUpdateUserMeData, UsersUpdateUserMeErrors, UsersUpdateUserMeResponses, UsersUpdateUserResponses, UtilsHealthCheckData, UtilsHealthCheckErrors, UtilsHealthCheckResponses } from './types.gen';
+import type { CountriesReadCountriesData, CountriesReadCountriesErrors, CountriesReadCountriesResponses, CountriesSearchCountriesData, CountriesSearchCountriesErrors, CountriesSearchCountriesResponses, IndustriesReadIndustriesData, IndustriesReadIndustriesErrors, IndustriesReadIndustriesResponses, IndustriesSearchIndustriesData, IndustriesSearchIndustriesErrors, IndustriesSearchIndustriesResponses, LanguagesReadLanguagesData, LanguagesReadLanguagesErrors, LanguagesReadLanguagesResponses, LanguagesSearchLanguagesData, LanguagesSearchLanguagesErrors, LanguagesSearchLanguagesResponses, LoginLoginAccessTokenData, LoginLoginAccessTokenErrors, LoginLoginAccessTokenResponses, LoginLogoutData, LoginLogoutErrors, LoginLogoutResponses, LoginRecoverPasswordData, LoginRecoverPasswordErrors, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentErrors, LoginRecoverPasswordHtmlContentResponses, LoginRecoverPasswordResponses, LoginResetPasswordData, LoginResetPasswordErrors, LoginResetPasswordResponses, LoginTestTokenData, LoginTestTokenErrors, LoginTestTokenResponses, UsersCreateUserData, UsersCreateUserErrors, UsersCreateUserResponses, UsersDeleteUserData, UsersDeleteUserErrors, UsersDeleteUserMeData, UsersDeleteUserMeErrors, UsersDeleteUserMeResponses, UsersDeleteUserResponses, UsersReadUserByIdData, UsersReadUserByIdErrors, UsersReadUserByIdResponses, UsersReadUserMeData, UsersReadUserMeErrors, UsersReadUserMeResponses, UsersReadUsersData, UsersReadUsersErrors, UsersReadUsersResponses, UsersRegisterUserData, UsersRegisterUserErrors, UsersRegisterUserResponses, UsersUpdatePasswordMeData, UsersUpdatePasswordMeErrors, UsersUpdatePasswordMeResponses, UsersUpdateUserData, UsersUpdateUserErrors, UsersUpdateUserMeData, UsersUpdateUserMeErrors, UsersUpdateUserMeResponses, UsersUpdateUserResponses, UtilsHealthCheckData, UtilsHealthCheckErrors, UtilsHealthCheckResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -230,6 +230,16 @@ export const usersUpdateUser = <ThrowOnError extends boolean = false>(options: O
 export const utilsHealthCheck = <ThrowOnError extends boolean = false>(options?: Options<UtilsHealthCheckData, ThrowOnError>): RequestResult<UtilsHealthCheckResponses, UtilsHealthCheckErrors, ThrowOnError> => (options?.client ?? client).get<UtilsHealthCheckResponses, UtilsHealthCheckErrors, ThrowOnError>({ url: '/api/v1/utils/health-check/', ...options });
 
 /**
+ * Read Countries
+ */
+export const countriesReadCountries = <ThrowOnError extends boolean = false>(options?: Options<CountriesReadCountriesData, ThrowOnError>): RequestResult<CountriesReadCountriesResponses, CountriesReadCountriesErrors, ThrowOnError> => (options?.client ?? client).get<CountriesReadCountriesResponses, CountriesReadCountriesErrors, ThrowOnError>({ url: '/api/v1/countries/', ...options });
+
+/**
+ * Search Countries
+ */
+export const countriesSearchCountries = <ThrowOnError extends boolean = false>(options: Options<CountriesSearchCountriesData, ThrowOnError>): RequestResult<CountriesSearchCountriesResponses, CountriesSearchCountriesErrors, ThrowOnError> => (options.client ?? client).get<CountriesSearchCountriesResponses, CountriesSearchCountriesErrors, ThrowOnError>({ url: '/api/v1/countries/search', ...options });
+
+/**
  * Read Industries
  */
 export const industriesReadIndustries = <ThrowOnError extends boolean = false>(options?: Options<IndustriesReadIndustriesData, ThrowOnError>): RequestResult<IndustriesReadIndustriesResponses, IndustriesReadIndustriesErrors, ThrowOnError> => (options?.client ?? client).get<IndustriesReadIndustriesResponses, IndustriesReadIndustriesErrors, ThrowOnError>({ url: '/api/v1/industries/', ...options });
@@ -238,3 +248,13 @@ export const industriesReadIndustries = <ThrowOnError extends boolean = false>(o
  * Search Industries
  */
 export const industriesSearchIndustries = <ThrowOnError extends boolean = false>(options: Options<IndustriesSearchIndustriesData, ThrowOnError>): RequestResult<IndustriesSearchIndustriesResponses, IndustriesSearchIndustriesErrors, ThrowOnError> => (options.client ?? client).get<IndustriesSearchIndustriesResponses, IndustriesSearchIndustriesErrors, ThrowOnError>({ url: '/api/v1/industries/search', ...options });
+
+/**
+ * Read Languages
+ */
+export const languagesReadLanguages = <ThrowOnError extends boolean = false>(options?: Options<LanguagesReadLanguagesData, ThrowOnError>): RequestResult<LanguagesReadLanguagesResponses, LanguagesReadLanguagesErrors, ThrowOnError> => (options?.client ?? client).get<LanguagesReadLanguagesResponses, LanguagesReadLanguagesErrors, ThrowOnError>({ url: '/api/v1/languages/', ...options });
+
+/**
+ * Search Languages
+ */
+export const languagesSearchLanguages = <ThrowOnError extends boolean = false>(options: Options<LanguagesSearchLanguagesData, ThrowOnError>): RequestResult<LanguagesSearchLanguagesResponses, LanguagesSearchLanguagesErrors, ThrowOnError> => (options.client ?? client).get<LanguagesSearchLanguagesResponses, LanguagesSearchLanguagesErrors, ThrowOnError>({ url: '/api/v1/languages/search', ...options });

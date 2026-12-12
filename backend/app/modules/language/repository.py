@@ -1,0 +1,39 @@
+from sqlmodel import Session, col, func, or_, select
+
+from app.modules.language.models import Language
+
+
+class LanguageRepository:
+    def __init__(self, session: Session) -> None:
+        self.session = session
+
+    def list_languages(self, *, skip: int, limit: int) -> tuple[list[Language], int]:
+        count = self.session.exec(select(func.count()).select_from(Language)).one()
+        statement = (
+            select(Language)
+            .order_by(col(Language.name), col(Language.glottocode))
+            .offset(skip)
+            .limit(limit)
+        )
+        return list(self.session.exec(statement).all()), count
+
+    def search_languages(
+        self, *, query: str, skip: int, limit: int
+    ) -> tuple[list[Language], int]:
+        pattern = f"%{query}%"
+        filters = or_(
+            col(Language.name).ilike(pattern),
+            col(Language.glottocode).ilike(pattern),
+            col(Language.iso639_3).ilike(pattern),
+        )
+        count = self.session.exec(
+            select(func.count()).select_from(Language).where(filters)
+        ).one()
+        statement = (
+            select(Language)
+            .where(filters)
+            .order_by(col(Language.name), col(Language.glottocode))
+            .offset(skip)
+            .limit(limit)
+        )
+        return list(self.session.exec(statement).all()), count

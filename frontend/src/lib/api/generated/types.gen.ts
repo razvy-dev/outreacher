@@ -35,6 +35,50 @@ export type BodyLoginLoginAccessToken = {
 };
 
 /**
+ * CountriesPublic
+ */
+export type CountriesPublic = {
+    /**
+     * Data
+     */
+    data: Array<CountryPublic>;
+    /**
+     * Count
+     */
+    count: number;
+};
+
+/**
+ * CountryPublic
+ */
+export type CountryPublic = {
+    /**
+     * Alpha2 Code
+     */
+    alpha2_code: string;
+    /**
+     * Alpha3 Code
+     */
+    alpha3_code: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Capital
+     */
+    capital: string | null;
+    /**
+     * Region
+     */
+    region: string | null;
+    /**
+     * Subregion
+     */
+    subregion: string | null;
+};
+
+/**
  * ErrorDetail
  */
 export type ErrorDetail = {
@@ -112,6 +156,70 @@ export type IndustryPublic = {
      * Language
      */
     language: string;
+};
+
+/**
+ * LanguagePublic
+ */
+export type LanguagePublic = {
+    /**
+     * Glottocode
+     */
+    glottocode: string;
+    /**
+     * Iso639 3
+     */
+    iso639_3: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Level
+     */
+    level: string;
+    /**
+     * Family Glottocode
+     */
+    family_glottocode: string | null;
+    /**
+     * Parent Glottocode
+     */
+    parent_glottocode: string | null;
+    /**
+     * Latitude
+     */
+    latitude: number | null;
+    /**
+     * Longitude
+     */
+    longitude: number | null;
+    /**
+     * Countries
+     */
+    countries: Array<string>;
+    /**
+     * Catalogue Version
+     */
+    catalogue_version: string;
+};
+
+/**
+ * LanguagesPublic
+ */
+export type LanguagesPublic = {
+    /**
+     * Data
+     */
+    data: Array<LanguagePublic>;
+    /**
+     * Count
+     */
+    count: number;
+    /**
+     * Attribution
+     */
+    attribution: string;
 };
 
 /**
@@ -1149,6 +1257,126 @@ export type UtilsHealthCheckResponses = {
 
 export type UtilsHealthCheckResponse = UtilsHealthCheckResponses[keyof UtilsHealthCheckResponses];
 
+export type CountriesReadCountriesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/countries/';
+};
+
+export type CountriesReadCountriesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type CountriesReadCountriesError = CountriesReadCountriesErrors[keyof CountriesReadCountriesErrors];
+
+export type CountriesReadCountriesResponses = {
+    /**
+     * Successful Response
+     */
+    200: CountriesPublic;
+};
+
+export type CountriesReadCountriesResponse = CountriesReadCountriesResponses[keyof CountriesReadCountriesResponses];
+
+export type CountriesSearchCountriesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Q
+         */
+        q: string;
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/countries/search';
+};
+
+export type CountriesSearchCountriesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type CountriesSearchCountriesError = CountriesSearchCountriesErrors[keyof CountriesSearchCountriesErrors];
+
+export type CountriesSearchCountriesResponses = {
+    /**
+     * Successful Response
+     */
+    200: CountriesPublic;
+};
+
+export type CountriesSearchCountriesResponse = CountriesSearchCountriesResponses[keyof CountriesSearchCountriesResponses];
+
 export type IndustriesReadIndustriesData = {
     body?: never;
     path?: never;
@@ -1268,3 +1496,123 @@ export type IndustriesSearchIndustriesResponses = {
 };
 
 export type IndustriesSearchIndustriesResponse = IndustriesSearchIndustriesResponses[keyof IndustriesSearchIndustriesResponses];
+
+export type LanguagesReadLanguagesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/languages/';
+};
+
+export type LanguagesReadLanguagesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type LanguagesReadLanguagesError = LanguagesReadLanguagesErrors[keyof LanguagesReadLanguagesErrors];
+
+export type LanguagesReadLanguagesResponses = {
+    /**
+     * Successful Response
+     */
+    200: LanguagesPublic;
+};
+
+export type LanguagesReadLanguagesResponse = LanguagesReadLanguagesResponses[keyof LanguagesReadLanguagesResponses];
+
+export type LanguagesSearchLanguagesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Q
+         */
+        q: string;
+        /**
+         * Skip
+         */
+        skip?: number;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/v1/languages/search';
+};
+
+export type LanguagesSearchLanguagesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type LanguagesSearchLanguagesError = LanguagesSearchLanguagesErrors[keyof LanguagesSearchLanguagesErrors];
+
+export type LanguagesSearchLanguagesResponses = {
+    /**
+     * Successful Response
+     */
+    200: LanguagesPublic;
+};
+
+export type LanguagesSearchLanguagesResponse = LanguagesSearchLanguagesResponses[keyof LanguagesSearchLanguagesResponses];

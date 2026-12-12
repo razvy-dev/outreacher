@@ -5,6 +5,7 @@ Run from ``backend`` with ``python -m app.alembic.seeders.seed_industries``.
 
 import csv
 import io
+import logging
 import re
 from urllib.request import Request, urlopen
 
@@ -20,10 +21,13 @@ SOURCE_URL = (
 )
 CODE_RE = re.compile(r"^(?:[A-V]|\d{2,4})$")
 LEVELS = {1: "section", 2: "division", 3: "group", 4: "class"}
+logger = logging.getLogger(__name__)
 
 
 def _column(headers: list[str], names: tuple[str, ...]) -> str | None:
-    normalized = {header.strip().casefold().replace("_", " "): header for header in headers}
+    normalized = {
+        header.strip().casefold().replace("_", " "): header for header in headers
+    }
     for name in names:
         if name in normalized:
             return normalized[name]
@@ -89,7 +93,9 @@ def parse_taxonomy(csv_text: str) -> list[dict[str, str | int | None]]:
 
 
 def seed() -> int:
-    request = Request(SOURCE_URL, headers={"User-Agent": "Outreacher industry taxonomy importer"})
+    request = Request(
+        SOURCE_URL, headers={"User-Agent": "Outreacher industry taxonomy importer"}
+    )
     with urlopen(request, timeout=30) as response:
         csv_bytes = response.read()
     try:
@@ -117,4 +123,5 @@ def seed() -> int:
 
 
 if __name__ == "__main__":
-    print(f"Seeded {seed()} ISIC Rev. 5 industry nodes from UNSD.")
+    logging.basicConfig(level=logging.INFO)
+    logger.info("Seeded %s ISIC Rev. 5 industry nodes from UNSD", seed())
