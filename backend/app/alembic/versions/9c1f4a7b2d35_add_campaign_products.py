@@ -66,6 +66,7 @@ def downgrade() -> None:
         )
         """
     )
+    op.alter_column("campaign_input_version", "product_id", nullable=False)
     op.create_foreign_key(
         "fk_campaign_input_version_product_id_product",
         "campaign_input_version",

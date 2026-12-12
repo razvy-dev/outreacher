@@ -24,6 +24,22 @@ class CampaignInternationalizationPublic(SQLModel):
     updated_at: datetime
 
 
+class CampaignShortGenerationPublic(SQLModel):
+    id: uuid.UUID
+    source_short_id: uuid.UUID
+    country_code: str
+    status: CampaignCountryGenerationStatus
+    source_name: str
+    source_date: datetime
+    localized_name: str | None = None
+    voiceover_text: str | None = None
+    rationale: str | None = None
+    video_asset_id: uuid.UUID | None = None
+    error_message: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
 class CampaignCountryGenerationPublic(SQLModel):
     id: uuid.UUID
     campaign_id: uuid.UUID
@@ -37,6 +53,7 @@ class CampaignCountryGenerationPublic(SQLModel):
     rationale: str | None = None
     video_asset_id: uuid.UUID | None = None
     error_message: str | None = None
+    shorts: list[CampaignShortGenerationPublic] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
 

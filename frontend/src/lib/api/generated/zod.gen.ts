@@ -115,34 +115,6 @@ export const zCampaignCountryGenerationStatus = z.enum([
 ]);
 
 /**
- * CampaignCountryGenerationPublic
- */
-export const zCampaignCountryGenerationPublic = z.object({
-    id: z.uuid(),
-    campaign_id: z.uuid(),
-    country_code: z.string(),
-    status: zCampaignCountryGenerationStatus,
-    target_language_name: z.string().nullish(),
-    target_language_code: z.string().nullish(),
-    headline: z.string().nullish(),
-    body: z.string().nullish(),
-    call_to_action: z.string().nullish(),
-    rationale: z.string().nullish(),
-    video_asset_id: z.uuid().nullish(),
-    error_message: z.string().nullish(),
-    created_at: z.iso.datetime(),
-    updated_at: z.iso.datetime()
-});
-
-/**
- * CampaignCountryGenerationsPublic
- */
-export const zCampaignCountryGenerationsPublic = z.object({
-    data: z.array(zCampaignCountryGenerationPublic),
-    count: z.int()
-});
-
-/**
  * CampaignDayItemKind
  */
 export const zCampaignDayItemKind = z.enum(['note', 'task']);
@@ -232,6 +204,54 @@ export const zCampaignInputVersionPublic = z.object({
     objective: zCampaignObjective,
     asset_ids: z.array(z.uuid()).optional(),
     created_at: z.iso.datetime()
+});
+
+/**
+ * CampaignShortGenerationPublic
+ */
+export const zCampaignShortGenerationPublic = z.object({
+    id: z.uuid(),
+    source_short_id: z.uuid(),
+    country_code: z.string(),
+    status: zCampaignCountryGenerationStatus,
+    source_name: z.string(),
+    source_date: z.iso.datetime(),
+    localized_name: z.string().nullish(),
+    voiceover_text: z.string().nullish(),
+    rationale: z.string().nullish(),
+    video_asset_id: z.uuid().nullish(),
+    error_message: z.string().nullish(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * CampaignCountryGenerationPublic
+ */
+export const zCampaignCountryGenerationPublic = z.object({
+    id: z.uuid(),
+    campaign_id: z.uuid(),
+    country_code: z.string(),
+    status: zCampaignCountryGenerationStatus,
+    target_language_name: z.string().nullish(),
+    target_language_code: z.string().nullish(),
+    headline: z.string().nullish(),
+    body: z.string().nullish(),
+    call_to_action: z.string().nullish(),
+    rationale: z.string().nullish(),
+    video_asset_id: z.uuid().nullish(),
+    error_message: z.string().nullish(),
+    shorts: z.array(zCampaignShortGenerationPublic).optional(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * CampaignCountryGenerationsPublic
+ */
+export const zCampaignCountryGenerationsPublic = z.object({
+    data: z.array(zCampaignCountryGenerationPublic),
+    count: z.int()
 });
 
 /**

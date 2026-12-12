@@ -38,6 +38,7 @@ from app.modules.campaign_day.enums import CampaignDayItemKind  # noqa: E402, F4
 from app.modules.campaign_day.models import CampaignDayItem  # noqa: E402, F401
 from app.modules.campaign_internationalization.models import (  # noqa: E402, F401
     CampaignCountryGeneration,
+    CampaignShortGeneration,
     CampaignTargetCountry,
 )
 from app.modules.chat.enums import ChatMessageRole  # noqa: E402, F401

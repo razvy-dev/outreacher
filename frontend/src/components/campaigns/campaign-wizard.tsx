@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/buttons/button";
 import { CampaignCalendar } from "@/components/campaigns/campaign-calendar";
+import { CampaignInternationalizationResults } from "@/components/campaigns/campaign-internationalization-results";
 import {
   CampaignDetailsForm,
   EMPTY_DETAILS,
@@ -426,6 +427,15 @@ function SavedCampaignWizard({
   }
 
   if (campaign.isError || !campaign.data || !input) {
+    if (
+      !campaign.isError &&
+      campaign.data?.source_campaign_id &&
+      !input
+    ) {
+      return (
+        <CampaignInternationalizationResults campaignId={campaignId} />
+      );
+    }
     return <CampaignNotFound />;
   }
 

@@ -7,6 +7,7 @@ from app.core.exceptions import AppError
 from app.modules.campaign.enums import CampaignStatus
 from app.modules.campaign.models import Campaign
 from app.modules.campaign_internationalization.models import (
+    CampaignCountryGeneration,
     CampaignCountryGenerationStatus,
 )
 from app.modules.campaign_internationalization.repository import (
@@ -17,6 +18,7 @@ from app.modules.campaign_internationalization.schemas import (
     CampaignCountryGenerationsPublic,
     CampaignInternationalizationCreate,
     CampaignInternationalizationPublic,
+    CampaignShortGenerationPublic,
 )
 from app.modules.organization.models import Organization
 
@@ -62,6 +64,8 @@ class CampaignInternationalizationService:
             source_campaign_id=source.id,
             name=source.name,
             status=CampaignStatus.WORKING,
+            start_date=source.start_date,
+            end_date=source.end_date,
         )
         try:
             self.session.add(campaign)
@@ -127,13 +131,7 @@ class CampaignInternationalizationService:
             ) from exc
 
         refreshed = self.repository.list_generations(campaign.id)
-        return CampaignCountryGenerationsPublic(
-            data=[
-                CampaignCountryGenerationPublic.model_validate(item)
-                for item in refreshed
-            ],
-            count=len(refreshed),
-        )
+        return self._generations_public(campaign.id, refreshed)
 
     def list_generations(
         self, campaign_id: uuid.UUID, organization: Organization
@@ -146,10 +144,29 @@ class CampaignInternationalizationService:
                 "Campaign internationalization not found.",
             )
         generations = self.repository.list_generations(campaign.id)
-        return CampaignCountryGenerationsPublic(
-            data=[
-                CampaignCountryGenerationPublic.model_validate(item)
-                for item in generations
-            ],
-            count=len(generations),
-        )
+        return self._generations_public(campaign.id, generations)
+
+    def _generations_public(
+        self,
+        campaign_id: uuid.UUID,
+        generations: list[CampaignCountryGeneration],
+    ) -> CampaignCountryGenerationsPublic:
+        data: list[CampaignCountryGenerationPublic] = []
+        for item in generations:
+            shorts = self.repository.list_short_generations(
+                campaign_id, item.country_code
+            )
+            data.append(
+                CampaignCountryGenerationPublic(
+                    **item.model_dump(),
+                    shorts=[
+                        CampaignShortGenerationPublic(
+                            **generation.model_dump(),
+                            source_name=source.name,
+                            source_date=source.date,
+                        )
+                        for generation, source in shorts
+                    ],
+                )
+            )
+        return CampaignCountryGenerationsPublic(data=data, count=len(data))

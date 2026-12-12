@@ -7,9 +7,11 @@ from app.modules.campaign.models import Campaign, CampaignProduct
 from app.modules.campaign_internationalization.models import (
     CampaignCountryGeneration,
     CampaignCountryGenerationStatus,
+    CampaignShortGeneration,
     CampaignTargetCountry,
 )
 from app.modules.country.models import Country
+from app.modules.short.models import Short
 
 
 class CampaignInternationalizationRepository:
@@ -100,6 +102,50 @@ class CampaignInternationalizationRepository:
             .order_by(col(CampaignCountryGeneration.country_code))
         )
         return list(self.session.exec(statement).all())
+
+    def list_short_generations(
+        self, campaign_id: uuid.UUID, country_code: str
+    ) -> list[tuple[CampaignShortGeneration, Short]]:
+        statement = (
+            select(CampaignShortGeneration, Short)
+            .join(Short, col(Short.id) == col(CampaignShortGeneration.source_short_id))
+            .where(
+                col(CampaignShortGeneration.campaign_id) == campaign_id,
+                col(CampaignShortGeneration.country_code) == country_code,
+            )
+            .order_by(col(Short.date), col(Short.id))
+        )
+        return list(self.session.exec(statement).all())
+
+    def ensure_short_generations(
+        self,
+        campaign_id: uuid.UUID,
+        country_code: str,
+        source_shorts: list[Short],
+    ) -> list[CampaignShortGeneration]:
+        existing_items = self.session.exec(
+            select(CampaignShortGeneration).where(
+                col(CampaignShortGeneration.campaign_id) == campaign_id,
+                col(CampaignShortGeneration.country_code) == country_code,
+            )
+        ).all()
+        existing = {item.source_short_id: item for item in existing_items}
+        for short in source_shorts:
+            if short.id not in existing:
+                item = CampaignShortGeneration(
+                    campaign_id=campaign_id,
+                    country_code=country_code,
+                    source_short_id=short.id,
+                    status=CampaignCountryGenerationStatus.PENDING,
+                )
+                self.session.add(item)
+                existing[short.id] = item
+            elif existing[short.id].status == CampaignCountryGenerationStatus.FAILED:
+                existing[short.id].status = CampaignCountryGenerationStatus.PENDING
+                existing[short.id].error_message = None
+                existing[short.id].updated_at = datetime.now(UTC)
+        self.session.commit()
+        return [existing[short.id] for short in source_shorts]
 
     def ensure_generations(
         self, campaign_id: uuid.UUID, country_codes: list[str]

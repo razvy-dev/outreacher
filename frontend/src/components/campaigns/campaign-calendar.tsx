@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   CalendarRange,
   ChevronLeft,
@@ -15,6 +16,8 @@ import {
 import { Button } from "@/components/buttons/button";
 import { Input, Textarea } from "@/components/inputs/input";
 import { PickerPopover } from "@/components/inputs/picker-popover";
+import { assetsGetAssetUrlOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
+import { client } from "@/lib/api/client";
 import {
   useCampaignDayItems,
   useCampaignShorts,
@@ -27,6 +30,7 @@ import {
 import { ApiError } from "@/lib/api/api-error";
 import type {
   CampaignDayItemPublic,
+  CampaignShortGenerationPublic,
   ShortPublic,
 } from "@/lib/api/generated/types.gen";
 
@@ -90,7 +94,7 @@ function withVideoType(file: File): File {
 }
 
 type DayData = {
-  shorts: ShortPublic[];
+  shorts: (ShortPublic | CampaignShortGenerationPublic)[];
   notes: CampaignDayItemPublic[];
   tasks: CampaignDayItemPublic[];
 };
@@ -310,6 +314,7 @@ type DayMenuProps = {
   dateKey: string;
   data: DayData;
   isSaving: boolean;
+  readOnly: boolean;
   error: string | null;
   onAddNote: (text: string) => Promise<boolean>;
   onAddTask: (text: string) => Promise<boolean>;
@@ -325,6 +330,7 @@ function DayMenu({
   dateKey,
   data,
   isSaving,
+  readOnly,
   error,
   onAddNote,
   onAddTask,
@@ -406,7 +412,11 @@ function DayMenu({
               {data.shorts.map((short) => (
                 <li
                   key={short.id}
-                  className="flex items-center justify-between gap-2 text-sm text-ink-secondary"
+                  className={
+                    "source_short_id" in short
+                      ? "flex flex-col gap-2 rounded-lg border border-border-subtle p-2 text-sm text-ink-secondary"
+                      : "flex items-center justify-between gap-2 text-sm text-ink-secondary"
+                  }
                 >
                   <span className="flex min-w-0 items-center gap-2">
                     <Video
@@ -414,50 +424,87 @@ function DayMenu({
                       aria-hidden="true"
                       className="shrink-0 text-ink-muted"
                     />
-                    <span className="truncate">{short.name}</span>
-                    <span className="shrink-0 text-ink-muted">
-                      {formatSize(short.size)} · {short.processing_status}
+                    <span className="truncate">
+                      {"source_short_id" in short
+                        ? short.localized_name || short.source_name
+                        : short.name}
                     </span>
+                    {"source_short_id" in short ? (
+                      <span className="shrink-0 text-xs capitalize text-ink-muted">
+                        {short.status}
+                      </span>
+                    ) : (
+                      <span className="shrink-0 text-xs text-ink-muted">
+                        {formatSize(short.size)} · {short.processing_status}
+                      </span>
+                    )}
+                    {!readOnly && !("source_short_id" in short) && (
+                      <button
+                        type="button"
+                        aria-label={`Remove ${short.name}`}
+                        disabled={isSaving}
+                        className={removeButton}
+                        onClick={() => void onDeleteShort(short.id)}
+                      >
+                        <X
+                          size={16}
+                          aria-hidden="true"
+                        />
+                      </button>
+                    )}
                   </span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${short.name}`}
-                    disabled={isSaving}
-                    className={removeButton}
-                    onClick={() => void onDeleteShort(short.id)}
-                  >
-                    <X
-                      size={16}
-                      aria-hidden="true"
-                    />
-                  </button>
+                  {"source_short_id" in short && short.error_message && (
+                    <p className="text-xs text-danger">{short.error_message}</p>
+                  )}
+                  {"source_short_id" in short &&
+                    (short.voiceover_text || short.rationale) && (
+                      <details className="rounded-md bg-surface-strong/35 p-2 text-xs">
+                        <summary className="cursor-pointer font-semibold text-ink-secondary">
+                          Localized script and notes
+                        </summary>
+                        {short.voiceover_text && (
+                          <p className="mt-2 whitespace-pre-wrap leading-5 text-ink">
+                            {short.voiceover_text}
+                          </p>
+                        )}
+                        {short.rationale && (
+                          <p className="mt-2 whitespace-pre-wrap leading-5 text-ink-muted">
+                            {short.rationale}
+                          </p>
+                        )}
+                      </details>
+                    )}
+                  {"source_short_id" in short && short.video_asset_id && (
+                    <ShortVideoPreview assetId={short.video_asset_id} />
+                  )}
                 </li>
               ))}
             </ul>
           )}
-          <label
-            htmlFor={fileInputId}
-            className="sr-only"
-          >
-            Add short videos to this day
-          </label>
-          <Input
-            id={fileInputId}
-            type="file"
-            multiple
-            accept="video/*"
-            disabled={isSaving}
-            onChange={(event) => {
-              const picked = Array.from(event.target.files ?? []);
-              event.target.value = "";
-              if (picked.length > 0) {
-                void onUploadShorts(picked);
-              }
-            }}
-          />
-          <p className="text-xs text-ink-muted">
-            Video files are uploaded immediately and transcribed in the background.
-          </p>
+          {!readOnly && (
+            <>
+              <label htmlFor={fileInputId} className="sr-only">
+                Add short videos to this day
+              </label>
+              <Input
+                id={fileInputId}
+                type="file"
+                multiple
+                accept="video/*"
+                disabled={isSaving}
+                onChange={(event) => {
+                  const picked = Array.from(event.target.files ?? []);
+                  event.target.value = "";
+                  if (picked.length > 0) {
+                    void onUploadShorts(picked);
+                  }
+                }}
+              />
+              <p className="text-xs text-ink-muted">
+                Video files are uploaded immediately and transcribed in the background.
+              </p>
+            </>
+          )}
         </div>
       )}
 
@@ -475,41 +522,47 @@ function DayMenu({
                   <span className="min-w-0 whitespace-pre-wrap break-words">
                     {note.text}
                   </span>
-                  <button
-                    type="button"
-                    aria-label="Remove note"
-                    disabled={isSaving}
-                    className={removeButton}
-                    onClick={() => void onDeleteItem(note.id)}
-                  >
-                    <X
-                      size={16}
-                      aria-hidden="true"
-                    />
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      aria-label="Remove note"
+                      disabled={isSaving}
+                      className={removeButton}
+                      onClick={() => void onDeleteItem(note.id)}
+                    >
+                      <X
+                        size={16}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
           )}
-          <Textarea
-            rows={2}
-            aria-label="New note"
-            placeholder="Write a note"
-            value={draft}
-            disabled={isSaving}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-          <Button
-            variant="secondary"
-            disabled={!draft.trim() || isSaving}
-            onClick={() => void addText()}
-          >
-            <Plus
-              size={16}
-              aria-hidden="true"
-            />
-            {isSaving ? "Saving…" : "Add note"}
-          </Button>
+          {!readOnly && (
+            <>
+              <Textarea
+                rows={2}
+                aria-label="New note"
+                placeholder="Write a note"
+                value={draft}
+                disabled={isSaving}
+                onChange={(event) => setDraft(event.target.value)}
+              />
+              <Button
+                variant="secondary"
+                disabled={!draft.trim() || isSaving}
+                onClick={() => void addText()}
+              >
+                <Plus
+                  size={16}
+                  aria-hidden="true"
+                />
+                {isSaving ? "Saving…" : "Add note"}
+              </Button>
+            </>
+          )}
         </div>
       )}
 
@@ -528,7 +581,7 @@ function DayMenu({
                     <input
                       type="checkbox"
                       checked={task.done}
-                      disabled={isSaving}
+                      disabled={readOnly || isSaving}
                       onChange={() => void onToggleTask(task)}
                     />
                     <span
@@ -537,49 +590,83 @@ function DayMenu({
                       {task.text}
                     </span>
                   </label>
-                  <button
-                    type="button"
-                    aria-label={`Remove task ${task.text}`}
-                    disabled={isSaving}
-                    className={removeButton}
-                    onClick={() => void onDeleteItem(task.id)}
-                  >
-                    <X
-                      size={16}
-                      aria-hidden="true"
-                    />
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      aria-label={`Remove task ${task.text}`}
+                      disabled={isSaving}
+                      className={removeButton}
+                      onClick={() => void onDeleteItem(task.id)}
+                    >
+                      <X
+                        size={16}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
           )}
-          <Input
-            aria-label="New task"
-            placeholder="Add a task"
-            value={draft}
-            disabled={isSaving}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                void addText();
-              }
-            }}
-          />
-          <Button
-            variant="secondary"
-            disabled={!draft.trim() || isSaving}
-            onClick={() => void addText()}
-          >
-            <Plus
-              size={16}
-              aria-hidden="true"
-            />
-            {isSaving ? "Saving…" : "Add task"}
-          </Button>
+          {!readOnly && (
+            <>
+              <Input
+                aria-label="New task"
+                placeholder="Add a task"
+                value={draft}
+                disabled={isSaving}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void addText();
+                  }
+                }}
+              />
+              <Button
+                variant="secondary"
+                disabled={!draft.trim() || isSaving}
+                onClick={() => void addText()}
+              >
+                <Plus
+                  size={16}
+                  aria-hidden="true"
+                />
+                {isSaving ? "Saving…" : "Add task"}
+              </Button>
+            </>
+          )}
         </div>
       )}
     </div>
+  );
+}
+
+function ShortVideoPreview({ assetId }: { assetId: string }) {
+  const assetUrl = useQuery({
+    ...assetsGetAssetUrlOptions({ client, path: { asset_id: assetId } }),
+    retry: false,
+    staleTime: 60_000,
+  });
+
+  if (assetUrl.isPending) {
+    return <p className="text-xs text-ink-muted">Loading video preview…</p>;
+  }
+  if (assetUrl.isError || !assetUrl.data) {
+    return (
+      <p role="status" className="text-xs text-ink-muted">
+        Video preview unavailable.
+      </p>
+    );
+  }
+  return (
+    <video
+      controls
+      preload="metadata"
+      className="aspect-video w-full rounded-lg bg-black"
+      src={assetUrl.data.url}
+      aria-label="Localized campaign short"
+    />
   );
 }
 
@@ -588,6 +675,8 @@ type CampaignCalendarProps = {
   name: string;
   startDate: string;
   endDate: string;
+  localizedShorts?: CampaignShortGenerationPublic[];
+  readOnly?: boolean;
 };
 
 function todayKey(): string {
@@ -601,6 +690,8 @@ export function CampaignCalendar({
   name,
   startDate,
   endDate,
+  localizedShorts,
+  readOnly = false,
 }: CampaignCalendarProps) {
   const popoverId = useId();
   const anchor = useRef<HTMLButtonElement | null>(null);
@@ -610,7 +701,7 @@ export function CampaignCalendar({
   const [actionError, setActionError] = useState<string | null>(null);
 
   const dayItems = useCampaignDayItems(campaignId);
-  const shorts = useCampaignShorts(campaignId);
+  const shorts = useCampaignShorts(campaignId, localizedShorts === undefined);
   const createItem = useCreateCampaignDayItem(campaignId);
   const updateItem = useUpdateCampaignDayItem(campaignId);
   const deleteItem = useDeleteCampaignDayItem(campaignId);
@@ -618,11 +709,11 @@ export function CampaignCalendar({
   const deleteShort = useDeleteCampaignShort(campaignId);
 
   const isSaving =
-    createItem.isSaving ||
+    !readOnly && (createItem.isSaving ||
     updateItem.isSaving ||
     deleteItem.isDeleting ||
     createShort.isUploading ||
-    deleteShort.isDeleting;
+    deleteShort.isDeleting);
 
   const days = useMemo(() => {
     const grouped: DayMap = {};
@@ -638,11 +729,17 @@ export function CampaignCalendar({
         ensure(key).tasks.push(item);
       }
     }
-    for (const short of shorts.data?.data ?? []) {
-      ensure(dayKeyFromShortDate(short.date)).shorts.push(short);
+    if (localizedShorts) {
+      for (const short of localizedShorts) {
+        ensure(dayKeyFromShortDate(short.source_date)).shorts.push(short);
+      }
+    } else {
+      for (const short of shorts.data?.data ?? []) {
+        ensure(dayKeyFromShortDate(short.date)).shorts.push(short);
+      }
     }
     return grouped;
-  }, [dayItems.data, shorts.data]);
+  }, [dayItems.data, localizedShorts, shorts.data]);
 
   const runAction = async (action: () => Promise<unknown>): Promise<boolean> => {
     setActionError(null);
@@ -702,7 +799,7 @@ export function CampaignCalendar({
     year: "numeric",
   });
 
-  const isLoading = dayItems.isPending || shorts.isPending;
+  const isLoading = dayItems.isPending || (localizedShorts === undefined && shorts.isPending);
   const loadError = dayItems.error ?? shorts.error;
 
   const close = () => {
@@ -732,7 +829,9 @@ export function CampaignCalendar({
             <span className="truncate">{name}</span>
           </h2>
           <p className="text-sm text-ink-secondary">
-            Click a day to add shorts, notes or tasks. Changes save immediately.
+            {readOnly
+              ? "Localized shorts are shown on the same dates as the source campaign."
+              : "Click a day to add shorts, notes or tasks. Changes save immediately."}
           </p>
         </div>
         <p
@@ -839,6 +938,7 @@ export function CampaignCalendar({
             dateKey={selected}
             data={days[selected] ?? EMPTY_DAY}
             isSaving={isSaving}
+            readOnly={readOnly}
             error={actionError}
             onAddNote={(text) => addNote(selected, text)}
             onAddTask={(text) => addTask(selected, text)}

@@ -106,12 +106,13 @@ export function useDeleteCampaignDayItem(campaignId: string) {
 }
 
 /** Uploaded short videos for one campaign. */
-export function useCampaignShorts(campaignId: string) {
+export function useCampaignShorts(campaignId: string, enabled = true) {
   return useQuery({
     ...shortsListShortsOptions({
       client,
       query: { campaign_id: campaignId },
     }),
+    enabled,
     retry: false,
   });
 }
