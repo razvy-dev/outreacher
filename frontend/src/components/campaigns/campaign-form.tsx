@@ -3,37 +3,30 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/buttons/button";
 import { DateInput } from "@/components/inputs/date-input";
-import { Field } from "@/components/inputs/field";
-import { Input } from "@/components/inputs/input";
 import { FieldError } from "@/components/setup/setup-ui";
 
-const NAME_MAX_LENGTH = 120;
-
-export type CampaignFormValues = {
-  name: string;
+export type CampaignScheduleValues = {
   startDate: string;
   endDate: string;
 };
 
-type FieldKey = keyof CampaignFormValues;
+type FieldKey = keyof CampaignScheduleValues;
 type FieldErrors = Partial<Record<FieldKey, string>>;
 
 const IDS: Record<FieldKey, string> = {
-  name: "campaign-name",
   startDate: "campaign-start-date",
   endDate: "campaign-end-date",
 };
 
-const FIELD_ORDER: FieldKey[] = ["name", "startDate", "endDate"];
+const FIELD_ORDER: FieldKey[] = ["startDate", "endDate"];
 
-function validate(values: CampaignFormValues): FieldErrors {
+export const EMPTY_SCHEDULE: CampaignScheduleValues = {
+  startDate: "",
+  endDate: "",
+};
+
+function validate(values: CampaignScheduleValues): FieldErrors {
   const errors: FieldErrors = {};
-  const name = values.name.trim();
-  if (!name) {
-    errors.name = "Give the campaign a name.";
-  } else if (name.length > NAME_MAX_LENGTH) {
-    errors.name = `Keep it to ${NAME_MAX_LENGTH} characters or fewer.`;
-  }
   if (!values.startDate) errors.startDate = "Choose a start date.";
   if (!values.endDate) {
     errors.endDate = "Choose an end date.";
@@ -44,20 +37,21 @@ function validate(values: CampaignFormValues): FieldErrors {
 }
 
 type CampaignFormProps = {
-  isSaving?: boolean;
-  onSubmit: (values: CampaignFormValues) => Promise<unknown> | void;
-  initialValues?: CampaignFormValues;
+  onSubmit: (values: CampaignScheduleValues) => void;
+  onBack: () => void;
+  initialValues?: CampaignScheduleValues;
 };
 
+/** Step 3: when the campaign runs. The API has no dates yet, so this stays local. */
 export function CampaignForm({
-  isSaving = false,
   onSubmit,
-  initialValues = { name: "", startDate: "", endDate: "" },
+  onBack,
+  initialValues = EMPTY_SCHEDULE,
 }: CampaignFormProps) {
-  const [values, setValues] = useState<CampaignFormValues>(initialValues);
+  const [values, setValues] = useState<CampaignScheduleValues>(initialValues);
   const [errors, setErrors] = useState<FieldErrors>({});
 
-  const update = (patch: Partial<CampaignFormValues>) => {
+  const update = (patch: Partial<CampaignScheduleValues>) => {
     setValues((current) => ({ ...current, ...patch }));
     setErrors((current) => {
       const next = { ...current };
@@ -68,9 +62,8 @@ export function CampaignForm({
     });
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isSaving) return;
     const found = validate(values);
     setErrors(found);
     const first = FIELD_ORDER.find((key) => found[key]);
@@ -78,7 +71,7 @@ export function CampaignForm({
       document.getElementById(IDS[first])?.focus();
       return;
     }
-    await onSubmit({ ...values, name: values.name.trim() });
+    onSubmit(values);
   };
 
   const errorProps = (key: FieldKey) => ({
@@ -92,66 +85,46 @@ export function CampaignForm({
       onSubmit={handleSubmit}
       className="material-glass flex flex-col gap-5 rounded-2xl border border-border-subtle p-5 sm:p-6"
     >
-      <fieldset
-        disabled={isSaving}
-        className="m-0 min-w-0 space-y-5 border-0 p-0"
-      >
-        <Field
-          label="Campaign name"
-          htmlFor={IDS.name}
-        >
-          <Input
-            id={IDS.name}
-            maxLength={NAME_MAX_LENGTH}
-            placeholder="e.g. Summer launch"
-            value={values.name}
-            onChange={(event) => update({ name: event.target.value })}
-            {...errorProps("name")}
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div className="min-w-0 space-y-2">
+          <DateInput
+            id={IDS.startDate}
+            label="Start date"
+            value={values.startDate}
+            onChange={(event) => update({ startDate: event.target.value })}
+            {...errorProps("startDate")}
           />
           <FieldError
-            id={`${IDS.name}-error`}
-            message={errors.name}
+            id={`${IDS.startDate}-error`}
+            message={errors.startDate}
           />
-        </Field>
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          <div className="min-w-0 space-y-2">
-            <DateInput
-              id={IDS.startDate}
-              label="Start date"
-              value={values.startDate}
-              onChange={(event) => update({ startDate: event.target.value })}
-              {...errorProps("startDate")}
-            />
-            <FieldError
-              id={`${IDS.startDate}-error`}
-              message={errors.startDate}
-            />
-          </div>
-          <div className="min-w-0 space-y-2">
-            <DateInput
-              id={IDS.endDate}
-              label="End date"
-              value={values.endDate}
-              min={values.startDate || undefined}
-              onChange={(event) => update({ endDate: event.target.value })}
-              {...errorProps("endDate")}
-            />
-            <FieldError
-              id={`${IDS.endDate}-error`}
-              message={errors.endDate}
-            />
-          </div>
         </div>
-      </fieldset>
+        <div className="min-w-0 space-y-2">
+          <DateInput
+            id={IDS.endDate}
+            label="End date"
+            value={values.endDate}
+            min={values.startDate || undefined}
+            onChange={(event) => update({ endDate: event.target.value })}
+            {...errorProps("endDate")}
+          />
+          <FieldError
+            id={`${IDS.endDate}-error`}
+            message={errors.endDate}
+          />
+        </div>
+      </div>
 
-      <Button
-        type="submit"
-        disabled={isSaving}
-        className="self-start"
-      >
-        {isSaving ? "Saving…" : "Create campaign"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onBack}
+        >
+          Back
+        </Button>
+        <Button type="submit">Open calendar</Button>
+      </div>
     </form>
   );
 }
