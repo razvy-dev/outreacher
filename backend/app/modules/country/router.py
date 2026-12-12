@@ -34,3 +34,16 @@ def search_countries(
     return CountriesPublic(
         data=[country_to_public(country) for country in countries], count=count
     )
+
+
+@router.get("/lookup", response_model=CountriesPublic)
+def lookup_countries(
+    session: SessionDep,
+    codes: Annotated[list[str], Query(max_length=200)],
+) -> CountriesPublic:
+    """Countries for the given alpha-2 codes; unknown codes are skipped."""
+    countries = CountryService(session).lookup(codes)
+    return CountriesPublic(
+        data=[country_to_public(country) for country in countries],
+        count=len(countries),
+    )

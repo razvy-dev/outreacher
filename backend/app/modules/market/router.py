@@ -1,3 +1,4 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Query
@@ -34,3 +35,16 @@ def search_markets(
         query=q, skip=skip, limit=limit, taxonomy=taxonomy
     )
     return MarketsPublic(data=[market_to_public(item) for item in markets], count=count)
+
+
+@router.get("/lookup", response_model=MarketsPublic)
+def lookup_markets(
+    session: SessionDep,
+    ids: Annotated[list[uuid.UUID], Query(max_length=200)],
+) -> MarketsPublic:
+    """Markets for the given ids; unknown ids are skipped."""
+    markets = MarketService(session).lookup(ids)
+    return MarketsPublic(
+        data=[market_to_public(market) for market in markets],
+        count=len(markets),
+    )

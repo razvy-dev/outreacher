@@ -1,8 +1,9 @@
 import uuid
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import JSON, Column, Enum
+from sqlalchemy import JSON, Column, DateTime, Enum
 from sqlmodel import Field, SQLModel
 
 from app.modules.icp.enums import (
@@ -12,6 +13,10 @@ from app.modules.icp.enums import (
     Platform,
     PurchasingPower,
 )
+
+
+def get_datetime_utc() -> datetime:
+    return datetime.now(UTC)
 
 
 def enum_column(enum_type: type[StrEnum]) -> Column[Any]:
@@ -31,6 +36,7 @@ class ICP(SQLModel, table=True):
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     organization_id: uuid.UUID = Field(foreign_key="organization.id", index=True)
+    name: str | None = Field(default=None, max_length=120)
     age_min: int | None = Field(default=None, ge=0, le=120)
     age_max: int | None = Field(default=None, ge=0, le=120)
     minors_share: float | None = Field(default=None, ge=0, le=100)
@@ -54,6 +60,14 @@ class ICP(SQLModel, table=True):
     discovery_channels: list[DiscoveryChannel] = Field(
         default_factory=list,
         sa_column=Column(JSON, nullable=False, default=list),
+    )
+    created_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),
+    )
+    updated_at: datetime = Field(
+        default_factory=get_datetime_utc,
+        sa_type=DateTime(timezone=True),
     )
 
 

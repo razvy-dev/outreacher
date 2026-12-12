@@ -22,3 +22,6 @@ class CountryService:
     def require_exists(self, alpha2_code: str) -> None:
         if not self.repository.exists(alpha2_code):
             raise AppError(422, "invalid_country", "The selected country does not exist.")
+
+    def lookup(self, codes: list[str]) -> list[Country]:
+        return self.repository.get_by_codes(codes)

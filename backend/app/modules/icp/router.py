@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Query, status
 
 from app.api.deps import CurrentUser, SessionDep
 from app.core.schemas import Message
@@ -11,8 +11,14 @@ router = APIRouter(prefix="/icps", tags=["icps"])
 
 
 @router.get("/", response_model=ICPSPublic)
-def list_icps(session: SessionDep, current_user: CurrentUser) -> ICPSPublic:
-    records, count = ICPService(session).list_all(current_user)
+def list_icps(
+    session: SessionDep,
+    current_user: CurrentUser,
+    organization_id: uuid.UUID | None = Query(default=None),
+) -> ICPSPublic:
+    records, count = ICPService(session).list_all(
+        current_user, organization_id=organization_id
+    )
     return ICPSPublic(data=records, count=count)
 
 

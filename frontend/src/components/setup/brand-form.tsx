@@ -1,16 +1,28 @@
 "use client";
 
-import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Plus, X } from "lucide-react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
+import { FileText, Plus, X } from "lucide-react";
 import { Button } from "@/components/buttons/button";
 import { CustomSelect } from "@/components/inputs/custom-select";
 import { Field } from "@/components/inputs/field";
 import { Input, Textarea } from "@/components/inputs/input";
 import { TagInput } from "@/components/inputs/tag-input";
+import { FormActions } from "@/components/setup/organization-form";
 import { FieldError, Section } from "@/components/setup/setup-ui";
 import type { BrandPayload } from "@/hooks/use-brand-setup";
 import { ApiError } from "@/lib/api/api-error";
-import type { SlangLevel } from "@/lib/api/generated/types.gen";
+import type {
+  AssetPublic,
+  BrandPublic,
+  SlangLevel,
+} from "@/lib/api/generated/types.gen";
 
 /** Matches the API's default upload limit (ASSET_MAX_UPLOAD_BYTES, 100 MiB). */
 const MAX_FILE_BYTES = 100 * 1024 * 1024;
@@ -38,7 +50,7 @@ const COLOR_ROLE_OPTIONS: { value: string; label: string }[] = [
 type ColorRow = { key: number; hex: string; role: string };
 type FontRow = { key: number; name: string; licenseOk: boolean };
 
-type BrandFormState = {
+export type BrandFormState = {
   voiceDescription: string;
   voiceTags: string[];
   slangLevel: string;
@@ -48,6 +60,10 @@ type BrandFormState = {
   logoFiles: File[];
   fontFiles: File[];
   guideFile: File | null;
+  /** Files already saved with the brand (edit mode). */
+  existingLogos: AssetPublic[];
+  existingFonts: AssetPublic[];
+  existingGuide: AssetPublic | null;
 };
 
 const INITIAL_STATE: BrandFormState = {
@@ -60,7 +76,73 @@ const INITIAL_STATE: BrandFormState = {
   logoFiles: [],
   fontFiles: [],
   guideFile: null,
+  existingLogos: [],
+  existingFonts: [],
+  existingGuide: null,
 };
+
+const SLANG_VALUES = new Set(["none", "moderate", "high"]);
+
+/** Form state for a saved brand. Row keys start at 1 (see `nextRowKey`). */
+export function brandToFormState(brand: BrandPublic): BrandFormState {
+  const voice = (brand.voice ?? {}) as { description?: unknown; tags?: unknown };
+  const assetsById = new Map(brand.assets.map((asset) => [asset.id, asset]));
+  const pick = (ids: string[] | undefined) =>
+    (ids ?? []).flatMap((id) => {
+      const asset = assetsById.get(id);
+      return asset ? [asset] : [];
+    });
+  let key = 1;
+  return {
+    voiceDescription:
+      typeof voice.description === "string" ? voice.description : "",
+    voiceTags: Array.isArray(voice.tags)
+      ? voice.tags.filter((tag): tag is string => typeof tag === "string")
+      : [],
+    slangLevel:
+      brand.slang_level && SLANG_VALUES.has(brand.slang_level)
+        ? brand.slang_level
+        : SLANG_UNSET,
+    visualStyle: brand.visual_style ?? "",
+    colors: (brand.colors ?? []).map((color) => ({
+      key: key++,
+      hex: typeof color.hex === "string" ? color.hex : "#000000",
+      role: typeof color.role === "string" ? color.role : "primary",
+    })),
+    fonts: (brand.fonts ?? []).map((font) => ({
+      key: key++,
+      name: typeof font.name === "string" ? font.name : "",
+      licenseOk: font.license_ok === true,
+    })),
+    logoFiles: [],
+    fontFiles: [],
+    guideFile: null,
+    existingLogos: pick(brand.logo_asset_ids),
+    existingFonts: pick(brand.font_asset_ids),
+    existingGuide: brand.brand_guide_asset_id
+      ? (assetsById.get(brand.brand_guide_asset_id) ?? null)
+      : null,
+  };
+}
+
+function serialize(state: BrandFormState): string {
+  const files = (items: File[]) =>
+    items.map((file) => `${file.name}:${file.size}:${file.lastModified}`);
+  return JSON.stringify({
+    voiceDescription: state.voiceDescription.trim(),
+    voiceTags: state.voiceTags,
+    slangLevel: state.slangLevel,
+    visualStyle: state.visualStyle.trim(),
+    colors: state.colors.map((row) => [row.hex.toUpperCase(), row.role]),
+    fonts: state.fonts.map((row) => [row.name.trim(), row.licenseOk]),
+    logoFiles: files(state.logoFiles),
+    fontFiles: files(state.fontFiles),
+    guideFile: state.guideFile ? files([state.guideFile]) : null,
+    existingLogos: state.existingLogos.map((asset) => asset.id),
+    existingFonts: state.existingFonts.map((asset) => asset.id),
+    existingGuide: state.existingGuide?.id ?? null,
+  });
+}
 
 type FieldKey =
   | "voice"
@@ -100,6 +182,10 @@ export type BrandFormValues = {
   logoFiles: File[];
   fontFiles: File[];
   brandGuideFile: File | null;
+  /** Saved files the user removed (edit mode only). */
+  removeLogoAssetIds: string[];
+  removeFontAssetIds: string[];
+  removeBrandGuide: boolean;
 };
 
 function oversizedFile(files: File[]): File | undefined {
@@ -108,6 +194,7 @@ function oversizedFile(files: File[]): File | undefined {
 
 function buildValues(
   state: BrandFormState,
+  initial: BrandFormState,
 ):
   | { ok: true; values: BrandFormValues }
   | { ok: false; errors: FieldErrors } {
@@ -182,8 +269,20 @@ function buildValues(
       logoFiles: state.logoFiles,
       fontFiles: state.fontFiles,
       brandGuideFile: state.guideFile,
+      removeLogoAssetIds: removedIds(initial.existingLogos, state.existingLogos),
+      removeFontAssetIds: removedIds(initial.existingFonts, state.existingFonts),
+      // A new guide replaces the old one on the server by itself.
+      removeBrandGuide:
+        initial.existingGuide !== null &&
+        state.existingGuide === null &&
+        state.guideFile === null,
     },
   };
+}
+
+function removedIds(before: AssetPublic[], after: AssetPublic[]): string[] {
+  const kept = new Set(after.map((asset) => asset.id));
+  return before.filter((asset) => !kept.has(asset.id)).map((asset) => asset.id);
 }
 
 function formatSize(bytes: number): string {
@@ -228,24 +327,89 @@ function FileList({ files, onRemove, disabled }: FileListProps) {
   );
 }
 
+type SavedFileListProps = {
+  assets: AssetPublic[];
+  onRemove: (assetId: string) => void;
+  disabled: boolean;
+};
+
+/** Files already stored with the brand; removing one takes effect on save. */
+function SavedFileList({ assets, onRemove, disabled }: SavedFileListProps) {
+  if (assets.length === 0) return null;
+  return (
+    <ul className="space-y-2">
+      {assets.map((asset) => (
+        <li
+          key={asset.id}
+          className="flex items-center justify-between gap-3 rounded-xl border border-border-subtle px-3 py-2 text-sm text-ink-secondary"
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            <FileText
+              size={16}
+              aria-hidden="true"
+              className="shrink-0 text-ink-muted"
+            />
+            <span className="truncate">{asset.origin}</span>
+            <span className="shrink-0 text-ink-muted">
+              ({formatSize(asset.size)})
+            </span>
+            <span className="shrink-0 rounded-full bg-surface-strong/60 px-2 py-0.5 text-xs text-ink-muted">
+              Saved
+            </span>
+          </span>
+          <button
+            type="button"
+            aria-label={`Remove ${asset.origin}`}
+            disabled={disabled}
+            onClick={() => onRemove(asset.id)}
+            className="shrink-0 rounded-full p-1 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50"
+          >
+            <X
+              size={16}
+              aria-hidden="true"
+            />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 type BrandFormProps = {
   organizationName: string;
+  initialState?: BrandFormState;
+  mode?: "create" | "edit";
   isSaving: boolean;
   onSubmit: (values: BrandFormValues) => Promise<unknown>;
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
 export function BrandForm({
   organizationName,
+  initialState = INITIAL_STATE,
+  mode = "create",
   isSaving,
   onSubmit,
+  onDirtyChange,
 }: BrandFormProps) {
-  const [state, setState] = useState<BrandFormState>(INITIAL_STATE);
+  const [state, setState] = useState<BrandFormState>(initialState);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const nextRowKey = useRef(1);
+  const nextRowKey = useRef(
+    initialState.colors.length + initialState.fonts.length + 1,
+  );
+
+  const baseline = useMemo(() => serialize(initialState), [initialState]);
+  const isDirty = serialize(state) !== baseline;
+  const isEdit = mode === "edit";
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   const update = (patch: Partial<BrandFormState>, clears: FieldKey[] = []) => {
     setState((current) => ({ ...current, ...patch }));
+    setFormError(null);
     if (clears.length === 0) return;
     setErrors((current) => {
       const next = { ...current };
@@ -309,7 +473,7 @@ export function BrandForm({
     if (isSaving) return;
     setFormError(null);
 
-    const result = buildValues(state);
+    const result = buildValues(state, initialState);
     if (!result.ok) {
       setErrors(result.errors);
       const firstInvalid = FIELD_ORDER.find((key) => result.errors[key]);
@@ -579,6 +743,17 @@ export function BrandForm({
               onChange={addFiles("logoFiles")}
               {...errorProps("logoFiles")}
             />
+            <SavedFileList
+              assets={state.existingLogos}
+              disabled={isSaving}
+              onRemove={(assetId) =>
+                update({
+                  existingLogos: state.existingLogos.filter(
+                    (asset) => asset.id !== assetId,
+                  ),
+                })
+              }
+            />
             <FileList
               files={state.logoFiles}
               disabled={isSaving}
@@ -609,6 +784,17 @@ export function BrandForm({
               onChange={addFiles("fontFiles")}
               {...errorProps("fontFiles")}
             />
+            <SavedFileList
+              assets={state.existingFonts}
+              disabled={isSaving}
+              onRemove={(assetId) =>
+                update({
+                  existingFonts: state.existingFonts.filter(
+                    (asset) => asset.id !== assetId,
+                  ),
+                })
+              }
+            />
             <FileList
               files={state.fontFiles}
               disabled={isSaving}
@@ -638,9 +824,16 @@ export function BrandForm({
               onChange={(event) => {
                 const file = event.target.files?.[0] ?? null;
                 event.target.value = "";
-                update({ guideFile: file }, ["guideFile"]);
+                if (!file) return;
+                // Only one guide is kept: a new file replaces the saved one.
+                update({ guideFile: file, existingGuide: null }, ["guideFile"]);
               }}
               {...errorProps("guideFile")}
+            />
+            <SavedFileList
+              assets={state.existingGuide ? [state.existingGuide] : []}
+              disabled={isSaving}
+              onRemove={() => update({ existingGuide: null })}
             />
             <FileList
               files={state.guideFile ? [state.guideFile] : []}
@@ -664,12 +857,17 @@ export function BrandForm({
         </p>
       )}
 
-      <Button
-        type="submit"
-        disabled={isSaving}
-      >
-        {isSaving ? "Saving…" : "Save brand"}
-      </Button>
+      <FormActions
+        isEdit={isEdit}
+        isDirty={isDirty}
+        isSaving={isSaving}
+        submitLabel={isEdit ? "Save changes" : "Save brand"}
+        onDiscard={() => {
+          setState(initialState);
+          setErrors({});
+          setFormError(null);
+        }}
+      />
     </form>
   );
 }

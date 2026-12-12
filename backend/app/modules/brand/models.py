@@ -33,6 +33,7 @@ class Brand(SQLModel, table=True):
     fonts: list[dict[str, Any]] = Field(default_factory=list, sa_type=JSON)
     # Asset ids as strings: a JSON column cannot serialize UUID objects.
     logo_asset_ids: list[str] = Field(default_factory=list, sa_type=JSON)
+    font_asset_ids: list[str] = Field(default_factory=list, sa_type=JSON)
     brand_guide_asset_id: uuid.UUID | None = Field(
         default=None, foreign_key="asset.id"
     )

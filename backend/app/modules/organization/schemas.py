@@ -35,3 +35,8 @@ class OrganizationPublic(SQLModel):
     deletion_state: DeletionState
     created_at: datetime | None = None
     updated_at: datetime | None = None
+
+
+class OrganizationsPublic(SQLModel):
+    data: list[OrganizationPublic]
+    count: int

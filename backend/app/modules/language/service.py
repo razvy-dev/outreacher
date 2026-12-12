@@ -22,3 +22,6 @@ class LanguageService:
     def require_exists(self, glottocode: str) -> None:
         if not self.repository.exists(glottocode):
             raise AppError(422, "invalid_language", "The selected language does not exist.")
+
+    def lookup(self, codes: list[str]) -> list[Language]:
+        return self.repository.get_by_codes(codes)

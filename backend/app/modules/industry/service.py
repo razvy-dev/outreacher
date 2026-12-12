@@ -22,3 +22,6 @@ class IndustryService:
     def require_exists(self, code: str) -> None:
         if not self.repository.exists(code):
             raise AppError(422, "invalid_industry", "The selected industry does not exist.")
+
+    def lookup(self, codes: list[str]) -> list[Industry]:
+        return self.repository.get_by_codes(codes)

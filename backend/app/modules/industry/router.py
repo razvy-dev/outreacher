@@ -39,3 +39,16 @@ def search_industries(
         data=[industry_to_public(industry) for industry in industries],
         count=count,
     )
+
+
+@router.get("/lookup", response_model=IndustriesPublic)
+def lookup_industries(
+    session: SessionDep,
+    codes: Annotated[list[str], Query(max_length=200)],
+) -> IndustriesPublic:
+    """Industries for the given codes, in request order; unknown codes are skipped."""
+    industries = IndustryService(session).lookup(codes)
+    return IndustriesPublic(
+        data=[industry_to_public(industry) for industry in industries],
+        count=len(industries),
+    )

@@ -18,13 +18,17 @@ class ICPRepository:
         )
         return self.session.exec(statement).first()
 
-    def list_for_user(self, user_id: uuid.UUID) -> tuple[list[ICP], int]:
+    def list_for_user(
+        self, user_id: uuid.UUID, *, organization_id: uuid.UUID | None = None
+    ) -> tuple[list[ICP], int]:
         statement = (
             select(ICP)
             .join(Organization, col(Organization.id) == col(ICP.organization_id))
             .where(col(Organization.user_id) == user_id)
-            .order_by(col(ICP.id))
         )
+        if organization_id is not None:
+            statement = statement.where(col(ICP.organization_id) == organization_id)
+        statement = statement.order_by(col(ICP.created_at), col(ICP.id))
         records = list(self.session.exec(statement).all())
         return records, len(records)
 

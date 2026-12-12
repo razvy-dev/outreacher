@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from pydantic import model_validator
 from sqlmodel import Field, SQLModel
@@ -13,6 +14,7 @@ from app.modules.icp.enums import (
 
 
 class ICPFields(SQLModel):
+    name: str | None = Field(default=None, max_length=120)
     age_min: int | None = Field(default=None, ge=0, le=120)
     age_max: int | None = Field(default=None, ge=0, le=120)
     minors_share: float | None = Field(default=None, ge=0, le=100)
@@ -44,6 +46,7 @@ class ICPCreate(ICPFields):
 
 
 class ICPUpdate(SQLModel):
+    name: str | None = Field(default=None, max_length=120)
     age_min: int | None = Field(default=None, ge=0, le=120)
     age_max: int | None = Field(default=None, ge=0, le=120)
     minors_share: float | None = Field(default=None, ge=0, le=100)
@@ -63,6 +66,8 @@ class ICPUpdate(SQLModel):
 class ICPPublic(ICPFields):
     id: uuid.UUID
     organization_id: uuid.UUID
+    created_at: datetime
+    updated_at: datetime
 
 
 class ICPSPublic(SQLModel):

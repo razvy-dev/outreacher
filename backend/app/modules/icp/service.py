@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
 
 from app.core.exceptions import AppError
-from app.modules.icp.models import ICP
+from app.modules.icp.models import ICP, get_datetime_utc
 from app.modules.icp.repository import ICPRepository
 from app.modules.icp.schemas import ICPCreate, ICPFields, ICPPublic, ICPUpdate
 from app.modules.industry.service import IndustryService
@@ -26,6 +26,7 @@ class ICPService:
     def create(self, data: ICPCreate, current_user: User) -> ICPPublic:
         self._get_organization(data.organization_id, current_user)
         values = data.model_dump(exclude={"organization_id"})
+        values["name"] = self._clean_name(values.get("name"))
         language_codes = self._unique(values.pop("language_glottocodes"))
         occupation_codes = self._unique(values.pop("occupation_codes"))
         self._validate_references(language_codes, occupation_codes)
@@ -47,8 +48,14 @@ class ICPService:
             ) from None
         return self._public_data(record)
 
-    def list_all(self, current_user: User) -> tuple[list[ICPPublic], int]:
-        records, count = self.repository.list_for_user(current_user.id)
+    def list_all(
+        self, current_user: User, organization_id: uuid.UUID | None = None
+    ) -> tuple[list[ICPPublic], int]:
+        if organization_id is not None:
+            self._get_organization(organization_id, current_user)
+        records, count = self.repository.list_for_user(
+            current_user.id, organization_id=organization_id
+        )
         return [self._public_data(record) for record in records], count
 
     def get(self, icp_id: uuid.UUID, current_user: User) -> ICPPublic:
@@ -65,7 +72,15 @@ class ICPService:
             )
         language_codes = values.pop("language_glottocodes", None)
         occupation_codes = values.pop("occupation_codes", None)
-        nullable_fields = {"age_min", "age_max", "minors_share", "gender_split"}
+        nullable_fields = {
+            "name",
+            "age_min",
+            "age_max",
+            "minors_share",
+            "gender_split",
+        }
+        if "name" in values:
+            values["name"] = self._clean_name(values["name"])
         if any(
             value is None and key not in nullable_fields
             for key, value in values.items()
@@ -81,6 +96,7 @@ class ICPService:
         age_max = values.get("age_max", record.age_max)
         self._validate_age_range(age_min, age_max)
         record.sqlmodel_update(values)
+        record.updated_at = get_datetime_utc()
         try:
             if language_codes is not None:
                 self.repository.replace_languages(record.id, language_codes)
@@ -132,6 +148,12 @@ class ICPService:
             self.industry_service.require_exists(code)
 
     @staticmethod
+    def _clean_name(value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip() or None
+
+    @staticmethod
     def _unique(values: list[str]) -> list[str]:
         return list(dict.fromkeys(values))
 
@@ -146,6 +168,8 @@ class ICPService:
         data = ICPFields.model_validate(record, from_attributes=True).model_dump()
         data["id"] = record.id
         data["organization_id"] = record.organization_id
+        data["created_at"] = record.created_at
+        data["updated_at"] = record.updated_at
         data["language_glottocodes"] = self.repository.get_languages(record.id)
         data["occupation_codes"] = self.repository.get_occupations(record.id)
         return ICPPublic.model_validate(data)

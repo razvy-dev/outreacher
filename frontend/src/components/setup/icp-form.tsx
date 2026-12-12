@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Button } from "@/components/buttons/button";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ChoiceChips, type ChoiceOption } from "@/components/inputs/choice-chips";
 import { CustomSelect } from "@/components/inputs/custom-select";
 import { Field } from "@/components/inputs/field";
@@ -15,18 +14,20 @@ import {
   type SelectedLanguage,
 } from "@/components/inputs/language-multi-select";
 import { TagInput } from "@/components/inputs/tag-input";
+import { FormActions } from "@/components/setup/organization-form";
 import { FieldError, Section } from "@/components/setup/setup-ui";
 import { ApiError } from "@/lib/api/api-error";
 import type {
   DiscoveryChannel,
   GroupType,
   IcpCreate,
+  IcpPublic,
   Payer,
   Platform,
   PurchasingPower,
 } from "@/lib/api/generated/types.gen";
 
-const PURCHASING_POWER_OPTIONS: { value: PurchasingPower; label: string }[] = [
+export const PURCHASING_POWER_OPTIONS: { value: PurchasingPower; label: string }[] = [
   { value: "unknown", label: "Not sure" },
   { value: "low", label: "Low" },
   { value: "low_medium", label: "Low to medium" },
@@ -51,7 +52,7 @@ const GROUP_TYPE_OPTIONS: ChoiceOption<GroupType>[] = [
   { value: "other", label: "Other" },
 ];
 
-const PLATFORM_OPTIONS: ChoiceOption<Platform>[] = [
+export const PLATFORM_OPTIONS: ChoiceOption<Platform>[] = [
   { value: "tiktok", label: "TikTok" },
   { value: "instagram", label: "Instagram" },
   { value: "youtube", label: "YouTube" },
@@ -68,7 +69,11 @@ const DISCOVERY_CHANNEL_OPTIONS: ChoiceOption<DiscoveryChannel>[] = [
   { value: "other", label: "Other" },
 ];
 
-type IcpFormState = {
+/** API limit (`ICPFields.name`). */
+const NAME_MAX_LENGTH = 120;
+
+export type IcpFormState = {
+  name: string;
   ageMin: string;
   ageMax: string;
   minorsShare: string;
@@ -87,20 +92,28 @@ type IcpFormState = {
   discoveryChannels: DiscoveryChannel[];
 };
 
-type FieldKey = "ageMin" | "ageMax" | "minorsShare" | "gender";
+type FieldKey = "name" | "ageMin" | "ageMax" | "minorsShare" | "gender";
 type FieldErrors = Partial<Record<FieldKey, string>>;
 
 const FIELD_IDS: Record<FieldKey, string> = {
+  name: "icp-name",
   ageMin: "icp-age-min",
   ageMax: "icp-age-max",
   minorsShare: "icp-minors-share",
   gender: "icp-gender-female",
 };
 
-const FIELD_ORDER: FieldKey[] = ["ageMin", "ageMax", "minorsShare", "gender"];
+const FIELD_ORDER: FieldKey[] = [
+  "name",
+  "ageMin",
+  "ageMax",
+  "minorsShare",
+  "gender",
+];
 
 /** Editing any of these state keys makes the field's error stale. */
 const FIELD_STATE_KEYS: Record<FieldKey, (keyof IcpFormState)[]> = {
+  name: ["name"],
   ageMin: ["ageMin", "ageMax"],
   ageMax: ["ageMin", "ageMax"],
   minorsShare: ["minorsShare"],
@@ -108,6 +121,7 @@ const FIELD_STATE_KEYS: Record<FieldKey, (keyof IcpFormState)[]> = {
 };
 
 const INITIAL_STATE: IcpFormState = {
+  name: "",
   ageMin: "",
   ageMax: "",
   minorsShare: "",
@@ -125,6 +139,46 @@ const INITIAL_STATE: IcpFormState = {
   platforms: [],
   discoveryChannels: [],
 };
+
+const numberText = (value: number | null | undefined) =>
+  value === null || value === undefined ? "" : String(value);
+
+/** Form state for a saved ICP; labels for the pickers come from lookups. */
+export function icpToFormState(
+  icp: IcpPublic,
+  languages: SelectedLanguage[],
+  occupations: SelectedIndustry[],
+): IcpFormState {
+  const split = icp.gender_split ?? {};
+  return {
+    name: icp.name ?? "",
+    ageMin: numberText(icp.age_min),
+    ageMax: numberText(icp.age_max),
+    minorsShare: numberText(icp.minors_share),
+    genderFemale: numberText(split.female),
+    genderMale: numberText(split.male),
+    genderOther: numberText(split.other),
+    languages,
+    occupations,
+    purchasingPower: icp.purchasing_power ?? "unknown",
+    payer: icp.payer ?? "unknown",
+    groupTypes: (icp.group_types ?? []).filter((item) => item !== "unknown"),
+    motivations: icp.motivations ?? [],
+    painPoints: icp.pain_points ?? [],
+    interests: icp.interests ?? [],
+    platforms: icp.platforms ?? [],
+    discoveryChannels: icp.discovery_channels ?? [],
+  };
+}
+
+function serialize(state: IcpFormState): string {
+  return JSON.stringify({
+    ...state,
+    name: state.name.trim(),
+    languages: state.languages.map((item) => item.code),
+    occupations: state.occupations.map((item) => item.code),
+  });
+}
 
 type ParsedNumber = { value: number | null; error?: string };
 
@@ -152,6 +206,12 @@ type BuildResult =
 
 function buildPayload(state: IcpFormState): BuildResult {
   const errors: FieldErrors = {};
+  const name = state.name.trim();
+  if (!name) {
+    errors.name = "Give this ICP a short name, e.g. “Weekend party-goers”.";
+  } else if (name.length > NAME_MAX_LENGTH) {
+    errors.name = `Keep it to ${NAME_MAX_LENGTH} characters or fewer.`;
+  }
 
   const ageMin = parseOptionalNumber(state.ageMin, {
     min: 0,
@@ -211,6 +271,7 @@ function buildPayload(state: IcpFormState): BuildResult {
   return {
     ok: true,
     payload: {
+      name,
       age_min: ageMin.value,
       age_max: ageMax.value,
       minors_share: minorsShare.value,
@@ -231,21 +292,38 @@ function buildPayload(state: IcpFormState): BuildResult {
 
 type IcpFormProps = {
   organizationName: string;
+  initialState?: IcpFormState;
+  mode?: "create" | "edit";
   isSaving: boolean;
+  submitLabel?: string;
   onSubmit: (payload: Omit<IcpCreate, "organization_id">) => Promise<unknown>;
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
 export function IcpForm({
   organizationName,
+  initialState = INITIAL_STATE,
+  mode = "create",
   isSaving,
+  submitLabel,
   onSubmit,
+  onDirtyChange,
 }: IcpFormProps) {
-  const [state, setState] = useState<IcpFormState>(INITIAL_STATE);
+  const [state, setState] = useState<IcpFormState>(initialState);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
+  const baseline = useMemo(() => serialize(initialState), [initialState]);
+  const isDirty = serialize(state) !== baseline;
+  const isEdit = mode === "edit";
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
   const update = (patch: Partial<IcpFormState>) => {
     setState((current) => ({ ...current, ...patch }));
+    setFormError(null);
     setErrors((current) => {
       const next = { ...current };
       for (const key of FIELD_ORDER) {
@@ -308,6 +386,24 @@ export function IcpForm({
           title="Audience"
           description="Who they are, demographically."
         >
+          <Field
+            label="ICP name"
+            htmlFor={FIELD_IDS.name}
+          >
+            <Input
+              id={FIELD_IDS.name}
+              maxLength={NAME_MAX_LENGTH}
+              placeholder="e.g. Weekend party-goers"
+              value={state.name}
+              onChange={(event) => update({ name: event.target.value })}
+              {...numberProps("name")}
+            />
+            <FieldError
+              id={`${FIELD_IDS.name}-error`}
+              message={errors.name}
+            />
+          </Field>
+
           <div className="grid gap-5 sm:grid-cols-2">
             <Field
               label="Minimum age"
@@ -592,12 +688,17 @@ export function IcpForm({
         </p>
       )}
 
-      <Button
-        type="submit"
-        disabled={isSaving}
-      >
-        {isSaving ? "Saving…" : "Save ICP"}
-      </Button>
+      <FormActions
+        isEdit={isEdit}
+        isDirty={isDirty}
+        isSaving={isSaving}
+        submitLabel={submitLabel ?? (isEdit ? "Save changes" : "Save ICP")}
+        onDiscard={() => {
+          setState(initialState);
+          setErrors({});
+          setFormError(null);
+        }}
+      />
     </form>
   );
 }
