@@ -26,6 +26,7 @@ dependencies = [
     "google-genai>=3.8.0",
     "boto3>=1.44.23",
     "httpx>=0.29.0",
+    "curl-cffi>=0.7",
 ]
 
 [dependency-groups]

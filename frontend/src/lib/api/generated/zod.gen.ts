@@ -105,6 +105,30 @@ export const zCountriesPublic = z.object({
 });
 
 /**
+ * CreatorUpdate
+ */
+export const zCreatorUpdate = z.object({
+    display_name: z.string().nullish(),
+    avatar_url: z.string().nullish(),
+    bio: z.string().nullish(),
+    external_url: z.string().nullish(),
+    is_verified: z.boolean().nullish(),
+    is_private: z.boolean().nullish(),
+    is_business_account: z.boolean().nullish(),
+    category_name: z.string().nullish(),
+    followers_count: z.int().nullish(),
+    following_count: z.int().nullish(),
+    posts_count: z.int().nullish(),
+    bio_links: z.array(z.record(z.string(), z.unknown())).nullish(),
+    business_address: z.record(z.string(), z.unknown()).nullish(),
+    contact_email: z.string().nullish(),
+    contact_phone: z.string().nullish(),
+    is_paid_ugc_suitable: z.boolean().nullish(),
+    raw_profile: z.record(z.string(), z.unknown()).nullish(),
+    last_fetched_at: z.iso.datetime().nullish()
+});
+
+/**
  * DeletionState
  */
 export const zDeletionState = z.enum([
@@ -388,6 +412,96 @@ export const zPlatform = z.enum([
 ]);
 
 /**
+ * CreatorCreate
+ */
+export const zCreatorCreate = z.object({
+    platform: zPlatform,
+    external_id: z.string(),
+    username: z.string(),
+    display_name: z.string().nullish(),
+    profile_url: z.string(),
+    avatar_url: z.string().nullish(),
+    bio: z.string().nullish(),
+    external_url: z.string().nullish(),
+    is_verified: z.boolean().optional().default(false),
+    is_private: z.boolean().optional().default(false),
+    is_business_account: z.boolean().nullish(),
+    category_name: z.string().nullish(),
+    followers_count: z.int().nullish(),
+    following_count: z.int().nullish(),
+    posts_count: z.int().nullish(),
+    bio_links: z.array(z.record(z.string(), z.unknown())).optional(),
+    business_address: z.record(z.string(), z.unknown()).nullish(),
+    contact_email: z.string().nullish(),
+    contact_phone: z.string().nullish(),
+    is_paid_ugc_suitable: z.boolean().nullish(),
+    organization_id: z.uuid(),
+    raw_profile: z.record(z.string(), z.unknown()).nullish(),
+    last_fetched_at: z.iso.datetime().nullish()
+});
+
+/**
+ * CreatorPublic
+ */
+export const zCreatorPublic = z.object({
+    platform: zPlatform,
+    external_id: z.string(),
+    username: z.string(),
+    display_name: z.string().nullish(),
+    profile_url: z.string(),
+    avatar_url: z.string().nullish(),
+    bio: z.string().nullish(),
+    external_url: z.string().nullish(),
+    is_verified: z.boolean().optional().default(false),
+    is_private: z.boolean().optional().default(false),
+    is_business_account: z.boolean().nullish(),
+    category_name: z.string().nullish(),
+    followers_count: z.int().nullish(),
+    following_count: z.int().nullish(),
+    posts_count: z.int().nullish(),
+    bio_links: z.array(z.record(z.string(), z.unknown())).optional(),
+    business_address: z.record(z.string(), z.unknown()).nullish(),
+    contact_email: z.string().nullish(),
+    contact_phone: z.string().nullish(),
+    is_paid_ugc_suitable: z.boolean().nullish(),
+    id: z.uuid(),
+    organization_id: z.uuid(),
+    raw_profile: z.record(z.string(), z.unknown()).nullish(),
+    last_fetched_at: z.iso.datetime().nullish(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * CreatorSearchResult
+ *
+ * One creator row returned by an external no-auth search endpoint.
+ */
+export const zCreatorSearchResult = z.object({
+    platform: zPlatform,
+    external_id: z.string(),
+    username: z.string(),
+    display_name: z.string().nullish(),
+    profile_url: z.string(),
+    avatar_url: z.string().nullish(),
+    is_verified: z.boolean().optional().default(false),
+    followers_count: z.int().nullish(),
+    bio: z.string().nullish(),
+    raw: z.record(z.string(), z.unknown()).nullish()
+});
+
+/**
+ * CreatorSearchResponse
+ *
+ * Aggregated results across both no-auth search endpoints.
+ */
+export const zCreatorSearchResponse = z.object({
+    query: z.string(),
+    instagram: z.array(zCreatorSearchResult),
+    tiktok: z.array(zCreatorSearchResult)
+});
+
+/**
  * PurchasingPower
  */
 export const zPurchasingPower = z.enum([
@@ -471,6 +585,21 @@ export const zIcpUpdate = z.object({
 });
 
 /**
+ * RawPayloadPublic
+ */
+export const zRawPayloadPublic = z.object({
+    id: z.uuid(),
+    source_id: z.uuid(),
+    request_params: z.record(z.string(), z.unknown()),
+    adapter_version: z.string(),
+    content_type: z.string(),
+    content_hash: z.string(),
+    excerpt: z.string().nullable(),
+    retrieved_at: z.iso.datetime(),
+    created_at: z.iso.datetime()
+});
+
+/**
  * SlangLevel
  */
 export const zSlangLevel = z.enum([
@@ -494,6 +623,78 @@ export const zBrandPublic = z.object({
     brand_guide_asset_id: z.uuid().nullable(),
     assets: z.array(zAssetPublic)
 });
+
+/**
+ * SourceFetchRequest
+ */
+export const zSourceFetchRequest = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * SourceRecordDetail
+ */
+export const zSourceRecordDetail = z.object({
+    id: z.uuid(),
+    source_type: z.string(),
+    url: z.string(),
+    external_key: z.string(),
+    title: z.string(),
+    publisher: z.string(),
+    language_tag: z.string(),
+    country_code: z.string().nullable(),
+    category: z.string().nullable(),
+    description: z.string().nullable(),
+    published_at: z.iso.datetime().nullable(),
+    retrieved_at: z.iso.datetime().nullable(),
+    content_hash: z.string().nullable(),
+    status: z.string(),
+    latest_payload_id: z.uuid().nullable(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime(),
+    latest_payload: zRawPayloadPublic.nullish()
+});
+
+/**
+ * SourceRecordPublic
+ */
+export const zSourceRecordPublic = z.object({
+    id: z.uuid(),
+    source_type: z.string(),
+    url: z.string(),
+    external_key: z.string(),
+    title: z.string(),
+    publisher: z.string(),
+    language_tag: z.string(),
+    country_code: z.string().nullable(),
+    category: z.string().nullable(),
+    description: z.string().nullable(),
+    published_at: z.iso.datetime().nullable(),
+    retrieved_at: z.iso.datetime().nullable(),
+    content_hash: z.string().nullable(),
+    status: z.string(),
+    latest_payload_id: z.uuid().nullable(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * SourceRecordsPublic
+ */
+export const zSourceRecordsPublic = z.object({
+    data: z.array(zSourceRecordPublic),
+    count: z.int()
+});
+
+/**
+ * SourceStatus
+ */
+export const zSourceStatus = z.enum([
+    'found',
+    'fetched',
+    'unavailable',
+    'failed'
+]);
 
 /**
  * UpdatePassword
@@ -560,6 +761,16 @@ export const zUserUpdateMe = z.object({
 export const zUsersPublic = z.object({
     data: z.array(zUserPublic),
     count: z.int()
+});
+
+/**
+ * WikipediaSearchRequest
+ */
+export const zWikipediaSearchRequest = z.object({
+    organization_id: z.uuid(),
+    query: z.string().min(1).max(255).regex(/.*\S.*/),
+    language_tag: z.string().min(2).max(8).optional().default('en'),
+    limit: z.int().gte(1).lte(10).optional().default(5)
 });
 
 export const zAssetsGetAssetPath = z.object({
@@ -741,6 +952,71 @@ export const zCountriesSearchCountriesQuery = z.object({
  */
 export const zCountriesSearchCountriesResponse = zCountriesPublic;
 
+export const zCreatorsListCreatorsQuery = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Response Creators-List Creators
+ *
+ * Successful Response
+ */
+export const zCreatorsListCreatorsResponse = z.array(zCreatorPublic);
+
+export const zCreatorsCreateCreatorBody = zCreatorCreate;
+
+/**
+ * Successful Response
+ */
+export const zCreatorsCreateCreatorResponse = zCreatorPublic;
+
+export const zCreatorsGetCreatorPath = z.object({
+    creator_id: z.uuid()
+});
+
+export const zCreatorsGetCreatorQuery = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCreatorsGetCreatorResponse = zCreatorPublic;
+
+export const zCreatorsUpdateCreatorBody = zCreatorUpdate;
+
+export const zCreatorsUpdateCreatorPath = z.object({
+    creator_id: z.uuid()
+});
+
+export const zCreatorsUpdateCreatorQuery = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCreatorsUpdateCreatorResponse = zCreatorPublic;
+
+export const zCreatorsSearchCreatorsQuery = z.object({
+    q: z.string().min(1)
+});
+
+/**
+ * Successful Response
+ */
+export const zCreatorsSearchCreatorsResponse = zCreatorSearchResponse;
+
+export const zCreatorsSearchAndSaveFirstQuery = z.object({
+    q: z.string().min(1),
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCreatorsSearchAndSaveFirstResponse = zCreatorPublic;
+
 export const zIndustriesReadIndustriesQuery = z.object({
     skip: z.int().gte(0).optional().default(0),
     limit: z.int().gte(1).lte(200).optional().default(100)
@@ -893,6 +1169,49 @@ export const zOrganizationProfilesCreateOrganizationProfilePath = z.object({
  * Successful Response
  */
 export const zOrganizationProfilesCreateOrganizationProfileResponse = zOrganizationProfilePublic;
+
+export const zResearchSearchWikipediaBody = zWikipediaSearchRequest;
+
+/**
+ * Successful Response
+ */
+export const zResearchSearchWikipediaResponse = zSourceRecordsPublic;
+
+export const zResearchFetchSourceBody = zSourceFetchRequest;
+
+export const zResearchFetchSourcePath = z.object({
+    source_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zResearchFetchSourceResponse = zSourceRecordDetail;
+
+export const zResearchListSourcesQuery = z.object({
+    organization_id: z.uuid(),
+    skip: z.int().gte(0).optional().default(0),
+    limit: z.int().gte(1).lte(100).optional().default(50),
+    status: zSourceStatus.nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zResearchListSourcesResponse = zSourceRecordsPublic;
+
+export const zResearchGetSourcePath = z.object({
+    source_id: z.uuid()
+});
+
+export const zResearchGetSourceQuery = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zResearchGetSourceResponse = zSourceRecordDetail;
 
 export const zOrganizationKnowledgeGetOrganizationKnowledgeStatusPath = z.object({
     organization_id: z.uuid()
