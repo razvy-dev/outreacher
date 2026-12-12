@@ -105,6 +105,84 @@ export const zBodyShortsCreateShort = z.object({
 });
 
 /**
+ * CalendarSignal
+ */
+export const zCalendarSignal = z.object({
+    signal_id: z.string().min(1).max(128),
+    signal_type: z.enum([
+        'sensitive_conflict',
+        'audience_likely_unavailable',
+        'potentially_favorable',
+        'unknown'
+    ]),
+    category: z.enum([
+        'religious_cultural_holiday',
+        'commemoration_mourning',
+        'school_holiday',
+        'public_vacation_period',
+        'unknown'
+    ]),
+    title: z.string().min(1).max(500),
+    start_date: z.iso.date().nullish(),
+    end_date: z.iso.date().nullish(),
+    country_code: z.string().length(2),
+    scope: z.enum([
+        'national',
+        'partial_country',
+        'unknown'
+    ]).optional().default('unknown'),
+    relevant_audience: z.string().max(255).optional().default('unknown'),
+    explanation: z.string().min(1).max(2000),
+    recommendation: z.enum([
+        'reschedule',
+        'adapt_tone',
+        'human_review',
+        'proceed_with_caution',
+        'unknown'
+    ]),
+    alternative_windows: z.array(z.string()).max(10).optional(),
+    confidence: z.enum([
+        'high',
+        'medium',
+        'low',
+        'unknown'
+    ]).optional().default('unknown'),
+    source_tier: z.enum([
+        'verified_org_rule',
+        'verified_official',
+        'secondary_reference',
+        'model_hypothesis'
+    ]).optional().default('verified_official'),
+    evidence_ids: z.array(z.string()).max(20).optional(),
+    source_urls: z.array(z.string()).max(20).optional(),
+    retrieved_at: z.iso.datetime().nullish(),
+    unknowns: z.array(z.string()).max(20).optional()
+});
+
+/**
+ * CalendarFitAssessment
+ */
+export const zCalendarFitAssessment = z.object({
+    schema_version: z.literal('1').optional().default('1'),
+    country_code: z.string().length(2),
+    event_format: z.string().max(64).optional().default('paid_ad_campaign'),
+    campaign_start_date: z.iso.date().nullish(),
+    campaign_end_date: z.iso.date().nullish(),
+    status: z.enum([
+        'clear',
+        'review_required',
+        'conflict_detected',
+        'unknown'
+    ]),
+    signals: z.array(zCalendarSignal).max(100).optional(),
+    alternative_windows: z.array(z.string()).max(10).optional(),
+    unknowns: z.array(z.string()).max(50).optional(),
+    warnings: z.array(z.string()).max(50).optional(),
+    prompt_id: z.string().max(128).nullish(),
+    prompt_hash: z.string().max(64).nullish()
+});
+
+/**
  * CampaignCountryGenerationStatus
  */
 export const zCampaignCountryGenerationStatus = z.enum([
@@ -204,54 +282,6 @@ export const zCampaignInputVersionPublic = z.object({
     objective: zCampaignObjective,
     asset_ids: z.array(z.uuid()).optional(),
     created_at: z.iso.datetime()
-});
-
-/**
- * CampaignShortGenerationPublic
- */
-export const zCampaignShortGenerationPublic = z.object({
-    id: z.uuid(),
-    source_short_id: z.uuid(),
-    country_code: z.string(),
-    status: zCampaignCountryGenerationStatus,
-    source_name: z.string(),
-    source_date: z.iso.datetime(),
-    localized_name: z.string().nullish(),
-    voiceover_text: z.string().nullish(),
-    rationale: z.string().nullish(),
-    video_asset_id: z.uuid().nullish(),
-    error_message: z.string().nullish(),
-    created_at: z.iso.datetime(),
-    updated_at: z.iso.datetime()
-});
-
-/**
- * CampaignCountryGenerationPublic
- */
-export const zCampaignCountryGenerationPublic = z.object({
-    id: z.uuid(),
-    campaign_id: z.uuid(),
-    country_code: z.string(),
-    status: zCampaignCountryGenerationStatus,
-    target_language_name: z.string().nullish(),
-    target_language_code: z.string().nullish(),
-    headline: z.string().nullish(),
-    body: z.string().nullish(),
-    call_to_action: z.string().nullish(),
-    rationale: z.string().nullish(),
-    video_asset_id: z.uuid().nullish(),
-    error_message: z.string().nullish(),
-    shorts: z.array(zCampaignShortGenerationPublic).optional(),
-    created_at: z.iso.datetime(),
-    updated_at: z.iso.datetime()
-});
-
-/**
- * CampaignCountryGenerationsPublic
- */
-export const zCampaignCountryGenerationsPublic = z.object({
-    data: z.array(zCampaignCountryGenerationPublic),
-    count: z.int()
 });
 
 /**
@@ -406,6 +436,115 @@ export const zCreatorUpdate = z.object({
 });
 
 /**
+ * CulturalRiskFinding
+ */
+export const zCulturalRiskFinding = z.object({
+    finding_id: z.string().min(1).max(128),
+    scope: z.enum([
+        'campaign_copy',
+        'short_transcript',
+        'short_voiceover',
+        'visual_frame_ocr'
+    ]),
+    short_id: z.uuid().nullish(),
+    category: z.enum([
+        'language_idiom',
+        'gesture_symbol',
+        'behavior_norm',
+        'visual_reference',
+        'religious_historical',
+        'translation_ambiguity'
+    ]),
+    severity: z.enum([
+        'critical',
+        'high',
+        'medium',
+        'low'
+    ]),
+    status: z.enum([
+        'confirmed_risk',
+        'needs_review',
+        'cleared',
+        'overridden'
+    ]),
+    target_excerpt: z.string().min(1).max(1000),
+    timestamp_ms: z.int().gte(0).nullish(),
+    context_classification: z.enum([
+        'literal_endorsement',
+        'historical_quote',
+        'negation',
+        'critical_discussion',
+        'educational',
+        'unclear'
+    ]).optional().default('unclear'),
+    country_code: z.string().length(2),
+    explanation: z.string().min(1).max(2000),
+    recommendation: z.enum([
+        'avoid',
+        'rephrase',
+        'human_review',
+        'no_known_risk'
+    ]),
+    suggested_alternative: z.string().max(1000).nullish(),
+    confidence: z.enum([
+        'high',
+        'medium',
+        'low',
+        'unknown'
+    ]).optional().default('unknown'),
+    source_tier: z.enum([
+        'verified_org_rule',
+        'verified_official',
+        'secondary_reference',
+        'model_hypothesis'
+    ]).optional().default('model_hypothesis'),
+    evidence_ids: z.array(z.string()).max(30).optional(),
+    source_urls: z.array(z.string()).max(20).optional(),
+    retrieved_at: z.iso.datetime().nullish(),
+    valid_until: z.iso.datetime().nullish(),
+    unknowns: z.array(z.string()).max(20).optional()
+});
+
+/**
+ * CulturalRiskAssessment
+ */
+export const zCulturalRiskAssessment = z.object({
+    schema_version: z.literal('1').optional().default('1'),
+    country_code: z.string().length(2),
+    status: z.enum([
+        'clear',
+        'review_required',
+        'blocked'
+    ]),
+    findings: z.array(zCulturalRiskFinding).max(100).optional(),
+    confirmed_prohibitions: z.array(z.string()).max(100).optional(),
+    unknowns: z.array(z.string()).max(50).optional(),
+    warnings: z.array(z.string()).max(50).optional(),
+    prompt_id: z.string().max(128).nullish(),
+    prompt_hash: z.string().max(64).nullish()
+});
+
+/**
+ * CampaignShortGenerationPublic
+ */
+export const zCampaignShortGenerationPublic = z.object({
+    id: z.uuid(),
+    source_short_id: z.uuid(),
+    country_code: z.string(),
+    status: zCampaignCountryGenerationStatus,
+    source_name: z.string(),
+    source_date: z.iso.datetime(),
+    localized_name: z.string().nullish(),
+    voiceover_text: z.string().nullish(),
+    rationale: z.string().nullish(),
+    video_asset_id: z.uuid().nullish(),
+    error_message: z.string().nullish(),
+    cultural_risk: zCulturalRiskAssessment.nullish(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime()
+});
+
+/**
  * DeletionState
  */
 export const zDeletionState = z.enum([
@@ -466,6 +605,79 @@ export const zGroupType = z.enum([
     'other',
     'unknown'
 ]);
+
+/**
+ * GuardrailReviewDecision
+ */
+export const zGuardrailReviewDecision = z.object({
+    approval_id: z.uuid(),
+    artifact_id: z.uuid(),
+    artifact_hash: z.string().length(64),
+    gate: z.string().min(1).max(32),
+    decision: z.enum([
+        'approved',
+        'overridden',
+        'rejected'
+    ]),
+    decided_by_user_id: z.uuid(),
+    rationale: z.string().nullish(),
+    created_at: z.iso.datetime()
+});
+
+/**
+ * CampaignCountryGenerationPublic
+ */
+export const zCampaignCountryGenerationPublic = z.object({
+    id: z.uuid(),
+    campaign_id: z.uuid(),
+    country_code: z.string(),
+    status: zCampaignCountryGenerationStatus,
+    target_language_name: z.string().nullish(),
+    target_language_code: z.string().nullish(),
+    headline: z.string().nullish(),
+    body: z.string().nullish(),
+    call_to_action: z.string().nullish(),
+    rationale: z.string().nullish(),
+    video_asset_id: z.uuid().nullish(),
+    error_message: z.string().nullish(),
+    guardrail_status: z.enum([
+        'clear',
+        'review_required',
+        'blocked',
+        'unknown'
+    ]).optional().default('unknown'),
+    guardrail_artifact_id: z.uuid().nullish(),
+    guardrail_artifact_hash: z.string().nullish(),
+    cultural_risk: zCulturalRiskAssessment.nullish(),
+    calendar_fit: zCalendarFitAssessment.nullish(),
+    guardrail_approvals: z.array(zGuardrailReviewDecision).optional(),
+    shorts: z.array(zCampaignShortGenerationPublic).optional(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * CampaignCountryGenerationsPublic
+ */
+export const zCampaignCountryGenerationsPublic = z.object({
+    data: z.array(zCampaignCountryGenerationPublic),
+    count: z.int()
+});
+
+/**
+ * GuardrailReviewRequest
+ */
+export const zGuardrailReviewRequest = z.object({
+    artifact_id: z.uuid(),
+    artifact_hash: z.string().length(64),
+    gate: z.enum(['cultural_guardrail', 'calendar_guardrail']),
+    decision: z.enum([
+        'approved',
+        'overridden',
+        'rejected'
+    ]),
+    rationale: z.string().max(2000).nullish()
+});
 
 /**
  * IndustryPublic
@@ -1492,6 +1704,18 @@ export const zCampaignsGetCampaignInternationalizationResultsPath = z.object({
  * Successful Response
  */
 export const zCampaignsGetCampaignInternationalizationResultsResponse = zCampaignCountryGenerationsPublic;
+
+export const zCampaignsReviewCountryGuardrailsBody = zGuardrailReviewRequest;
+
+export const zCampaignsReviewCountryGuardrailsPath = z.object({
+    campaign_id: z.uuid(),
+    country_code: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignsReviewCountryGuardrailsResponse = zGuardrailReviewDecision;
 
 /**
  * Successful Response

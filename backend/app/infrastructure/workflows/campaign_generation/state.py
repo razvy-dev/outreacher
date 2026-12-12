@@ -6,6 +6,11 @@ from app.modules.campaign_internationalization.generation_schemas import (
     LocalizedCampaignDraft,
     LocalizedShortDraft,
 )
+from app.modules.cultural_guardrails.schemas import (
+    CalendarFitAssessment,
+    CulturalRiskAssessment,
+    GuardrailBundle,
+)
 
 
 class CampaignGenerationState(TypedDict, total=False):
@@ -19,3 +24,8 @@ class CampaignGenerationState(TypedDict, total=False):
     campaign_draft: LocalizedCampaignDraft
     short_drafts: dict[UUID, LocalizedShortDraft]
     failed_short_errors: dict[UUID, str]
+    cultural_assessment: CulturalRiskAssessment
+    calendar_assessment: CalendarFitAssessment
+    guardrail_bundle: GuardrailBundle
+    short_cultural_assessments: dict[UUID, CulturalRiskAssessment]
+    blocked_short_ids: list[UUID]

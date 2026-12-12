@@ -245,6 +245,138 @@ export type BrandPublic = {
 };
 
 /**
+ * CalendarFitAssessment
+ */
+export type CalendarFitAssessment = {
+    /**
+     * Schema Version
+     */
+    schema_version?: '1';
+    /**
+     * Country Code
+     */
+    country_code: string;
+    /**
+     * Event Format
+     */
+    event_format?: string;
+    /**
+     * Campaign Start Date
+     */
+    campaign_start_date?: string | null;
+    /**
+     * Campaign End Date
+     */
+    campaign_end_date?: string | null;
+    /**
+     * Status
+     */
+    status: 'clear' | 'review_required' | 'conflict_detected' | 'unknown';
+    /**
+     * Signals
+     */
+    signals?: Array<CalendarSignal>;
+    /**
+     * Alternative Windows
+     */
+    alternative_windows?: Array<string>;
+    /**
+     * Unknowns
+     */
+    unknowns?: Array<string>;
+    /**
+     * Warnings
+     */
+    warnings?: Array<string>;
+    /**
+     * Prompt Id
+     */
+    prompt_id?: string | null;
+    /**
+     * Prompt Hash
+     */
+    prompt_hash?: string | null;
+};
+
+/**
+ * CalendarSignal
+ */
+export type CalendarSignal = {
+    /**
+     * Signal Id
+     */
+    signal_id: string;
+    /**
+     * Signal Type
+     */
+    signal_type: 'sensitive_conflict' | 'audience_likely_unavailable' | 'potentially_favorable' | 'unknown';
+    /**
+     * Category
+     */
+    category: 'religious_cultural_holiday' | 'commemoration_mourning' | 'school_holiday' | 'public_vacation_period' | 'unknown';
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Start Date
+     */
+    start_date?: string | null;
+    /**
+     * End Date
+     */
+    end_date?: string | null;
+    /**
+     * Country Code
+     */
+    country_code: string;
+    /**
+     * Scope
+     */
+    scope?: 'national' | 'partial_country' | 'unknown';
+    /**
+     * Relevant Audience
+     */
+    relevant_audience?: string;
+    /**
+     * Explanation
+     */
+    explanation: string;
+    /**
+     * Recommendation
+     */
+    recommendation: 'reschedule' | 'adapt_tone' | 'human_review' | 'proceed_with_caution' | 'unknown';
+    /**
+     * Alternative Windows
+     */
+    alternative_windows?: Array<string>;
+    /**
+     * Confidence
+     */
+    confidence?: 'high' | 'medium' | 'low' | 'unknown';
+    /**
+     * Source Tier
+     */
+    source_tier?: 'verified_org_rule' | 'verified_official' | 'secondary_reference' | 'model_hypothesis';
+    /**
+     * Evidence Ids
+     */
+    evidence_ids?: Array<string>;
+    /**
+     * Source Urls
+     */
+    source_urls?: Array<string>;
+    /**
+     * Retrieved At
+     */
+    retrieved_at?: string | null;
+    /**
+     * Unknowns
+     */
+    unknowns?: Array<string>;
+};
+
+/**
  * CampaignCountryGenerationPublic
  */
 export type CampaignCountryGenerationPublic = {
@@ -293,6 +425,24 @@ export type CampaignCountryGenerationPublic = {
      * Error Message
      */
     error_message?: string | null;
+    /**
+     * Guardrail Status
+     */
+    guardrail_status?: 'clear' | 'review_required' | 'blocked' | 'unknown';
+    /**
+     * Guardrail Artifact Id
+     */
+    guardrail_artifact_id?: string | null;
+    /**
+     * Guardrail Artifact Hash
+     */
+    guardrail_artifact_hash?: string | null;
+    cultural_risk?: CulturalRiskAssessment | null;
+    calendar_fit?: CalendarFitAssessment | null;
+    /**
+     * Guardrail Approvals
+     */
+    guardrail_approvals?: Array<GuardrailReviewDecision>;
     /**
      * Shorts
      */
@@ -634,6 +784,7 @@ export type CampaignShortGenerationPublic = {
      * Error Message
      */
     error_message?: string | null;
+    cultural_risk?: CulturalRiskAssessment | null;
     /**
      * Created At
      */
@@ -1297,6 +1448,134 @@ export type CreatorUpdate = {
 };
 
 /**
+ * CulturalRiskAssessment
+ */
+export type CulturalRiskAssessment = {
+    /**
+     * Schema Version
+     */
+    schema_version?: '1';
+    /**
+     * Country Code
+     */
+    country_code: string;
+    /**
+     * Status
+     */
+    status: 'clear' | 'review_required' | 'blocked';
+    /**
+     * Findings
+     */
+    findings?: Array<CulturalRiskFinding>;
+    /**
+     * Confirmed Prohibitions
+     */
+    confirmed_prohibitions?: Array<string>;
+    /**
+     * Unknowns
+     */
+    unknowns?: Array<string>;
+    /**
+     * Warnings
+     */
+    warnings?: Array<string>;
+    /**
+     * Prompt Id
+     */
+    prompt_id?: string | null;
+    /**
+     * Prompt Hash
+     */
+    prompt_hash?: string | null;
+};
+
+/**
+ * CulturalRiskFinding
+ */
+export type CulturalRiskFinding = {
+    /**
+     * Finding Id
+     */
+    finding_id: string;
+    /**
+     * Scope
+     */
+    scope: 'campaign_copy' | 'short_transcript' | 'short_voiceover' | 'visual_frame_ocr';
+    /**
+     * Short Id
+     */
+    short_id?: string | null;
+    /**
+     * Category
+     */
+    category: 'language_idiom' | 'gesture_symbol' | 'behavior_norm' | 'visual_reference' | 'religious_historical' | 'translation_ambiguity';
+    /**
+     * Severity
+     */
+    severity: 'critical' | 'high' | 'medium' | 'low';
+    /**
+     * Status
+     */
+    status: 'confirmed_risk' | 'needs_review' | 'cleared' | 'overridden';
+    /**
+     * Target Excerpt
+     */
+    target_excerpt: string;
+    /**
+     * Timestamp Ms
+     */
+    timestamp_ms?: number | null;
+    /**
+     * Context Classification
+     */
+    context_classification?: 'literal_endorsement' | 'historical_quote' | 'negation' | 'critical_discussion' | 'educational' | 'unclear';
+    /**
+     * Country Code
+     */
+    country_code: string;
+    /**
+     * Explanation
+     */
+    explanation: string;
+    /**
+     * Recommendation
+     */
+    recommendation: 'avoid' | 'rephrase' | 'human_review' | 'no_known_risk';
+    /**
+     * Suggested Alternative
+     */
+    suggested_alternative?: string | null;
+    /**
+     * Confidence
+     */
+    confidence?: 'high' | 'medium' | 'low' | 'unknown';
+    /**
+     * Source Tier
+     */
+    source_tier?: 'verified_org_rule' | 'verified_official' | 'secondary_reference' | 'model_hypothesis';
+    /**
+     * Evidence Ids
+     */
+    evidence_ids?: Array<string>;
+    /**
+     * Source Urls
+     */
+    source_urls?: Array<string>;
+    /**
+     * Retrieved At
+     */
+    retrieved_at?: string | null;
+    /**
+     * Valid Until
+     */
+    valid_until?: string | null;
+    /**
+     * Unknowns
+     */
+    unknowns?: Array<string>;
+};
+
+/**
  * DeletionState
  */
 export type DeletionState = 'active' | 'deletion_requested' | 'purging' | 'deleted';
@@ -1368,6 +1647,70 @@ export type ErrorResponse = {
  * GroupType
  */
 export type GroupType = 'friends' | 'couple' | 'family' | 'solo' | 'other' | 'unknown';
+
+/**
+ * GuardrailReviewDecision
+ */
+export type GuardrailReviewDecision = {
+    /**
+     * Approval Id
+     */
+    approval_id: string;
+    /**
+     * Artifact Id
+     */
+    artifact_id: string;
+    /**
+     * Artifact Hash
+     */
+    artifact_hash: string;
+    /**
+     * Gate
+     */
+    gate: string;
+    /**
+     * Decision
+     */
+    decision: 'approved' | 'overridden' | 'rejected';
+    /**
+     * Decided By User Id
+     */
+    decided_by_user_id: string;
+    /**
+     * Rationale
+     */
+    rationale?: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * GuardrailReviewRequest
+ */
+export type GuardrailReviewRequest = {
+    /**
+     * Artifact Id
+     */
+    artifact_id: string;
+    /**
+     * Artifact Hash
+     */
+    artifact_hash: string;
+    /**
+     * Gate
+     */
+    gate: 'cultural_guardrail' | 'calendar_guardrail';
+    /**
+     * Decision
+     */
+    decision: 'approved' | 'overridden' | 'rejected';
+    /**
+     * Rationale
+     */
+    rationale?: string | null;
+};
 
 /**
  * ICPCreate
@@ -4210,6 +4553,80 @@ export type CampaignsGetCampaignInternationalizationResultsResponses = {
 };
 
 export type CampaignsGetCampaignInternationalizationResultsResponse = CampaignsGetCampaignInternationalizationResultsResponses[keyof CampaignsGetCampaignInternationalizationResultsResponses];
+
+export type CampaignsReviewCountryGuardrailsData = {
+    body: GuardrailReviewRequest;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+        /**
+         * Country Code
+         */
+        country_code: string;
+    };
+    query?: never;
+    url: '/api/v1/campaign-internationalizations/{campaign_id}/countries/{country_code}/guardrails/review';
+};
+
+export type CampaignsReviewCountryGuardrailsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CampaignsReviewCountryGuardrailsError = CampaignsReviewCountryGuardrailsErrors[keyof CampaignsReviewCountryGuardrailsErrors];
+
+export type CampaignsReviewCountryGuardrailsResponses = {
+    /**
+     * Successful Response
+     */
+    200: GuardrailReviewDecision;
+};
+
+export type CampaignsReviewCountryGuardrailsResponse = CampaignsReviewCountryGuardrailsResponses[keyof CampaignsReviewCountryGuardrailsResponses];
 
 export type ChatListChatThreadsData = {
     body?: never;

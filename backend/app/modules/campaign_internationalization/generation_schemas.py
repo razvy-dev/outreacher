@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from app.modules.campaign_internationalization.models import (
     CampaignCountryGenerationStatus,
 )
+from app.modules.cultural_guardrails.schemas import AudienceSnapshot
 
 
 class LocalizedCampaignDraft(BaseModel):
@@ -51,3 +52,8 @@ class CountryGenerationInput(BaseModel):
     shorts: list[CountryShortInput]
     generation_id: UUID
     saved_draft: LocalizedCampaignDraft | None = None
+    campaign_start_date: date | None = None
+    campaign_end_date: date | None = None
+    event_format: str = "paid_ad_campaign"
+    audience: AudienceSnapshot | None = None
+    org_prohibited_terms: list[str] = Field(default_factory=list)

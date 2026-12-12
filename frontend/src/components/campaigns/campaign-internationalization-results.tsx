@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/buttons/button";
 import { CampaignCalendar } from "@/components/campaigns/campaign-calendar";
+import { CampaignGuardrailsPanel } from "@/components/campaigns/campaign-guardrails-panel";
 import { Notice } from "@/components/setup/setup-ui";
 import {
   useCampaignInternationalizationResults,
@@ -276,6 +277,10 @@ export function CampaignInternationalizationResults({
                   </div>
                 </details>
               )}
+              <CampaignGuardrailsPanel
+                campaignId={campaignId}
+                countryResult={selectedCountry}
+              />
               <CampaignCalendar
                 campaignId={campaign.data.source_campaign_id}
                 name={campaign.data.name}
