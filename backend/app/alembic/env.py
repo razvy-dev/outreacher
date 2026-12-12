@@ -53,13 +53,13 @@ from app.modules.organization.models import (  # noqa: E402, F401
     Organization,
     OrganizationLanguage,
 )
-from app.modules.organization_profile.models import (  # noqa: E402, F401
-    OrganizationProfile,
-    OrganizationProfileMarket,
-)
 from app.modules.organization_knowledge.models import (  # noqa: E402, F401
     OrganizationKnowledgeIndex,
     OrganizationKnowledgePassage,
+)
+from app.modules.organization_profile.models import (  # noqa: E402, F401
+    OrganizationProfile,
+    OrganizationProfileMarket,
 )
 from app.modules.product.models import Product, ProductPriceTier  # noqa: E402, F401
 from app.modules.research.models import RawPayload, SourceRecord  # noqa: E402, F401

@@ -699,8 +699,7 @@ class OrganizationKnowledgeService:
                         "event_start": product.event_start,
                         "event_end": product.event_end,
                         "venue": product.venue,
-                        "venue_latitude": product.venue_latitude,
-                        "venue_longitude": product.venue_longitude,
+                        "venue_address": product.venue_address,
                         "price_tiers": [
                             {
                                 "start_date": tier.start_date,
