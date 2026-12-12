@@ -59,6 +59,24 @@ export type AssetPublic = {
 };
 
 /**
+ * AssetReference
+ */
+export type AssetReference = {
+    /**
+     * Asset Id
+     */
+    asset_id: string;
+    /**
+     * Checksum
+     */
+    checksum: string;
+    /**
+     * Mime
+     */
+    mime: string;
+};
+
+/**
  * AssetURLPublic
  */
 export type AssetUrlPublic = {
@@ -75,6 +93,11 @@ export type AssetUrlPublic = {
      */
     expires_in: number;
 };
+
+/**
+ * AttemptStatus
+ */
+export type AttemptStatus = 'running' | 'succeeded' | 'failed' | 'skipped';
 
 /**
  * Body_assets-upload_asset
@@ -686,6 +709,318 @@ export type CampaignUpdate = {
      * End Date
      */
     end_date?: string | null;
+};
+
+/**
+ * CampaignWorkflowApprovalCreate
+ */
+export type CampaignWorkflowApprovalCreate = {
+    /**
+     * Artifact Id
+     */
+    artifact_id: string;
+    /**
+     * Artifact Hash
+     */
+    artifact_hash: string;
+    /**
+     * Gate
+     */
+    gate: 'strategy' | 'final_output';
+    /**
+     * Decision
+     */
+    decision: 'approved' | 'rejected';
+    /**
+     * Rationale
+     */
+    rationale?: string | null;
+};
+
+/**
+ * CampaignWorkflowApprovalPublic
+ */
+export type CampaignWorkflowApprovalPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Gate
+     */
+    gate: string;
+    /**
+     * Decision
+     */
+    decision: string;
+    /**
+     * Artifact Id
+     */
+    artifact_id: string;
+    /**
+     * Artifact Hash
+     */
+    artifact_hash: string;
+    /**
+     * Decided By User Id
+     */
+    decided_by_user_id: string;
+    /**
+     * Rationale
+     */
+    rationale: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * CampaignWorkflowArtifactPublic
+ */
+export type CampaignWorkflowArtifactPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Node Id
+     */
+    node_id: string;
+    /**
+     * Schema Version
+     */
+    schema_version: string;
+    /**
+     * Input Hash
+     */
+    input_hash: string;
+    /**
+     * Output Hash
+     */
+    output_hash: string;
+    /**
+     * Payload
+     */
+    payload: {
+        [key: string]: unknown;
+    };
+    /**
+     * Asset Refs
+     */
+    asset_refs: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * Claims Refs
+     */
+    claims_refs: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * Evidence Refs
+     */
+    evidence_refs: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * CampaignWorkflowAttemptPublic
+ */
+export type CampaignWorkflowAttemptPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Node Id
+     */
+    node_id: string;
+    /**
+     * Attempt
+     */
+    attempt: number;
+    status: AttemptStatus;
+    /**
+     * Input Hash
+     */
+    input_hash: string;
+    /**
+     * Output Hash
+     */
+    output_hash: string | null;
+    /**
+     * Input Artifact Ids
+     */
+    input_artifact_ids: Array<string>;
+    /**
+     * Output Artifact Ids
+     */
+    output_artifact_ids: Array<string>;
+    /**
+     * Provider
+     */
+    provider: string | null;
+    /**
+     * Model Version
+     */
+    model_version: string | null;
+    /**
+     * Service Version
+     */
+    service_version: string | null;
+    /**
+     * Prompt Id
+     */
+    prompt_id: string | null;
+    /**
+     * Prompt Hash
+     */
+    prompt_hash: string | null;
+    /**
+     * Usage
+     */
+    usage: {
+        [key: string]: unknown;
+    };
+    error: WorkflowSafeError | null;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Elapsed Ms
+     */
+    elapsed_ms: number | null;
+};
+
+/**
+ * CampaignWorkflowRunDetail
+ */
+export type CampaignWorkflowRunDetail = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Generation Id
+     */
+    generation_id: string;
+    /**
+     * Country Code
+     */
+    country_code: string;
+    status: WorkflowStatus;
+    /**
+     * Config Version
+     */
+    config_version: string;
+    /**
+     * Pending Gates
+     */
+    pending_gates: Array<WorkflowPendingGatePublic>;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Attempts
+     */
+    attempts: Array<CampaignWorkflowAttemptPublic>;
+    /**
+     * Artifacts
+     */
+    artifacts: Array<CampaignWorkflowArtifactPublic>;
+    /**
+     * Approvals
+     */
+    approvals: Array<CampaignWorkflowApprovalPublic>;
+};
+
+/**
+ * CampaignWorkflowRunSummary
+ */
+export type CampaignWorkflowRunSummary = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Generation Id
+     */
+    generation_id: string;
+    /**
+     * Country Code
+     */
+    country_code: string;
+    status: WorkflowStatus;
+    /**
+     * Config Version
+     */
+    config_version: string;
+    /**
+     * Pending Gates
+     */
+    pending_gates: Array<WorkflowPendingGatePublic>;
+    /**
+     * Started At
+     */
+    started_at: string;
+    /**
+     * Finished At
+     */
+    finished_at: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * CampaignWorkflowRunsPublic
+ */
+export type CampaignWorkflowRunsPublic = {
+    /**
+     * Data
+     */
+    data: Array<CampaignWorkflowRunSummary>;
+    /**
+     * Count
+     */
+    count: number;
 };
 
 /**
@@ -1362,6 +1697,275 @@ export type ErrorResponse = {
      * Details
      */
     details?: Array<ErrorDetail>;
+};
+
+/**
+ * ExportApproval
+ */
+export type ExportApproval = {
+    /**
+     * Approval Id
+     */
+    approval_id: string;
+    /**
+     * Artifact Id
+     */
+    artifact_id: string;
+    /**
+     * Gate
+     */
+    gate: string;
+    /**
+     * Decision
+     */
+    decision: string;
+    /**
+     * Artifact Hash
+     */
+    artifact_hash: string;
+    /**
+     * Decided By User Id
+     */
+    decided_by_user_id: string;
+    /**
+     * Decided At
+     */
+    decided_at: string;
+};
+
+/**
+ * ExportArtifactRef
+ */
+export type ExportArtifactRef = {
+    /**
+     * Artifact Id
+     */
+    artifact_id: string;
+    /**
+     * Node Id
+     */
+    node_id: string;
+    /**
+     * Schema Version
+     */
+    schema_version: string;
+    /**
+     * Input Hash
+     */
+    input_hash: string;
+    /**
+     * Output Hash
+     */
+    output_hash: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * ExportAttemptSummary
+ */
+export type ExportAttemptSummary = {
+    /**
+     * Node Id
+     */
+    node_id: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Attempts
+     */
+    attempts: number;
+    /**
+     * Error Code
+     */
+    error_code?: string | null;
+};
+
+/**
+ * ExportEvidenceRef
+ */
+export type ExportEvidenceRef = {
+    /**
+     * Artifact Id
+     */
+    artifact_id: string;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Reference Id
+     */
+    reference_id: string;
+    /**
+     * Content Hash
+     */
+    content_hash?: string | null;
+};
+
+/**
+ * ExportFinalOutput
+ */
+export type ExportFinalOutput = {
+    /**
+     * Artifact Id
+     */
+    artifact_id: string;
+    /**
+     * Node Id
+     */
+    node_id: string;
+    /**
+     * Output Hash
+     */
+    output_hash: string;
+    /**
+     * Approval Id
+     */
+    approval_id: string;
+};
+
+/**
+ * ExportManifest
+ */
+export type ExportManifest = {
+    /**
+     * Schema Version
+     */
+    schema_version?: 'n26.export.v1';
+    run: ExportRunInfo;
+    /**
+     * Generated At
+     *
+     * Stored final-approval timestamp (UTC).
+     */
+    generated_at: string;
+    final_output: ExportFinalOutput;
+    video: ExportVideo;
+    /**
+     * Artifacts
+     */
+    artifacts: Array<ExportArtifactRef>;
+    /**
+     * Approvals
+     */
+    approvals: Array<ExportApproval>;
+    /**
+     * Attempts
+     */
+    attempts: Array<ExportAttemptSummary>;
+    /**
+     * Evidence
+     */
+    evidence: Array<ExportEvidenceRef>;
+    /**
+     * Unknowns
+     */
+    unknowns: Array<string>;
+    /**
+     * Warnings
+     */
+    warnings: Array<string>;
+    /**
+     * Sections
+     */
+    sections: {
+        [key: string]: ExportSection;
+    };
+};
+
+/**
+ * ExportResponse
+ *
+ * HTTP wrapper; the signed URL is volatile and deliberately outside the manifest.
+ */
+export type ExportResponse = {
+    manifest: ExportManifest;
+    /**
+     * Manifest Sha256
+     */
+    manifest_sha256: string;
+    /**
+     * Report Html Available
+     */
+    report_html_available?: boolean;
+    /**
+     * Video Download Url
+     */
+    video_download_url?: string | null;
+};
+
+/**
+ * ExportRunInfo
+ */
+export type ExportRunInfo = {
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Generation Id
+     */
+    generation_id: string;
+    /**
+     * Country Code
+     */
+    country_code: string;
+    /**
+     * Snapshot Input Hash
+     */
+    snapshot_input_hash: string;
+    /**
+     * Config Version
+     */
+    config_version: string;
+};
+
+/**
+ * ExportSection
+ *
+ * A roadmap report section; `unavailable` when no stored artifact backs it.
+ */
+export type ExportSection = {
+    /**
+     * Status
+     */
+    status: 'available' | 'unavailable';
+    /**
+     * Node Id
+     */
+    node_id?: string | null;
+    /**
+     * Artifact Id
+     */
+    artifact_id?: string | null;
+    /**
+     * Output Hash
+     */
+    output_hash?: string | null;
+};
+
+/**
+ * ExportVideo
+ */
+export type ExportVideo = {
+    /**
+     * Status
+     */
+    status: 'available' | 'unavailable';
+    asset?: AssetReference | null;
 };
 
 /**
@@ -2968,6 +3572,53 @@ export type WikipediaSearchRequest = {
     limit?: number;
 };
 
+/**
+ * WorkflowPendingGatePublic
+ *
+ * A gate whose current artifact version has no approval for its exact hash.
+ */
+export type WorkflowPendingGatePublic = {
+    /**
+     * Gate
+     */
+    gate: 'strategy' | 'final_output';
+    /**
+     * Node Id
+     */
+    node_id: string;
+    /**
+     * Artifact Id
+     */
+    artifact_id: string;
+    /**
+     * Artifact Hash
+     */
+    artifact_hash: string;
+    /**
+     * Latest Decision
+     */
+    latest_decision?: 'approved' | 'rejected' | null;
+};
+
+/**
+ * WorkflowSafeError
+ */
+export type WorkflowSafeError = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Message
+     */
+    message: string;
+};
+
+/**
+ * WorkflowStatus
+ */
+export type WorkflowStatus = 'running' | 'paused' | 'succeeded' | 'failed' | 'cancelled';
+
 export type AssetsGetAssetData = {
     body?: never;
     path: {
@@ -4210,6 +4861,356 @@ export type CampaignsGetCampaignInternationalizationResultsResponses = {
 };
 
 export type CampaignsGetCampaignInternationalizationResultsResponse = CampaignsGetCampaignInternationalizationResultsResponses[keyof CampaignsGetCampaignInternationalizationResultsResponses];
+
+export type CampaignWorkflowListCampaignWorkflowRunsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    url: '/api/v1/campaign-workflow-runs/';
+};
+
+export type CampaignWorkflowListCampaignWorkflowRunsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CampaignWorkflowListCampaignWorkflowRunsError = CampaignWorkflowListCampaignWorkflowRunsErrors[keyof CampaignWorkflowListCampaignWorkflowRunsErrors];
+
+export type CampaignWorkflowListCampaignWorkflowRunsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CampaignWorkflowRunsPublic;
+};
+
+export type CampaignWorkflowListCampaignWorkflowRunsResponse = CampaignWorkflowListCampaignWorkflowRunsResponses[keyof CampaignWorkflowListCampaignWorkflowRunsResponses];
+
+export type CampaignWorkflowGetCampaignWorkflowRunData = {
+    body?: never;
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/campaign-workflow-runs/{run_id}';
+};
+
+export type CampaignWorkflowGetCampaignWorkflowRunErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CampaignWorkflowGetCampaignWorkflowRunError = CampaignWorkflowGetCampaignWorkflowRunErrors[keyof CampaignWorkflowGetCampaignWorkflowRunErrors];
+
+export type CampaignWorkflowGetCampaignWorkflowRunResponses = {
+    /**
+     * Successful Response
+     */
+    200: CampaignWorkflowRunDetail;
+};
+
+export type CampaignWorkflowGetCampaignWorkflowRunResponse = CampaignWorkflowGetCampaignWorkflowRunResponses[keyof CampaignWorkflowGetCampaignWorkflowRunResponses];
+
+export type CampaignWorkflowCreateCampaignWorkflowApprovalData = {
+    body: CampaignWorkflowApprovalCreate;
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/campaign-workflow-runs/{run_id}/approvals';
+};
+
+export type CampaignWorkflowCreateCampaignWorkflowApprovalErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CampaignWorkflowCreateCampaignWorkflowApprovalError = CampaignWorkflowCreateCampaignWorkflowApprovalErrors[keyof CampaignWorkflowCreateCampaignWorkflowApprovalErrors];
+
+export type CampaignWorkflowCreateCampaignWorkflowApprovalResponses = {
+    /**
+     * Successful Response
+     */
+    201: CampaignWorkflowApprovalPublic;
+};
+
+export type CampaignWorkflowCreateCampaignWorkflowApprovalResponse = CampaignWorkflowCreateCampaignWorkflowApprovalResponses[keyof CampaignWorkflowCreateCampaignWorkflowApprovalResponses];
+
+export type CampaignWorkflowGetCampaignWorkflowExportData = {
+    body?: never;
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/campaign-workflow-runs/{run_id}/export';
+};
+
+export type CampaignWorkflowGetCampaignWorkflowExportErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CampaignWorkflowGetCampaignWorkflowExportError = CampaignWorkflowGetCampaignWorkflowExportErrors[keyof CampaignWorkflowGetCampaignWorkflowExportErrors];
+
+export type CampaignWorkflowGetCampaignWorkflowExportResponses = {
+    /**
+     * Successful Response
+     */
+    200: ExportResponse;
+};
+
+export type CampaignWorkflowGetCampaignWorkflowExportResponse = CampaignWorkflowGetCampaignWorkflowExportResponses[keyof CampaignWorkflowGetCampaignWorkflowExportResponses];
+
+export type CampaignWorkflowGetCampaignWorkflowExportReportData = {
+    body?: never;
+    path: {
+        /**
+         * Run Id
+         */
+        run_id: string;
+    };
+    query?: never;
+    url: '/api/v1/campaign-workflow-runs/{run_id}/export/report.html';
+};
+
+export type CampaignWorkflowGetCampaignWorkflowExportReportErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CampaignWorkflowGetCampaignWorkflowExportReportError = CampaignWorkflowGetCampaignWorkflowExportReportErrors[keyof CampaignWorkflowGetCampaignWorkflowExportReportErrors];
+
+export type CampaignWorkflowGetCampaignWorkflowExportReportResponses = {
+    /**
+     * Successful Response
+     */
+    200: string;
+};
+
+export type CampaignWorkflowGetCampaignWorkflowExportReportResponse = CampaignWorkflowGetCampaignWorkflowExportReportResponses[keyof CampaignWorkflowGetCampaignWorkflowExportReportResponses];
 
 export type ChatListChatThreadsData = {
     body?: never;

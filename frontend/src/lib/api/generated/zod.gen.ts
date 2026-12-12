@@ -44,6 +44,15 @@ export const zAssetPublic = z.object({
 });
 
 /**
+ * AssetReference
+ */
+export const zAssetReference = z.object({
+    asset_id: z.uuid(),
+    checksum: z.string().min(1).max(128),
+    mime: z.string().min(1).max(255)
+});
+
+/**
  * AssetURLPublic
  */
 export const zAssetUrlPublic = z.object({
@@ -51,6 +60,16 @@ export const zAssetUrlPublic = z.object({
     url: z.string(),
     expires_in: z.int()
 });
+
+/**
+ * AttemptStatus
+ */
+export const zAttemptStatus = z.enum([
+    'running',
+    'succeeded',
+    'failed',
+    'skipped'
+]);
 
 /**
  * Body_assets-upload_asset
@@ -306,6 +325,49 @@ export const zCampaignUpdate = z.object({
 });
 
 /**
+ * CampaignWorkflowApprovalCreate
+ */
+export const zCampaignWorkflowApprovalCreate = z.object({
+    artifact_id: z.uuid(),
+    artifact_hash: z.string().length(64),
+    gate: z.enum(['strategy', 'final_output']),
+    decision: z.enum(['approved', 'rejected']),
+    rationale: z.string().max(2000).nullish()
+});
+
+/**
+ * CampaignWorkflowApprovalPublic
+ */
+export const zCampaignWorkflowApprovalPublic = z.object({
+    id: z.uuid(),
+    run_id: z.uuid(),
+    gate: z.string(),
+    decision: z.string(),
+    artifact_id: z.uuid(),
+    artifact_hash: z.string(),
+    decided_by_user_id: z.uuid(),
+    rationale: z.string().nullable(),
+    created_at: z.iso.datetime()
+});
+
+/**
+ * CampaignWorkflowArtifactPublic
+ */
+export const zCampaignWorkflowArtifactPublic = z.object({
+    id: z.uuid(),
+    node_id: z.string(),
+    schema_version: z.string(),
+    input_hash: z.string(),
+    output_hash: z.string(),
+    payload: z.record(z.string(), z.unknown()),
+    asset_refs: z.array(z.record(z.string(), z.unknown())),
+    claims_refs: z.array(z.record(z.string(), z.unknown())),
+    evidence_refs: z.array(z.record(z.string(), z.unknown())),
+    warnings: z.array(z.string()),
+    created_at: z.iso.datetime()
+});
+
+/**
  * CampaignsPublic
  */
 export const zCampaignsPublic = z.object({
@@ -453,6 +515,124 @@ export const zErrorResponse = z.object({
     code: z.string(),
     message: z.string(),
     details: z.array(zErrorDetail).optional()
+});
+
+/**
+ * ExportApproval
+ */
+export const zExportApproval = z.object({
+    approval_id: z.string(),
+    artifact_id: z.string(),
+    gate: z.string(),
+    decision: z.string(),
+    artifact_hash: z.string(),
+    decided_by_user_id: z.string(),
+    decided_at: z.string()
+});
+
+/**
+ * ExportArtifactRef
+ */
+export const zExportArtifactRef = z.object({
+    artifact_id: z.string(),
+    node_id: z.string(),
+    schema_version: z.string(),
+    input_hash: z.string(),
+    output_hash: z.string(),
+    created_at: z.string()
+});
+
+/**
+ * ExportAttemptSummary
+ */
+export const zExportAttemptSummary = z.object({
+    node_id: z.string(),
+    status: z.string(),
+    attempts: z.int(),
+    error_code: z.string().nullish()
+});
+
+/**
+ * ExportEvidenceRef
+ */
+export const zExportEvidenceRef = z.object({
+    artifact_id: z.string(),
+    kind: z.string(),
+    reference_id: z.string(),
+    content_hash: z.string().nullish()
+});
+
+/**
+ * ExportFinalOutput
+ */
+export const zExportFinalOutput = z.object({
+    artifact_id: z.string(),
+    node_id: z.string(),
+    output_hash: z.string(),
+    approval_id: z.string()
+});
+
+/**
+ * ExportRunInfo
+ */
+export const zExportRunInfo = z.object({
+    run_id: z.string(),
+    organization_id: z.string(),
+    campaign_id: z.string(),
+    generation_id: z.string(),
+    country_code: z.string(),
+    snapshot_input_hash: z.string(),
+    config_version: z.string()
+});
+
+/**
+ * ExportSection
+ *
+ * A roadmap report section; `unavailable` when no stored artifact backs it.
+ */
+export const zExportSection = z.object({
+    status: z.enum(['available', 'unavailable']),
+    node_id: z.string().nullish(),
+    artifact_id: z.string().nullish(),
+    output_hash: z.string().nullish()
+});
+
+/**
+ * ExportVideo
+ */
+export const zExportVideo = z.object({
+    status: z.enum(['available', 'unavailable']),
+    asset: zAssetReference.nullish()
+});
+
+/**
+ * ExportManifest
+ */
+export const zExportManifest = z.object({
+    schema_version: z.literal('n26.export.v1').optional().default('n26.export.v1'),
+    run: zExportRunInfo,
+    generated_at: z.string(),
+    final_output: zExportFinalOutput,
+    video: zExportVideo,
+    artifacts: z.array(zExportArtifactRef),
+    approvals: z.array(zExportApproval),
+    attempts: z.array(zExportAttemptSummary),
+    evidence: z.array(zExportEvidenceRef),
+    unknowns: z.array(z.string()),
+    warnings: z.array(z.string()),
+    sections: z.record(z.string(), zExportSection)
+});
+
+/**
+ * ExportResponse
+ *
+ * HTTP wrapper; the signed URL is volatile and deliberately outside the manifest.
+ */
+export const zExportResponse = z.object({
+    manifest: zExportManifest,
+    manifest_sha256: z.string(),
+    report_html_available: z.boolean().optional().default(true),
+    video_download_url: z.string().nullish()
 });
 
 /**
@@ -1333,6 +1513,105 @@ export const zWikipediaSearchRequest = z.object({
     limit: z.int().gte(1).lte(10).optional().default(5)
 });
 
+/**
+ * WorkflowPendingGatePublic
+ *
+ * A gate whose current artifact version has no approval for its exact hash.
+ */
+export const zWorkflowPendingGatePublic = z.object({
+    gate: z.enum(['strategy', 'final_output']),
+    node_id: z.string(),
+    artifact_id: z.uuid(),
+    artifact_hash: z.string(),
+    latest_decision: z.enum(['approved', 'rejected']).nullish()
+});
+
+/**
+ * WorkflowSafeError
+ */
+export const zWorkflowSafeError = z.object({
+    code: z.string(),
+    message: z.string()
+});
+
+/**
+ * CampaignWorkflowAttemptPublic
+ */
+export const zCampaignWorkflowAttemptPublic = z.object({
+    id: z.uuid(),
+    node_id: z.string(),
+    attempt: z.int(),
+    status: zAttemptStatus,
+    input_hash: z.string(),
+    output_hash: z.string().nullable(),
+    input_artifact_ids: z.array(z.string()),
+    output_artifact_ids: z.array(z.string()),
+    provider: z.string().nullable(),
+    model_version: z.string().nullable(),
+    service_version: z.string().nullable(),
+    prompt_id: z.string().nullable(),
+    prompt_hash: z.string().nullable(),
+    usage: z.record(z.string(), z.unknown()),
+    error: zWorkflowSafeError.nullable(),
+    started_at: z.iso.datetime(),
+    finished_at: z.iso.datetime().nullable(),
+    elapsed_ms: z.int().nullable()
+});
+
+/**
+ * WorkflowStatus
+ */
+export const zWorkflowStatus = z.enum([
+    'running',
+    'paused',
+    'succeeded',
+    'failed',
+    'cancelled'
+]);
+
+/**
+ * CampaignWorkflowRunDetail
+ */
+export const zCampaignWorkflowRunDetail = z.object({
+    id: z.uuid(),
+    campaign_id: z.uuid(),
+    generation_id: z.uuid(),
+    country_code: z.string(),
+    status: zWorkflowStatus,
+    config_version: z.string(),
+    pending_gates: z.array(zWorkflowPendingGatePublic),
+    started_at: z.iso.datetime(),
+    finished_at: z.iso.datetime().nullable(),
+    created_at: z.iso.datetime(),
+    attempts: z.array(zCampaignWorkflowAttemptPublic),
+    artifacts: z.array(zCampaignWorkflowArtifactPublic),
+    approvals: z.array(zCampaignWorkflowApprovalPublic)
+});
+
+/**
+ * CampaignWorkflowRunSummary
+ */
+export const zCampaignWorkflowRunSummary = z.object({
+    id: z.uuid(),
+    campaign_id: z.uuid(),
+    generation_id: z.uuid(),
+    country_code: z.string(),
+    status: zWorkflowStatus,
+    config_version: z.string(),
+    pending_gates: z.array(zWorkflowPendingGatePublic),
+    started_at: z.iso.datetime(),
+    finished_at: z.iso.datetime().nullable(),
+    created_at: z.iso.datetime()
+});
+
+/**
+ * CampaignWorkflowRunsPublic
+ */
+export const zCampaignWorkflowRunsPublic = z.object({
+    data: z.array(zCampaignWorkflowRunSummary),
+    count: z.int()
+});
+
 export const zAssetsGetAssetPath = z.object({
     asset_id: z.uuid()
 });
@@ -1492,6 +1771,53 @@ export const zCampaignsGetCampaignInternationalizationResultsPath = z.object({
  * Successful Response
  */
 export const zCampaignsGetCampaignInternationalizationResultsResponse = zCampaignCountryGenerationsPublic;
+
+export const zCampaignWorkflowListCampaignWorkflowRunsQuery = z.object({
+    campaign_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignWorkflowListCampaignWorkflowRunsResponse = zCampaignWorkflowRunsPublic;
+
+export const zCampaignWorkflowGetCampaignWorkflowRunPath = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignWorkflowGetCampaignWorkflowRunResponse = zCampaignWorkflowRunDetail;
+
+export const zCampaignWorkflowCreateCampaignWorkflowApprovalBody = zCampaignWorkflowApprovalCreate;
+
+export const zCampaignWorkflowCreateCampaignWorkflowApprovalPath = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignWorkflowCreateCampaignWorkflowApprovalResponse = zCampaignWorkflowApprovalPublic;
+
+export const zCampaignWorkflowGetCampaignWorkflowExportPath = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignWorkflowGetCampaignWorkflowExportResponse = zExportResponse;
+
+export const zCampaignWorkflowGetCampaignWorkflowExportReportPath = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignWorkflowGetCampaignWorkflowExportReportResponse = z.string();
 
 /**
  * Successful Response

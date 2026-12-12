@@ -3,6 +3,8 @@
 import { Suspense } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { CampaignWizard } from "@/components/campaigns/campaign-wizard";
+import { CampaignWorkflowRuns } from "@/components/campaigns/workflow/campaign-workflow-runs";
+import { isCampaignId } from "@/hooks/use-campaigns";
 
 function EditCampaign() {
   const params = useParams<{ campaignId: string }>();
@@ -12,10 +14,15 @@ function EditCampaign() {
   const stepParam = searchParams.get("step");
   const initialStep = stepParam === "4" || stepParam === "3" ? 4 : 1;
   return (
-    <CampaignWizard
-      campaignId={params.campaignId}
-      initialStep={initialStep}
-    />
+    <div className="space-y-12">
+      <CampaignWizard
+        campaignId={params.campaignId}
+        initialStep={initialStep}
+      />
+      {isCampaignId(params.campaignId) && (
+        <CampaignWorkflowRuns campaignId={params.campaignId} />
+      )}
+    </div>
   );
 }
 
