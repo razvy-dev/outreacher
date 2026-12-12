@@ -46,11 +46,18 @@ class Settings(BaseSettings):
     # Organization knowledge retrieval and grounded answers.
     AI_PROVIDER: Literal["anthropic", "openai", "gemini"] = "openai"
     AI_MODEL: str = "gpt-4.1-mini"
+    # Comma-separated models tried in order when AI_MODEL is rate limited (429).
+    AI_MODEL_FALLBACKS: str = ""
+    # Multimodal (video) analysis always uses Gemini; free-tier quotas are per model.
+    GEMINI_MEDIA_MODEL: str = "gemini-3.5-flash"
+    GEMINI_MEDIA_MODEL_FALLBACKS: str = ""
     OPENAI_API_KEY: SecretStr | None = None
     ANTHROPIC_API_KEY: SecretStr | None = None
     GEMINI_API_KEY: SecretStr | None = None
+    EMBEDDING_PROVIDER: Literal["openai", "gemini"] = "openai"
     OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
     OPENAI_EMBEDDING_DIMENSIONS: int = 1536
+    GEMINI_EMBEDDING_MODEL: str = "gemini-embedding-001"
     KNOWLEDGE_MAX_GUIDE_BYTES: int = 5242880
     KNOWLEDGE_MAX_GUIDE_CHARS: int = 200000
     KNOWLEDGE_MAX_SOURCES: int = 100
@@ -84,6 +91,24 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str | None = None
     EMAILS_FROM_EMAIL: EmailStr | None = None
     EMAILS_FROM_NAME: str | None = None
+
+    @model_validator(mode="after")
+    def _apply_embedding_provider(self) -> Self:
+        # Retrieval/interest modules read OPENAI_EMBEDDING_MODEL as the "active
+        # embedding model" when stamping and comparing stored vectors. Make it
+        # the provider-neutral effective model so vectors from a different
+        # provider are detected as stale instead of silently compared.
+        if self.EMBEDDING_PROVIDER == "gemini":
+            self.OPENAI_EMBEDDING_MODEL = self.GEMINI_EMBEDDING_MODEL
+        return self
+
+    @property
+    def EMBEDDING_MODEL(self) -> str:  # noqa: N802
+        return self.OPENAI_EMBEDDING_MODEL
+
+    @property
+    def EMBEDDING_DIMENSIONS(self) -> int:  # noqa: N802
+        return self.OPENAI_EMBEDDING_DIMENSIONS
 
     @model_validator(mode="after")
     def _set_default_emails_from(self) -> Self:
@@ -138,6 +163,14 @@ class Settings(BaseSettings):
     # Languages not listed fall back to ELEVENLABS_VOICE_ID.
     ELEVENLABS_VOICES: dict[str, str] = {}
     ELEVENLABS_STT_MODEL: str = "scribe_v2"
+
+    # Primary text-to-speech provider for the N19 voiceover; the fallback is tried when
+    # the primary fails. "openai" uses OPENAI_API_KEY with generic stock voices only
+    # (never a cloned/source voice).
+    TTS_PROVIDER: Literal["elevenlabs", "openai"] = "elevenlabs"
+    TTS_FALLBACK_PROVIDER: Literal["elevenlabs", "openai"] | None = None
+    OPENAI_TTS_MODEL: str = "gpt-4o-mini-tts"
+    OPENAI_TTS_VOICE: str = "coral"
 
     FIRST_SUPERUSER: EmailStr
     FIRST_SUPERUSER_PASSWORD: str

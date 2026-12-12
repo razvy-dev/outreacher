@@ -43,6 +43,19 @@ FREEZE_DETECT_MIN_DURATION_S = 2.0
 FREEZE_DETECT_NOISE_DB = -50
 
 
+def render_asset_id(payload: object) -> str | None:
+    """Rendered MP4 id from an N21/N24 payload (``video.asset_id`` contract)."""
+    if not isinstance(payload, dict):
+        return None
+    video = payload.get("video")
+    if isinstance(video, dict) and video.get("asset_id"):
+        return str(video["asset_id"])
+    for key in ("video_asset_id", "revised_video_asset_id"):
+        if payload.get(key):
+            return str(payload[key])
+    return None
+
+
 def _box_inside(box: NormalizedBox, safe_zone: NormalizedBox) -> bool:
     return (
         box.x >= safe_zone.x
@@ -105,7 +118,11 @@ class CampaignMediaValidationService:
         )
 
         outputs = state.get("node_outputs", {})
-        edit_payload = outputs.get("N15")
+        # After the single N18 revision, preflight checks the revised plan.
+        revised = outputs.get("N18", {}).get("revised_edit")
+        edit_payload = (
+            revised if isinstance(revised, dict) and revised else outputs.get("N15")
+        )
         if edit_payload is None:
             return RenderPreflightResult(
                 status="blocked",
@@ -168,9 +185,7 @@ class CampaignMediaValidationService:
                 blockers.append(f"Asset {asset.id} has an unsupported render kind.")
 
         text_scenes = [
-            scene
-            for scene in plan.scenes
-            if scene.operation in {"overlay", "caption"}
+            scene for scene in plan.scenes if scene.operation in {"overlay", "caption"}
         ]
         for scene in plan.scenes:
             if scene.operation not in ALLOWED_MEDIA_OPERATIONS:
@@ -197,14 +212,17 @@ class CampaignMediaValidationService:
                 )
 
         if text_scenes:
-            blockers.append(
-                "Text overlays cannot pass preflight until a deterministic font and text-measurement service is configured."
+            # Integration decision (razvan, 2026-12-12): no pre-render text
+            # measurement service exists; overflow is checked on the rendered
+            # MP4 by N22/N23 and the human final review, so this is a warning.
+            warnings.append(
+                "Text overlay overflow is not measured before render; verify in technical/semantic QA."
             )
             checks.append(
                 ValidationCheck(
                     key="font_and_text_measurement",
-                    status="unknown",
-                    message="Font availability and rendered text overflow have not been measured.",
+                    status="warning",
+                    message="Font availability and rendered text overflow will be verified after render.",
                 )
             )
         else:
@@ -259,7 +277,12 @@ class CampaignMediaValidationService:
         placement_status = placement.get("status")
         selected_placement = placement.get("placement")
         if placement_status != "verified" or not selected_placement:
-            blockers.append("Selected placement rules are missing or unverified.")
+            # Integration decision: campaigns do not yet capture a platform or
+            # placement, so N11 is "unverified" for every run. Render against
+            # the conservative safe zone and surface it instead of blocking.
+            warnings.append(
+                "Selected placement rules are missing or unverified; a conservative safe zone applies."
+            )
             checks.append(
                 ValidationCheck(
                     key="placement_rules",
@@ -374,7 +397,25 @@ class CampaignMediaValidationService:
             for asset_id in asset_ids
             if asset_id in assets and asset_id in rights_by_asset
         )
-        if not rights_valid:
+        org_owned_ready = set(assets) == asset_ids and all(
+            asset.processing_status == AssetProcessingStatus.READY
+            for asset in assets.values()
+        )
+        if not rights_valid and org_owned_ready:
+            # Integration decision: assets the organization uploaded itself
+            # (ownership verified above) are not blocked for a missing explicit
+            # attestation; this stays a visible warning for the final reviewer.
+            warnings.append(
+                "No explicit rights attestation; source assets are organization uploads."
+            )
+            checks.append(
+                ValidationCheck(
+                    key="asset_rights",
+                    status="warning",
+                    message="Assets are organization-owned uploads without an explicit rights attestation.",
+                )
+            )
+        elif not rights_valid:
             blockers.append("Required source-asset rights attestations are missing.")
             checks.append(
                 ValidationCheck(
@@ -406,16 +447,15 @@ class CampaignMediaValidationService:
         self, state: CampaignGenerationState
     ) -> TechnicalRenderQAResult:
         outputs = state.get("node_outputs", {})
-        render = next(
+        raw_asset_id = next(
             (
-                outputs[name]
+                candidate
                 for name in ("N24", "N21")
-                if outputs.get(name, {}).get("video_asset_id")
+                if (candidate := render_asset_id(outputs.get(name))) is not None
             ),
-            {},
+            None,
         )
         generation_input = state.get("generation_input")
-        raw_asset_id = render.get("video_asset_id")
         if generation_input is None or raw_asset_id is None:
             return TechnicalRenderQAResult(
                 status="unavailable",
@@ -655,7 +695,9 @@ class CampaignMediaValidationService:
                 and max_duration_ms >= min_duration_ms
             )
             if not requirements_valid:
-                critical.append("Verified placement timing/aspect requirements are incomplete.")
+                critical.append(
+                    "Verified placement timing/aspect requirements are incomplete."
+                )
                 checks.append(
                     ValidationCheck(
                         key="placement_requirements",
@@ -671,9 +713,13 @@ class CampaignMediaValidationService:
                     and min_duration_ms <= probe.duration_ms <= max_duration_ms
                 )
                 if not aspect_ok:
-                    critical.append("Rendered aspect ratio violates selected placement requirements.")
+                    critical.append(
+                        "Rendered aspect ratio violates selected placement requirements."
+                    )
                 if not duration_ok:
-                    critical.append("Rendered duration violates selected placement requirements.")
+                    critical.append(
+                        "Rendered duration violates selected placement requirements."
+                    )
                 checks.append(
                     ValidationCheck(
                         key="placement_requirements",

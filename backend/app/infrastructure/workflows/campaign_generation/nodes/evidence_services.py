@@ -149,8 +149,8 @@ class CampaignEvidenceServiceAdapter:
                 config=ChatConfig(
                     model=settings.AI_MODEL,
                     temperature=0.1,
-                    max_tokens=3000,
-                    timeout_s=45,
+                    max_tokens=12000,
+                    timeout_s=120,
                     max_retries=0,
                     max_json_retries=0,
                 ),

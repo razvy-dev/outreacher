@@ -457,7 +457,16 @@ def evaluate_snapshot(
 
     # Assets (campaign input assets and source short media).
     asset_refs: list[SnapshotAssetRef] = []
+    run_short_ids = {item.source_short_id for item in generation_input.shorts}
+    focus_short_id = getattr(generation_input, "focus_short_id", None)
     for asset in sorted(facts.assets, key=lambda item: (item.role, str(item.id))):
+        # A per-Short run freezes only its own Short's media.
+        if (
+            focus_short_id is not None
+            and asset.short_id is not None
+            and asset.short_id not in run_short_ids
+        ):
+            continue
         asset_field = f"assets[{asset.id}]"
         if not asset.owned:
             block(
@@ -489,7 +498,16 @@ def evaluate_snapshot(
 
     if source_campaign_id is not None:
         expected_shorts = {item.source_short_id for item in generation_input.shorts}
-        if expected_shorts != set(facts.source_short_ids):
+        source_shorts = set(facts.source_short_ids)
+        # A per-Short run (focus_short_id) carries only its focus Short, which
+        # must still belong to the source campaign; a whole-campaign run must
+        # match the source Shorts exactly.
+        mismatch = (
+            not expected_shorts or not expected_shorts.issubset(source_shorts)
+            if focus_short_id is not None
+            else expected_shorts != source_shorts
+        )
+        if mismatch:
             block(
                 "source_shorts_mismatch",
                 "shorts",

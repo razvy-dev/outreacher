@@ -11,6 +11,7 @@ from typing import Any
 from sqlmodel import Session, col, select
 
 from app.core.exceptions import AppError
+from app.infrastructure.tasks.campaign_outbox import add_run_resume
 from app.infrastructure.workflows.campaign_generation.models import (
     CampaignWorkflowApproval,
     CampaignWorkflowArtifact,
@@ -194,6 +195,14 @@ class CampaignWorkflowService:
                 "approval_already_decided",
                 "This artifact version is already approved.",
             )
+
+        def enqueue_resume(recorded: CampaignWorkflowApproval) -> None:
+            # Approvals resume the paused run through the durable outbox,
+            # committed atomically with the decision. Rejections do not resume:
+            # the run stays PAUSED until a later decision on a version.
+            if recorded.decision == "approved":
+                add_run_resume(self.session, run=run, approval_id=recorded.id)
+
         approval = self.store.record_human_approval(
             run_id=run.id,
             artifact_id=artifact.id,
@@ -201,6 +210,7 @@ class CampaignWorkflowService:
             decision=data.decision,
             user_id=current_user.id,
             rationale=rationale,
+            on_recorded=enqueue_resume,
         )
         return _approval_public(approval)
 

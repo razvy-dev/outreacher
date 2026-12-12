@@ -51,3 +51,5 @@ class CountryGenerationInput(BaseModel):
     shorts: list[CountryShortInput]
     generation_id: UUID
     saved_draft: LocalizedCampaignDraft | None = None
+    focus_short_id: UUID | None = None
+    target_language_name: str | None = None

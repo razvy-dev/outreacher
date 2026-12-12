@@ -43,12 +43,13 @@ from app.infrastructure.workflows.campaign_generation.state import (
 from app.modules.interests.schemas import InterestMatchRequest
 from app.modules.interests.service import InterestsService
 
-_MAX_PROVIDER_CONTEXT_CHARS = 8_000
+_MAX_PROVIDER_CONTEXT_CHARS = 48_000  # ~12k tokens; gpt-5.4 context is far larger
 _MAX_EVIDENCE_ITEMS = 30
+# Reasoning models count hidden reasoning tokens against this cap.
 _MAX_MODEL_OUTPUT_TOKENS = {
-    "N08": 1_500,
-    "N10": 1_500,
-    "N12": 2_000,
+    "N08": 12_000,
+    "N10": 12_000,
+    "N12": 16_000,
 }
 _SERVICE_VERSIONS = {
     "N08": "campaign-research-n08-v1",
@@ -479,9 +480,9 @@ class CampaignResearchServiceAdapter:
                         model=settings.AI_MODEL,
                         temperature=0,
                         max_tokens=max_output_tokens,
-                        timeout_s=30,
-                        max_retries=0,
-                        max_json_retries=0,
+                        timeout_s=120,
+                        max_retries=1,
+                        max_json_retries=1,
                     ),
                     system=(
                         prompt.content
@@ -494,10 +495,16 @@ class CampaignResearchServiceAdapter:
                     output_tokens=response.usage.output_tokens,
                 )
                 if response.error is not None or not isinstance(response.parsed, dict):
+                    detail = (
+                        f" ({response.error.kind}: {response.error.message[:200]})"
+                        if response.error is not None
+                        else ""
+                    )
                     raise AppError(
                         503,
                         "campaign_ai_structured_output_failed",
-                        "The configured AI provider did not return valid structured output.",
+                        "The configured AI provider did not return valid structured "
+                        f"output{detail}.",
                     )
                 parsed = response_model.model_validate(response.parsed)
                 if self.persistence.get_run(run_id).cancel_requested:

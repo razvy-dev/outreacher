@@ -1,0 +1,308 @@
+"""N17 service: seven-dimension rubric + deterministic copy/offer/placement gates."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Literal, cast
+from uuid import UUID
+
+from app.infrastructure.workflows.campaign_generation.creative.inputs import (
+    ApprovedStrategy,
+    as_dict,
+    as_list,
+)
+from app.infrastructure.workflows.campaign_generation.creative.llm import (
+    CreativeLLM,
+    DraftEvaluationResponse,
+    DraftIssueResponse,
+)
+from app.infrastructure.workflows.campaign_generation.nodes.evaluate_draft import (
+    RUBRIC_DIMENSIONS,
+    DraftEvaluation,
+    DraftIssue,
+    EvaluationDraftInput,
+    RubricDimension,
+    RubricFinding,
+    evaluate_draft,
+)
+
+STRATEGY_CHANGE_CODE = "strategy_change_required"
+# Issues a copy/EDL revision cannot fix (they need evidence, rules or services).
+_NOT_REVISABLE = frozenset({"unverified_placement"})
+_TASK = "Follow the Task section of the system prompt for this input."
+
+
+# Code prefixes for readiness gates that are deterministic elsewhere (N16 / Alex's gates).
+_INFRA_PREFIXES = (
+    "placement",
+    "unverified_placement",
+    "preflight",
+    "n16",
+    "font",
+    "text_overlay",
+    "rights",
+    "attestation",
+)
+
+
+def _issue(item: DraftIssueResponse) -> DraftIssue:
+    code = item.code.strip().lower().replace(" ", "_")[:64] or "unspecified"
+    if code.startswith(_INFRA_PREFIXES):
+        # Readiness gates are deterministic (N16 / evaluate_draft); keep model notes advisory.
+        return DraftIssue(
+            code=code,
+            severity="info",
+            message=item.message,
+            suggested_fix=item.suggested_fix,
+        )
+    severity = (
+        item.severity.lower()
+        if item.severity.lower() in {"critical", "warning", "info"}
+        else "warning"
+    )
+    return DraftIssue(
+        code=code,
+        severity=cast(Literal["critical", "warning", "info"], severity),
+        message=item.message,
+        suggested_fix=item.suggested_fix,
+    )
+
+
+def to_draft_evaluation(
+    response: DraftEvaluationResponse, allowed_evidence: set[str]
+) -> DraftEvaluation:
+    findings: dict[str, RubricFinding] = {}
+    for item in response.rubric:
+        dimension = item.dimension.strip().lower()
+        if dimension in RUBRIC_DIMENSIONS and dimension not in findings:
+            findings[dimension] = RubricFinding(
+                dimension=cast(RubricDimension, dimension),
+                score=item.score,
+                reason=item.reason,
+                evidence_ids=[e for e in item.evidence_ids if e in allowed_evidence],
+                fixes=item.fixes,
+            )
+    for dimension in sorted(RUBRIC_DIMENSIONS - findings.keys()):
+        findings[dimension] = RubricFinding(
+            dimension=cast(RubricDimension, dimension),
+            score=None,
+            reason="The evaluator did not assess this dimension; unknown is not a pass.",
+        )
+    return DraftEvaluation(
+        rubric=[findings[d] for d in sorted(findings)],
+        issues=[_issue(item) for item in response.issues],
+        paid_ad_checks=[_issue(item) for item in response.paid_ad_checks],
+        overall_status="review_required",
+        warnings=response.warnings,
+    )
+
+
+class LLMDraftEvaluator:
+    """Implements Alex's ``DraftEvaluationService``; keeps the raw provider result."""
+
+    def __init__(
+        self,
+        llm: CreativeLLM,
+        *,
+        video_context: dict[str, Any],
+        prior_issue_codes: list[str] | None = None,
+    ) -> None:
+        self.llm = llm
+        self.video_context = video_context
+        self.prior_issue_codes = prior_issue_codes
+        self.raw: DraftEvaluation | None = None
+
+    async def evaluate_draft(self, draft: EvaluationDraftInput) -> DraftEvaluation:
+        context = {
+            **draft.model_dump(mode="json"),
+            "planned_video_edit": self.video_context,
+        }
+        if self.prior_issue_codes:
+            context["previous_issue_codes"] = self.prior_issue_codes[:60]
+        response = await self.llm.generate(
+            task=_TASK, context=context, response_model=DraftEvaluationResponse
+        )
+        self.raw = to_draft_evaluation(response, set(draft.evidence_ids))
+        return self.raw
+
+
+def build_evaluation_input(
+    *,
+    objective: str,
+    strategy: ApprovedStrategy,
+    target_country: str,
+    language_name: str,
+    source_analysis: dict[str, Any],
+    copy: dict[str, Any],
+    placement_status: str,
+    placement_checks: list[str],
+    critical_issues: list[str],
+    copy_artifact_id: UUID | None,
+    edit_artifact_id: UUID | None,
+) -> EvaluationDraftInput:
+    result = strategy.result
+    observations = (
+        source_analysis.get("observations")
+        if isinstance(source_analysis, dict)
+        else None
+    )
+    culture = (
+        f"Target market: {target_country}; copy language: {language_name}. "
+        f"Approved positioning: {result.positioning}. Strategy change rationale: "
+        f"{result.material_change_rationale}. Source strategy observations: "
+        + "; ".join(
+            f"{o.get('field')}={o.get('value')}"
+            for o in (observations or [])
+            if isinstance(o, dict)
+        )
+    )
+    status: Literal["verified", "unverified", "unavailable"] = "unavailable"
+    if placement_status == "verified":
+        status = "verified"
+    elif placement_status == "unverified":
+        status = "unverified"
+    return EvaluationDraftInput(
+        objective=(objective or "unspecified")[:500],
+        audience=result.audience[:2000],
+        culture_and_market_context=culture[:4000],
+        headline=str(copy.get("headline") or "")[:1000],
+        body=str(copy.get("primary_text") or "")[:10000],
+        call_to_action=str(copy.get("call_to_action") or "")[:1000],
+        positioning=result.positioning[:2000],
+        offer=result.approved_offer_cta[:2000],
+        proof=result.proof[:30],
+        brand_constraints=result.brand_constraints[:50],
+        referenced_claim_ids=list(copy.get("claim_refs") or [])[:100],
+        evidence_ids=result.evidence_ids[:100],
+        placement_status=status,
+        placement_checks=[c[:500] for c in placement_checks][:50],
+        critical_issues=[c[:2000] for c in critical_issues][:100],
+        strategy_artifact_id=strategy.artifact_id,
+        copy_artifact_id=copy_artifact_id,
+        edit_plan_artifact_id=edit_artifact_id,
+    )
+
+
+def video_context(edit: dict[str, Any], preflight: dict[str, Any]) -> dict[str, Any]:
+    edl = as_dict(edit.get("edit_decision_list"))
+    scenes = as_list(edl.get("scenes"))
+    return {
+        "available": bool(scenes),
+        "status": edit.get("status"),
+        "scenes": [
+            {
+                "operation": s.get("operation"),
+                "source_in_ms": s.get("source_in_ms"),
+                "source_out_ms": s.get("source_out_ms"),
+                "overlay_text": s.get("overlay_text"),
+                "audio_action": s.get("audio_action"),
+            }
+            for s in scenes
+            if isinstance(s, dict)
+        ],
+        "non_translation_changes": edit.get("non_translation_changes"),
+        "preflight_status": preflight.get("status"),
+    }
+
+
+def critical_upstream_issues(copy: dict[str, Any], edit: dict[str, Any]) -> list[str]:
+    issues = [
+        f"copy:{item.get('code')}: {item.get('message')}"
+        for item in copy.get("issues") or []
+        if isinstance(item, dict)
+        and (
+            item.get("severity") == "critical"
+            or item.get("code") == "mixed_script_word"
+        )
+    ]
+    check = as_dict(edit.get("self_check"))
+    issues.extend(f"edit: {item}" for item in check.get("issues") or [])
+    return issues
+
+
+@dataclass(frozen=True)
+class EvaluationOutcome:
+    evaluation: DraftEvaluation
+    provider_evaluation: DraftEvaluation
+    actionable_issues: list[str]
+    needs_revision: bool
+    strategy_change_required: bool
+
+
+def summarize(
+    evaluation: DraftEvaluation, provider: DraftEvaluation
+) -> EvaluationOutcome:
+    actionable: list[str] = []
+    for finding in evaluation.rubric:
+        if finding.score is not None and finding.score < 2 and finding.fixes:
+            actionable.append(
+                f"{finding.dimension} ({finding.score}/2): {'; '.join(finding.fixes)[:600]}"
+            )
+    for issue in (*evaluation.issues, *evaluation.paid_ad_checks):
+        if issue.code in _NOT_REVISABLE or issue.severity == "info":
+            continue
+        if issue.severity == "critical" or issue.suggested_fix:
+            fix = f" Fix: {issue.suggested_fix}" if issue.suggested_fix else ""
+            actionable.append(
+                f"{issue.code} [{issue.severity}]: {issue.message}{fix}"[:800]
+            )
+    strategy_change = any(
+        issue.code == STRATEGY_CHANGE_CODE
+        for issue in (*evaluation.issues, *evaluation.paid_ad_checks)
+    )
+    return EvaluationOutcome(
+        evaluation=evaluation,
+        provider_evaluation=provider,
+        actionable_issues=actionable[:40],
+        needs_revision=bool(actionable) and not strategy_change,
+        strategy_change_required=strategy_change,
+    )
+
+
+async def run_evaluation(
+    llm: CreativeLLM,
+    *,
+    draft_input: EvaluationDraftInput,
+    video: dict[str, Any],
+    prior_issue_codes: list[str] | None = None,
+) -> EvaluationOutcome:
+    evaluator = LLMDraftEvaluator(
+        llm, video_context=video, prior_issue_codes=prior_issue_codes
+    )
+    evaluation = await evaluate_draft(draft_input, evaluator=evaluator)
+    assert evaluator.raw is not None
+    return summarize(evaluation, evaluator.raw)
+
+
+def evaluation_payload(
+    outcome: EvaluationOutcome,
+    *,
+    copy_artifact_id: UUID | None,
+    edit_artifact_id: UUID | None,
+    preflight_status: str | None,
+) -> dict[str, Any]:
+    scores = [f.score for f in outcome.evaluation.rubric]
+    known = [s for s in scores if s is not None]
+    return {
+        "status": "ready",
+        "overall_status": outcome.evaluation.overall_status,
+        "evaluation": outcome.evaluation.model_dump(mode="json"),
+        "provider_evaluation": outcome.provider_evaluation.model_dump(mode="json"),
+        "rubric_scores": {f.dimension: f.score for f in outcome.evaluation.rubric},
+        "rubric_total_known": sum(known),
+        "rubric_max_known": 2 * len(known),
+        "unknown_dimensions": [
+            f.dimension for f in outcome.evaluation.rubric if f.score is None
+        ],
+        "actionable_issues": outcome.actionable_issues,
+        "needs_revision": outcome.needs_revision,
+        "strategy_change_required": outcome.strategy_change_required,
+        "evaluated_copy_artifact_id": str(copy_artifact_id)
+        if copy_artifact_id
+        else None,
+        "evaluated_edit_artifact_id": str(edit_artifact_id)
+        if edit_artifact_id
+        else None,
+        "preflight_status": preflight_status,
+        "performance_note": "Rubric scores are qualitative review aids, not CTR/ROAS forecasts.",
+    }

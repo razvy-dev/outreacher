@@ -1,3 +1,18 @@
+"""Typed LangGraph state and reducers for the composed campaign pipeline.
+
+Reducers are chosen so parallel supersteps never raise ``InvalidUpdateError``:
+
+- ``workflow_artifact_ids`` / ``node_outputs``: per-node-key last write wins.
+  Parallel branches write disjoint node keys; the bounded revision loop
+  (N18 -> N16/N17) and the single N24 rerender pass (-> N22/N23) legitimately
+  overwrite keys of nodes that run again.
+- ``stage_errors``: dict merge; a ``None`` value removes a key.
+- ``current_stage`` / ``resume_from``: last write wins (several parallel nodes
+  report their own id as ``current_stage``).
+- ``revision_count`` / ``rerender_count``: additive counters.
+"""
+
+import operator
 from typing import Annotated, Any, TypedDict
 from uuid import UUID
 
@@ -11,13 +26,28 @@ from app.modules.campaign_internationalization.generation_schemas import (
 def merge_node_maps(
     left: dict[str, Any] | None, right: dict[str, Any] | None
 ) -> dict[str, Any]:
-    """Merge disjoint branch outputs; reject conflicting writes to one node key."""
+    """Merge node-keyed maps; the newest write for a node key wins."""
+    merged = dict(left or {})
+    merged.update(right or {})
+    return merged
+
+
+def merge_stage_errors(
+    left: dict[str, str] | None, right: dict[str, str | None] | None
+) -> dict[str, str]:
+    """Merge node error codes; a ``None`` value clears that node's error."""
     merged = dict(left or {})
     for key, value in (right or {}).items():
-        if key in merged and merged[key] != value:
-            raise ValueError(f"Conflicting parallel writes for campaign node {key}.")
-        merged[key] = value
+        if value is None:
+            merged.pop(key, None)
+        else:
+            merged[key] = value
     return merged
+
+
+def last_write(left: str | None, right: str | None) -> str | None:
+    """Keep the most recent value written in a superstep (parallel-safe)."""
+    return right if right is not None else left
 
 
 class CampaignGenerationState(TypedDict, total=False):
@@ -25,9 +55,14 @@ class CampaignGenerationState(TypedDict, total=False):
     workflow_run_id: UUID
     workflow_artifact_ids: Annotated[dict[str, UUID], merge_node_maps]
     node_outputs: Annotated[dict[str, dict[str, Any]], merge_node_maps]
-    current_stage: str
-    stage_errors: dict[str, str]
+    current_stage: Annotated[str | None, last_write]
+    stage_errors: Annotated[dict[str, str], merge_stage_errors]
     workflow_budget: dict[str, int]
+    # Graph routing keys owned by graph composition (never written by nodes).
+    resume_from: Annotated[str | None, last_write]
+    revision_count: Annotated[int, operator.add]
+    rerender_count: Annotated[int, operator.add]
+    # Legacy two-node graph keys (kept for type compatibility of older scripts).
     campaign_draft: LocalizedCampaignDraft
     short_drafts: dict[UUID, LocalizedShortDraft]
     failed_short_errors: dict[UUID, str]

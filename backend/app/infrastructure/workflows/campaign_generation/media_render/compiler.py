@@ -1,0 +1,569 @@
+"""Controlled FFmpeg compiler for the shared declarative EditDecisionList.
+
+Separately named deterministic media service (AGENTS.md): nodes never build
+FFmpeg arguments themselves. Guarantees:
+
+- argument arrays via ``asyncio.create_subprocess_exec`` only (never a shell);
+- every path is inside a per-job directory created under the caller's work dir;
+- user text is written to UTF-8 files read with ``drawtext textfile=`` and
+  ``expansion=none`` so no caption can inject filter syntax;
+- bounded ``-threads`` / ``-filter_complex_threads`` and a hard timeout that
+  kills the process;
+- fixed output contract: 1080x1920 H.264 (yuv420p, 30 fps) + AAC 48 kHz stereo,
+  ``+faststart``; every segment always has an audio stream so A/V endpoint drift
+  can be measured downstream.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+import uuid
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.infrastructure.generate_video.probe import probe_media
+from app.infrastructure.workflows.campaign_generation.artifacts import (
+    EditDecisionList,
+    EditScene,
+)
+from app.infrastructure.workflows.campaign_generation.media_render.captions import (
+    CANVAS_HEIGHT,
+    CANVAS_WIDTH,
+    FONT_FILE,
+    CaptionCue,
+    ordered_scenes,
+    scene_duration_ms,
+    timeline_problems,
+)
+from app.infrastructure.workflows.campaign_generation.nodes.compile_video import (
+    CompiledVideoMetadata,
+)
+
+logger = logging.getLogger(__name__)
+
+COMPILER_VERSION = "edl-ffmpeg-compiler-v1"
+SUPPORTED_OPERATIONS = frozenset(
+    {"keep", "trim", "reorder", "overlay", "caption", "end_card"}
+)
+REJECTED_OPERATIONS = frozenset({"mask", "crop"})
+OUTPUT_FPS = 30
+AUDIO_RATE = 48000
+DURATION_TOLERANCE_MS = 150
+# Voiceover fitting: speed up at most this much; longer narration is reported, never cut.
+VOICEOVER_MAX_TEMPO = 1.15
+VOICEOVER_TAIL_MARGIN_MS = 100
+# "mix_approved" treatment: the source bed sits at SOURCE_BED_VOLUME and is
+# sidechain-compressed by the narration, landing around 0.15-0.25x under speech.
+SOURCE_BED_VOLUME = 0.5
+DUCK_THRESHOLD = 0.02
+DUCK_RATIO = 10
+DUCK_ATTACK_MS = 15
+DUCK_RELEASE_MS = 400
+DUCKING_DESCRIPTION = (
+    f"source audio at {SOURCE_BED_VOLUME}x, sidechain-compressed by the narration "
+    f"(ratio {DUCK_RATIO}:1, attack {DUCK_ATTACK_MS} ms, release {DUCK_RELEASE_MS} ms)"
+)
+_SAFE_PATH = re.compile(r"^[A-Za-z0-9_./-]+$")
+
+EffectiveAudio = Literal["keep", "mute", "voiceover", "mix"]
+
+
+class MediaCompileError(Exception):
+    """Compiler failure with a stable code and a log-safe message."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class CompileOptions(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    timeout_s: float = Field(default=600.0, gt=0, le=1800)
+    threads: int = Field(default=2, ge=1, le=8)
+    crf: int = Field(default=20, ge=14, le=30)
+    preset: Literal["ultrafast", "veryfast", "faster", "fast", "medium"] = "veryfast"
+    audio_bitrate_k: int = Field(default=160, ge=64, le=320)
+    max_output_bytes: int = Field(default=300 * 1024 * 1024, gt=0)
+
+
+class SceneAudioDecision(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    scene_index: int = Field(ge=0)
+    requested: str
+    effective: EffectiveAudio
+
+
+class CompiledRender(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    output_path: Path
+    metadata: CompiledVideoMetadata
+    audio_video_drift_ms: int | None = None
+    compiler_version: str = COMPILER_VERSION
+    options: CompileOptions
+    scene_order: list[int]
+    cues_burned: int = Field(ge=0)
+
+
+def unsupported_scene_problems(edl: EditDecisionList) -> list[str]:
+    """Actionable reasons the compiler refuses an EDL (empty list = supported)."""
+    problems: list[str] = []
+    for index, scene in enumerate(edl.scenes):
+        if scene.operation in REJECTED_OPERATIONS:
+            problems.append(
+                f"scene {index}: operation '{scene.operation}' is not implemented by "
+                f"{COMPILER_VERSION}; replace it with keep/trim or remove the scene"
+            )
+        elif scene.operation not in SUPPORTED_OPERATIONS:
+            problems.append(f"scene {index}: unknown operation '{scene.operation}'")
+        if scene.audio_action == "unknown":
+            problems.append(
+                f"scene {index}: audio_action is 'unknown'; set keep or mute explicitly"
+            )
+    problems.extend(timeline_problems(edl))
+    if edl.end_card_asset_id is not None:
+        problems.append(
+            "end_card_asset_id is set but brand-asset end cards are not implemented; "
+            "use an end_card scene over the source range with approved CTA text"
+        )
+    return problems
+
+
+class VoiceoverFit(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    voiceover_ms: int
+    output_ms: int
+    tempo: float
+    fitted_ms: int
+    fits: bool
+
+
+def fit_voiceover(voiceover_ms: int, output_ms: int) -> VoiceoverFit:
+    """Plan how a narration fits the output: pad when shorter, atempo <=1.15x when longer.
+
+    ``fits`` is False when even the maximum speed-up would cut the narration; the
+    caller must report that instead of trimming mid-word.
+    """
+    target = max(output_ms - VOICEOVER_TAIL_MARGIN_MS, 1)
+    tempo = 1.0 if voiceover_ms <= target else voiceover_ms / target
+    fits = tempo <= VOICEOVER_MAX_TEMPO
+    tempo = round(min(tempo, VOICEOVER_MAX_TEMPO), 4)
+    return VoiceoverFit(
+        voiceover_ms=voiceover_ms,
+        output_ms=output_ms,
+        tempo=tempo,
+        fitted_ms=round(voiceover_ms / tempo),
+        fits=fits and round(voiceover_ms / tempo) <= output_ms,
+    )
+
+
+def decide_scene_audio(
+    edl: EditDecisionList, *, voiceover_available: bool
+) -> list[SceneAudioDecision]:
+    """Map requested audio actions to what the compiler will do.
+
+    Without an approved voiceover, voiceover scenes fall back to the source audio;
+    callers must label that fallback explicitly in their payload.
+
+    With a voiceover the default treatment is ``mix_approved``: narration over the
+    ducked source audio. ``replace_voiceover`` is narration only, and a muted scene
+    keeps no source audio so it carries the narration alone.
+    """
+    decisions: list[SceneAudioDecision] = []
+    for index, scene in ordered_scenes(edl):
+        requested = scene.audio_action
+        effective: EffectiveAudio
+        if requested == "replace_voiceover" or (
+            requested == "mute" and voiceover_available
+        ):
+            effective = "voiceover" if voiceover_available else "keep"
+        elif requested == "mute":
+            effective = "mute"
+        elif voiceover_available:
+            effective = "mix"
+        else:
+            effective = "keep"
+        decisions.append(
+            SceneAudioDecision(
+                scene_index=index, requested=requested, effective=effective
+            )
+        )
+    return decisions
+
+
+def _seconds(ms: int) -> str:
+    return f"{ms / 1000:.3f}"
+
+
+def _checked(path: Path) -> str:
+    text = str(path)
+    if not _SAFE_PATH.match(text):
+        raise MediaCompileError(
+            "unsafe_media_path", "Media path contains unsupported characters."
+        )
+    return text
+
+
+class FfmpegEdlCompiler:
+    """Executes a validated EDL against one local source file."""
+
+    def __init__(self, options: CompileOptions | None = None) -> None:
+        self.options = options or CompileOptions()
+
+    async def compile(
+        self,
+        *,
+        edl: EditDecisionList,
+        source_path: Path,
+        cues: list[CaptionCue],
+        audio: list[SceneAudioDecision],
+        work_dir: Path,
+        voiceover_path: Path | None = None,
+    ) -> CompiledRender:
+        problems = unsupported_scene_problems(edl)
+        if problems:
+            raise MediaCompileError("unsupported_edit_operation", "; ".join(problems))
+        if any(d.effective in {"voiceover", "mix"} for d in audio) and (
+            voiceover_path is None
+        ):
+            raise MediaCompileError(
+                "voiceover_missing", "A voiceover scene was planned without audio."
+            )
+        job_dir = work_dir / f"render-{uuid.uuid4().hex}"
+        job_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
+        output_path = job_dir / "output.mp4"
+        source_probe = await probe_media(source_path, timeout_s=30)
+        if not source_probe.has_video:
+            raise MediaCompileError("source_has_no_video", "Source has no video.")
+        decisions = {d.scene_index: d for d in audio}
+        ordered = ordered_scenes(edl)
+        total_ms = sum(scene_duration_ms(scene) for _, scene in ordered)
+        if voiceover_path is not None and any(
+            d.effective in {"voiceover", "mix"} for d in audio
+        ):
+            voiceover_path = await self._fit_voiceover(
+                voiceover_path, total_ms=total_ms, job_dir=job_dir
+            )
+
+        args: list[str] = [
+            "ffmpeg",
+            "-nostdin",
+            "-hide_banner",
+            "-v",
+            "error",
+            "-y",
+            "-filter_complex_threads",
+            str(self.options.threads),
+        ]
+        filters: list[str] = []
+        concat_inputs: list[str] = []
+        input_index = 0
+        src = _checked(source_path)
+        for position, (scene_index, scene) in enumerate(ordered):
+            duration = scene_duration_ms(scene)
+            dur_s = _seconds(duration)
+            args += ["-ss", _seconds(scene.source_in_ms), "-t", dur_s, "-i", src]
+            v_in = input_index
+            input_index += 1
+            filters.append(self._video_chain(v_in, scene, dur_s, f"v{position}"))
+            decision = decisions.get(scene_index)
+            effective = decision.effective if decision else "keep"
+            vo_in: int | None = None
+            if effective in {"voiceover", "mix"} and voiceover_path is not None:
+                args += [
+                    "-ss",
+                    _seconds(scene.output_start_ms),
+                    "-t",
+                    dur_s,
+                    "-i",
+                    _checked(voiceover_path),
+                ]
+                vo_in = input_index
+                input_index += 1
+            filters.append(
+                self._audio_chain(
+                    effective=effective,
+                    source_input=v_in if source_probe.has_audio else None,
+                    voiceover_input=vo_in,
+                    dur_s=dur_s,
+                    label=f"a{position}",
+                )
+            )
+            concat_inputs.append(f"[v{position}][a{position}]")
+        filters.append(
+            "".join(concat_inputs) + f"concat=n={len(ordered)}:v=1:a=1[vcat][acat]"
+        )
+        text_filters = self._text_filters(cues, job_dir)
+        if text_filters:
+            filters.append("[vcat]" + ",".join(text_filters) + "[vout]")
+        else:
+            filters.append("[vcat]null[vout]")
+        total_s = _seconds(total_ms)
+        filters.append(
+            f"[acat]apad=whole_dur={total_s},atrim=duration={total_s},"
+            "asetpts=PTS-STARTPTS[aout]"
+        )
+        args += [
+            "-filter_complex",
+            ";".join(filters),
+            "-map",
+            "[vout]",
+            "-map",
+            "[aout]",
+            "-c:v",
+            "libx264",
+            "-preset",
+            self.options.preset,
+            "-crf",
+            str(self.options.crf),
+            "-profile:v",
+            "high",
+            "-pix_fmt",
+            "yuv420p",
+            "-r",
+            str(OUTPUT_FPS),
+            "-c:a",
+            "aac",
+            "-b:a",
+            f"{self.options.audio_bitrate_k}k",
+            "-ar",
+            str(AUDIO_RATE),
+            "-ac",
+            "2",
+            "-threads",
+            str(self.options.threads),
+            "-t",
+            total_s,
+            "-movflags",
+            "+faststart",
+            _checked(output_path),
+        ]
+        await self._run(args)
+        if not output_path.is_file() or output_path.stat().st_size == 0:
+            raise MediaCompileError("render_output_missing", "FFmpeg produced no file.")
+        if output_path.stat().st_size > self.options.max_output_bytes:
+            raise MediaCompileError(
+                "render_output_too_large", "Rendered file exceeds the size limit."
+            )
+        probe = await probe_media(output_path, timeout_s=30)
+        if probe.video is None or probe.duration_ms is None:
+            raise MediaCompileError(
+                "render_probe_failed", "Output has no video stream."
+            )
+        if (probe.video.width, probe.video.height) != (CANVAS_WIDTH, CANVAS_HEIGHT):
+            raise MediaCompileError(
+                "render_dimensions_mismatch", "Output is not 1080x1920."
+            )
+        if abs(probe.duration_ms - total_ms) > DURATION_TOLERANCE_MS:
+            raise MediaCompileError(
+                "render_duration_mismatch",
+                f"Output duration {probe.duration_ms} ms differs from plan {total_ms} ms.",
+            )
+        video_ms = probe.video.duration_ms or probe.duration_ms
+        audio_ms = probe.audio.duration_ms if probe.audio else None
+        drift = abs(video_ms - audio_ms) if audio_ms is not None else None
+        return CompiledRender(
+            output_path=output_path,
+            metadata=CompiledVideoMetadata(
+                duration_ms=probe.duration_ms,
+                width=probe.video.width,
+                height=probe.video.height,
+                video_codec=probe.video.codec,
+                audio_codec=probe.audio.codec if probe.audio else None,
+                has_audio=probe.has_audio,
+            ),
+            audio_video_drift_ms=drift,
+            options=self.options,
+            scene_order=[index for index, _ in ordered],
+            cues_burned=len(cues),
+        )
+
+    async def _fit_voiceover(
+        self, voiceover_path: Path, *, total_ms: int, job_dir: Path
+    ) -> Path:
+        """Loudness-normalise the narration and fit it to the output timeline.
+
+        The result is a stereo 48 kHz WAV exactly ``total_ms`` long, so per-scene
+        slices at ``output_start_ms`` stay in sync with the scene timing/captions.
+        """
+        probe = await probe_media(voiceover_path, timeout_s=30)
+        if probe.duration_ms is None:
+            raise MediaCompileError(
+                "voiceover_unreadable", "Voiceover duration is unknown."
+            )
+        fit = fit_voiceover(probe.duration_ms, total_ms)
+        if not fit.fits:
+            raise MediaCompileError(
+                "voiceover_too_long",
+                f"Voiceover is {probe.duration_ms} ms for a {total_ms} ms video; "
+                f"even {VOICEOVER_MAX_TEMPO}x speed-up would cut it. Shorten the script.",
+            )
+        total_s = _seconds(total_ms)
+        chain = ["loudnorm=I=-16:TP=-1.5:LRA=11"]
+        if fit.tempo > 1.0:
+            chain.append(f"atempo={fit.tempo}")
+        chain += [
+            f"aresample={AUDIO_RATE}",
+            "aformat=sample_fmts=fltp:channel_layouts=stereo",
+            f"apad=whole_dur={total_s}",
+            f"atrim=duration={total_s}",
+            "asetpts=PTS-STARTPTS",
+        ]
+        fitted = job_dir / "voiceover-fit.wav"
+        await self._run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-hide_banner",
+                "-v",
+                "error",
+                "-y",
+                "-i",
+                _checked(voiceover_path),
+                "-af",
+                ",".join(chain),
+                "-ar",
+                str(AUDIO_RATE),
+                "-ac",
+                "2",
+                _checked(fitted),
+            ]
+        )
+        return fitted
+
+    @staticmethod
+    def _video_chain(input_index: int, scene: EditScene, dur_s: str, label: str) -> str:
+        chain = [
+            f"[{input_index}:v]trim=duration={dur_s}",
+            "setpts=PTS-STARTPTS",
+            f"fps={OUTPUT_FPS}",
+            (
+                f"scale={CANVAS_WIDTH}:{CANVAS_HEIGHT}:"
+                "force_original_aspect_ratio=decrease:flags=lanczos"
+            ),
+            f"pad={CANVAS_WIDTH}:{CANVAS_HEIGHT}:(ow-iw)/2:(oh-ih)/2:color=black",
+            "setsar=1",
+        ]
+        if scene.operation == "end_card":
+            chain += [
+                "gblur=sigma=28",
+                "drawbox=x=0:y=0:w=iw:h=ih:color=black@0.55:t=fill",
+            ]
+        chain += [
+            "format=yuv420p",
+            "tpad=stop_mode=clone:stop_duration=1",
+            f"trim=duration={dur_s}",
+            f"setpts=PTS-STARTPTS[{label}]",
+        ]
+        return ",".join(chain)
+
+    @staticmethod
+    def _audio_chain(
+        *,
+        effective: EffectiveAudio,
+        source_input: int | None,
+        voiceover_input: int | None,
+        dur_s: str,
+        label: str,
+    ) -> str:
+        norm = (
+            f"asetpts=PTS-STARTPTS,aresample={AUDIO_RATE},"
+            "aformat=sample_fmts=fltp:channel_layouts=stereo,"
+            f"apad=whole_dur={dur_s},atrim=duration={dur_s}"
+        )
+        silence = (
+            f"anullsrc=r={AUDIO_RATE}:cl=stereo,atrim=duration={dur_s},"
+            "aformat=sample_fmts=fltp:channel_layouts=stereo"
+        )
+        if effective == "voiceover" and voiceover_input is not None:
+            return f"[{voiceover_input}:a]atrim=duration={dur_s},{norm}[{label}]"
+        if effective == "mix" and voiceover_input is not None:
+            voice = f"[{voiceover_input}:a]atrim=duration={dur_s},{norm}"
+            if source_input is None:
+                return f"{voice}[{label}]"
+            # Narration keys a sidechain compressor on the source bed so the source
+            # speech/music duck under it and recover in the pauses.
+            return (
+                f"[{source_input}:a]atrim=duration={dur_s},{norm},"
+                f"volume={SOURCE_BED_VOLUME}[{label}s];"
+                f"{voice},asplit=2[{label}k][{label}v];"
+                f"[{label}s][{label}k]sidechaincompress=threshold={DUCK_THRESHOLD}:"
+                f"ratio={DUCK_RATIO}:attack={DUCK_ATTACK_MS}:release={DUCK_RELEASE_MS}:"
+                f"makeup=1[{label}d];"
+                f"[{label}d][{label}v]amix=inputs=2:duration=first:normalize=0,"
+                f"alimiter=limit=0.95,atrim=duration={dur_s}[{label}]"
+            )
+        if effective == "mute" or source_input is None:
+            return f"{silence}[{label}]"
+        return f"[{source_input}:a]atrim=duration={dur_s},{norm}[{label}]"
+
+    @staticmethod
+    def _text_filters(cues: list[CaptionCue], job_dir: Path) -> list[str]:
+        filters: list[str] = []
+        font = _checked(Path(FONT_FILE))
+        for cue in cues:
+            box_x = round(cue.box.x * CANVAS_WIDTH)
+            box_w = round(cue.box.width * CANVAS_WIDTH)
+            box_y = round(cue.box.y * CANVAS_HEIGHT)
+            box_h = round(cue.box.height * CANVAS_HEIGHT)
+            block_h = cue.line_height_px * len(cue.lines)
+            top = box_y + max(0, (box_h - block_h) // 2)
+            # Overflowing blocks stay on canvas (bottom-anchored inside 1920 px).
+            top = max(0, min(top, CANVAS_HEIGHT - block_h - 8))
+            start = _seconds(cue.start_ms)
+            end = _seconds(cue.end_ms)
+            caption_box = cue.kind != "end_card"
+            for line_no, line in enumerate(cue.lines):
+                text_file = job_dir / f"cue-{cue.index:03d}-{line_no:02d}.txt"
+                text_file.write_text(line, encoding="utf-8")
+                y = top + line_no * cue.line_height_px
+                parts = [
+                    f"drawtext=fontfile={font}",
+                    f"textfile={_checked(text_file)}",
+                    "expansion=none",
+                    f"fontsize={cue.font_size_px}",
+                    "fontcolor=white",
+                    "borderw=4",
+                    "bordercolor=black@0.85",
+                    f"x={box_x}+({box_w}-text_w)/2",
+                    f"y={y}",
+                    f"enable='between(t,{start},{end})'",
+                ]
+                if caption_box:
+                    parts += ["box=1", "boxcolor=black@0.35", "boxborderw=10"]
+                filters.append(":".join(parts))
+        return filters
+
+    async def _run(self, args: list[str]) -> None:
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *args,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.PIPE,
+            )
+        except FileNotFoundError as exc:
+            raise MediaCompileError(
+                "ffmpeg_not_found", "FFmpeg is not installed."
+            ) from exc
+        try:
+            _, stderr = await asyncio.wait_for(
+                proc.communicate(), timeout=self.options.timeout_s
+            )
+        except TimeoutError as exc:
+            proc.kill()
+            await proc.wait()
+            raise MediaCompileError(
+                "render_timeout", f"FFmpeg exceeded {self.options.timeout_s:.0f}s."
+            ) from exc
+        if proc.returncode != 0:
+            tail = stderr.decode("utf-8", errors="replace").strip()[-400:]
+            logger.warning("edl compile failed rc=%s", proc.returncode)
+            raise MediaCompileError("render_failed", f"FFmpeg failed: {tail}")

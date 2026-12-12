@@ -1,32 +1,31 @@
 """PostgreSQL persistence for versioned campaign workflow artifacts."""
 
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
+from app.core.config import settings
+from app.core.exceptions import AppError
 from app.infrastructure.workflows.campaign_generation.artifacts import canonical_hash
 from app.infrastructure.workflows.campaign_generation.models import (
     AttemptStatus,
+    CampaignWorkflowApproval,
     CampaignWorkflowArtifact,
     CampaignWorkflowArtifactEvidence,
-    CampaignWorkflowApproval,
     CampaignWorkflowAttempt,
+    CampaignWorkflowBudgetEntry,
     CampaignWorkflowRun,
     WorkflowStatus,
-)
-from app.core.exceptions import AppError
-from app.core.config import settings
-from app.modules.organization.models import Organization
-from app.modules.campaign_internationalization.models import CampaignCountryGeneration
-from app.infrastructure.workflows.campaign_generation.models import (
-    CampaignWorkflowBudgetEntry,
 )
 from app.modules.campaign_internationalization.generation_schemas import (
     CountryGenerationInput,
 )
+from app.modules.campaign_internationalization.models import CampaignCountryGeneration
+from app.modules.organization.models import Organization
 
 
 class WorkflowPersistencePort(Protocol):
@@ -164,7 +163,11 @@ class WorkflowPersistence:
         self, *, run_id: uuid.UUID, node_id: str, resource: str, amount: int
     ) -> CampaignWorkflowBudgetEntry:
         if amount <= 0:
-            raise AppError(422, "invalid_budget_reservation", "Budget reservation must be positive.")
+            raise AppError(
+                422,
+                "invalid_budget_reservation",
+                "Budget reservation must be positive.",
+            )
         run = self.session.exec(
             select(CampaignWorkflowRun)
             .where(col(CampaignWorkflowRun.id) == run_id)
@@ -174,7 +177,9 @@ class WorkflowPersistence:
             raise AppError(404, "workflow_run_not_found", "Workflow run not found.")
         limit = run.budget.get(resource)
         if not isinstance(limit, int):
-            raise AppError(422, "unknown_budget_resource", "Budget resource is not configured.")
+            raise AppError(
+                422, "unknown_budget_resource", "Budget resource is not configured."
+            )
         entries = self.session.exec(
             select(CampaignWorkflowBudgetEntry).where(
                 col(CampaignWorkflowBudgetEntry.run_id) == run.id,
@@ -187,7 +192,9 @@ class WorkflowPersistence:
             if entry.status in {"reserved", "settled"}
         )
         if used + amount > limit:
-            raise AppError(409, "campaign_budget_exhausted", "Campaign run budget is exhausted.")
+            raise AppError(
+                409, "campaign_budget_exhausted", "Campaign run budget is exhausted."
+            )
         entry = CampaignWorkflowBudgetEntry(
             run_id=run.id,
             organization_id=run.organization_id,
@@ -228,7 +235,9 @@ class WorkflowPersistence:
         if entry is None:
             raise AppError(404, "budget_entry_not_found", "Budget entry not found.")
         if entry.status != "reserved" or consumed < 0 or consumed > entry.reserved:
-            raise AppError(409, "invalid_budget_settlement", "Budget settlement is invalid.")
+            raise AppError(
+                409, "invalid_budget_settlement", "Budget settlement is invalid."
+            )
         entry.consumed = consumed
         entry.status = "settled"
         entry.settled_at = datetime.now(UTC)
@@ -404,22 +413,35 @@ class WorkflowPersistence:
         decision: str,
         user_id: uuid.UUID,
         rationale: str | None = None,
+        on_recorded: Callable[[CampaignWorkflowApproval], None] | None = None,
     ) -> CampaignWorkflowApproval:
-        """Record an authorized human decision bound to the exact output hash."""
+        """Record an authorized human decision bound to the exact output hash.
+
+        ``on_recorded`` may add rows (e.g. the resume outbox entry) to the same
+        session so they commit atomically with the approval.
+        """
         run = self.get_run(run_id)
         artifact = self.session.get(CampaignWorkflowArtifact, artifact_id)
         if artifact is None or artifact.run_id != run.id:
-            raise AppError(404, "workflow_artifact_not_found", "Workflow artifact not found.")
+            raise AppError(
+                404, "workflow_artifact_not_found", "Workflow artifact not found."
+            )
         organization = self.session.get(Organization, run.organization_id)
         if organization is None or organization.user_id != user_id:
             raise AppError(404, "workflow_run_not_found", "Workflow run not found.")
         if decision not in {"approved", "rejected"}:
-            raise AppError(422, "invalid_approval_decision", "Approval decision is invalid.")
+            raise AppError(
+                422, "invalid_approval_decision", "Approval decision is invalid."
+            )
         if gate not in {"strategy", "final_output"}:
             raise AppError(422, "invalid_approval_gate", "Approval gate is invalid.")
         expected_nodes = {"N12"} if gate == "strategy" else {"N21", "N24"}
         if artifact.node_id not in expected_nodes:
-            raise AppError(409, "approval_artifact_mismatch", "Artifact is not valid for this approval gate.")
+            raise AppError(
+                409,
+                "approval_artifact_mismatch",
+                "Artifact is not valid for this approval gate.",
+            )
         approval = CampaignWorkflowApproval(
             run_id=run.id,
             artifact_id=artifact.id,
@@ -433,14 +455,19 @@ class WorkflowPersistence:
             decided_by_user_id=user_id,
             rationale=rationale[:2000] if rationale else None,
         )
+        # A decision does not change run status: the run stays PAUSED at its
+        # gate until the resume job claims it (approval) or a later decision
+        # supersedes a rejection. The resume job sets RUNNING via its lease.
         self.session.add(approval)
-        run.status = WorkflowStatus.PAUSED
-        self.session.add(run)
+        if on_recorded is not None:
+            on_recorded(approval)
         self.session.commit()
         self.session.refresh(approval)
         return approval
 
-    def has_approval(self, *, run_id: uuid.UUID, artifact_id: uuid.UUID, gate: str) -> bool:
+    def has_approval(
+        self, *, run_id: uuid.UUID, artifact_id: uuid.UUID, gate: str
+    ) -> bool:
         artifact = self.session.get(CampaignWorkflowArtifact, artifact_id)
         if artifact is None or artifact.run_id != run_id:
             return False
@@ -487,3 +514,51 @@ class WorkflowPersistence:
         run.lease_expires_at = None
         self.session.add(run)
         self.session.commit()
+
+    def set_run_status(
+        self,
+        run: CampaignWorkflowRun,
+        status: WorkflowStatus,
+        *,
+        finished: bool = False,
+    ) -> None:
+        """Persist a run lifecycle status (graph integration owns this, not nodes)."""
+        run.status = status
+        run.finished_at = datetime.now(UTC) if finished else None
+        self.session.add(run)
+        self.session.commit()
+
+    def latest_artifacts_by_node(
+        self, run_id: uuid.UUID
+    ) -> dict[str, CampaignWorkflowArtifact]:
+        """Newest artifact per node id, ordered like the approval gate lookups."""
+        rows = self.session.exec(
+            select(CampaignWorkflowArtifact)
+            .where(col(CampaignWorkflowArtifact.run_id) == run_id)
+            .order_by(
+                col(CampaignWorkflowArtifact.created_at).desc(),
+                col(CampaignWorkflowArtifact.id).desc(),
+            )
+        ).all()
+        latest: dict[str, CampaignWorkflowArtifact] = {}
+        for row in rows:
+            latest.setdefault(row.node_id, row)
+        return latest
+
+    def find_run_for_short(
+        self, generation_id: uuid.UUID, focus_short_id: uuid.UUID | None
+    ) -> CampaignWorkflowRun | None:
+        """Newest run of a country generation for one source Short (or text-only)."""
+        rows = self.session.exec(
+            select(CampaignWorkflowRun)
+            .where(col(CampaignWorkflowRun.generation_id) == generation_id)
+            .order_by(
+                col(CampaignWorkflowRun.created_at).desc(),
+                col(CampaignWorkflowRun.id).desc(),
+            )
+        ).all()
+        wanted = str(focus_short_id) if focus_short_id is not None else None
+        for row in rows:
+            if (row.snapshot or {}).get("focus_short_id") == wanted:
+                return row
+        return None

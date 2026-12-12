@@ -86,21 +86,6 @@ def _error_update(code: str) -> dict[str, Any]:
     return {"current_stage": NODE_ID, "stage_errors": {NODE_ID: code}}
 
 
-def _summary(
-    result: SnapshotResult, artifact: CampaignWorkflowArtifact
-) -> dict[str, Any]:
-    return {
-        "status": result.status,
-        "schema_version": result.schema_version,
-        "output_hash": artifact.output_hash,
-        "blocker_codes": sorted({blocker.code for blocker in result.blockers}),
-        "warning_count": len(result.warnings),
-        "input_version": result.input_version.version if result.input_version else None,
-        "product_count": len(result.products),
-        "asset_count": len(result.assets),
-    }
-
-
 def build_validate_and_snapshot_node(
     *,
     persistence: SnapshotPersistencePort,
@@ -134,10 +119,11 @@ def build_validate_and_snapshot_node(
                 return _error_update(ERROR_RUN_MISMATCH)
 
             result = snapshot_service.snapshot(generation_input)
+            payload = result.model_dump(mode="json")
             artifact = persistence.save_artifact(
                 run=run,
                 attempt=attempt,
-                payload=result.model_dump(mode="json"),
+                payload=payload,
                 schema_version=result.schema_version,
                 assets=[
                     ref.model_dump(mode="json") for ref in result.asset_references()
@@ -168,7 +154,8 @@ def build_validate_and_snapshot_node(
 
         update: dict[str, Any] = {
             "workflow_artifact_ids": {NODE_ID: artifact.id},
-            "node_outputs": {NODE_ID: _summary(result, artifact)},
+            # Node contract: downstream nodes read the exact persisted payload.
+            "node_outputs": {NODE_ID: payload},
             "current_stage": NODE_ID,
         }
         if result.status == "blocked":

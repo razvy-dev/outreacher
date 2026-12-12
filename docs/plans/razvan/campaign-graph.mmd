@@ -1,0 +1,108 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	N01_validate_and_snapshot(N01_validate_and_snapshot)
+	N02_inspect_source_media(N02_inspect_source_media)
+	N03_transcribe_and_ocr(N03_transcribe_and_ocr)
+	N04_analyze_source_strategy(N04_analyze_source_strategy)
+	N05_retrieve_org_knowledge(N05_retrieve_org_knowledge)
+	N06_plan_research(N06_plan_research)
+	N07_research_market_evidence(N07_research_market_evidence)
+	N08_map_audience_and_interests(N08_map_audience_and_interests)
+	N09_assess_competitors_and_conventions(N09_assess_competitors_and_conventions)
+	N10_assess_consumer_and_offer_fit(N10_assess_consumer_and_offer_fit)
+	N11_verify_placement_constraints(N11_verify_placement_constraints)
+	N12_synthesize_strategy(N12_synthesize_strategy)
+	N13_await_strategy_approval(N13_await_strategy_approval)
+	N14_draft_localized_copy(N14_draft_localized_copy)
+	N15_plan_video_edit(N15_plan_video_edit)
+	N16_preflight_render(N16_preflight_render)
+	N17_evaluate_draft(N17_evaluate_draft)
+	N18_revise_draft_once(N18_revise_draft_once)
+	N19_generate_voiceover(N19_generate_voiceover)
+	N20_align_audio_and_captions(N20_align_audio_and_captions)
+	N21_compile_video(N21_compile_video)
+	N22_validate_render_technically(N22_validate_render_technically)
+	N23_review_render_semantically(N23_review_render_semantically)
+	N24_resolve_render_issues(N24_resolve_render_issues)
+	N25_await_final_review(N25_await_final_review)
+	N26_package_and_export(N26_package_and_export)
+	J01_join_source_and_knowledge(J01_join_source_and_knowledge<hr/><small><em>defer = True</em></small>)
+	J02_join_research_branches(J02_join_research_branches)
+	__end__([<p>__end__</p>]):::last
+	J01_join_source_and_knowledge -.-> N06_plan_research;
+	J01_join_source_and_knowledge -.-> __end__;
+	J02_join_research_branches -.-> N12_synthesize_strategy;
+	J02_join_research_branches -.-> __end__;
+	N01_validate_and_snapshot -.-> N02_inspect_source_media;
+	N01_validate_and_snapshot -.-> N05_retrieve_org_knowledge;
+	N01_validate_and_snapshot -.-> __end__;
+	N02_inspect_source_media -.-> N03_transcribe_and_ocr;
+	N02_inspect_source_media -.-> __end__;
+	N03_transcribe_and_ocr -.-> N04_analyze_source_strategy;
+	N03_transcribe_and_ocr -.-> __end__;
+	N04_analyze_source_strategy --> J01_join_source_and_knowledge;
+	N05_retrieve_org_knowledge --> J01_join_source_and_knowledge;
+	N06_plan_research -.-> N07_research_market_evidence;
+	N06_plan_research -.-> __end__;
+	N07_research_market_evidence -.-> N08_map_audience_and_interests;
+	N07_research_market_evidence -.-> N09_assess_competitors_and_conventions;
+	N07_research_market_evidence -.-> N10_assess_consumer_and_offer_fit;
+	N07_research_market_evidence -.-> N11_verify_placement_constraints;
+	N07_research_market_evidence -.-> __end__;
+	N08_map_audience_and_interests --> J02_join_research_branches;
+	N09_assess_competitors_and_conventions --> J02_join_research_branches;
+	N10_assess_consumer_and_offer_fit --> J02_join_research_branches;
+	N11_verify_placement_constraints --> J02_join_research_branches;
+	N12_synthesize_strategy -.-> N13_await_strategy_approval;
+	N12_synthesize_strategy -.-> __end__;
+	N13_await_strategy_approval -.-> N14_draft_localized_copy;
+	N13_await_strategy_approval -.-> __end__;
+	N14_draft_localized_copy -.-> N15_plan_video_edit;
+	N14_draft_localized_copy -.-> N17_evaluate_draft;
+	N14_draft_localized_copy -.-> __end__;
+	N15_plan_video_edit -.-> N16_preflight_render;
+	N15_plan_video_edit -.-> __end__;
+	N16_preflight_render -.-> N17_evaluate_draft;
+	N16_preflight_render -.-> __end__;
+	N17_evaluate_draft -.-> N18_revise_draft_once;
+	N17_evaluate_draft -.-> N19_generate_voiceover;
+	N17_evaluate_draft -.-> __end__;
+	N18_revise_draft_once -.-> N16_preflight_render;
+	N18_revise_draft_once -.-> N17_evaluate_draft;
+	N18_revise_draft_once -.-> N19_generate_voiceover;
+	N18_revise_draft_once -.-> __end__;
+	N19_generate_voiceover -.-> N20_align_audio_and_captions;
+	N19_generate_voiceover -.-> __end__;
+	N20_align_audio_and_captions -.-> N21_compile_video;
+	N20_align_audio_and_captions -.-> __end__;
+	N21_compile_video -.-> N22_validate_render_technically;
+	N21_compile_video -.-> __end__;
+	N22_validate_render_technically -.-> J01_join_source_and_knowledge;
+	N22_validate_render_technically -.-> N23_review_render_semantically;
+	N22_validate_render_technically -.-> __end__;
+	N23_review_render_semantically -.-> N24_resolve_render_issues;
+	N23_review_render_semantically -.-> N25_await_final_review;
+	N23_review_render_semantically -.-> __end__;
+	N24_resolve_render_issues -.-> N22_validate_render_technically;
+	N24_resolve_render_issues -.-> N25_await_final_review;
+	N24_resolve_render_issues -.-> __end__;
+	N25_await_final_review -.-> J01_join_source_and_knowledge;
+	N25_await_final_review -.-> N26_package_and_export;
+	N25_await_final_review -.-> __end__;
+	__start__ -.-> N01_validate_and_snapshot;
+	__start__ -.-> N13_await_strategy_approval;
+	__start__ -.-> N25_await_final_review;
+	N26_package_and_export --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
+
+
+%% Note: the dotted N22/N25 -> J01 edges are a LangGraph drawing artifact of the
+%% deferred join (defer=True); at runtime J01 only fires after N04/N05 (verified
+%% with stub-node scenario runs: N06 executes exactly once on every route).
