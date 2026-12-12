@@ -5,6 +5,7 @@ class AssetKind(StrEnum):
     LOGO = "logo"
     FONT = "font"
     BRAND_GUIDE = "brand_guide"
+    GUIDELINE = "guideline"
     PHOTO = "photo"
     VIDEO = "video"
     MUSIC = "music"

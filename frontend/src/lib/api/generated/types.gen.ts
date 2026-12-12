@@ -7,7 +7,7 @@ export type ClientOptions = {
 /**
  * AssetKind
  */
-export type AssetKind = 'logo' | 'font' | 'brand_guide' | 'photo' | 'video' | 'music' | 'reference_ad';
+export type AssetKind = 'logo' | 'font' | 'brand_guide' | 'guideline' | 'photo' | 'video' | 'music' | 'reference_ad';
 
 /**
  * AssetProcessingStatus
@@ -707,6 +707,144 @@ export type OrganizationCreate = {
 };
 
 /**
+ * OrganizationKnowledgeAnswer
+ */
+export type OrganizationKnowledgeAnswer = {
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Answer
+     */
+    answer: string;
+    /**
+     * Citations
+     */
+    citations: Array<OrganizationKnowledgeCitation>;
+    /**
+     * Index Stale
+     */
+    index_stale: boolean;
+    /**
+     * Stale Sources Excluded
+     */
+    stale_sources_excluded: number;
+    /**
+     * Generated At
+     */
+    generated_at: string;
+};
+
+/**
+ * OrganizationKnowledgeCitation
+ */
+export type OrganizationKnowledgeCitation = {
+    /**
+     * Passage Id
+     */
+    passage_id: string;
+    /**
+     * Source Kind
+     */
+    source_kind: string;
+    /**
+     * Source Id
+     */
+    source_id: string;
+    /**
+     * Source Title
+     */
+    source_title: string;
+    /**
+     * Locator
+     */
+    locator?: string | null;
+    /**
+     * Excerpt
+     */
+    excerpt: string;
+    /**
+     * Score
+     */
+    score: number;
+};
+
+/**
+ * OrganizationKnowledgeQuestion
+ */
+export type OrganizationKnowledgeQuestion = {
+    /**
+     * Question
+     */
+    question: string;
+    /**
+     * Top K
+     */
+    top_k?: number;
+};
+
+/**
+ * OrganizationKnowledgeSearchResult
+ */
+export type OrganizationKnowledgeSearchResult = {
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Index Revision
+     */
+    index_revision: number;
+    /**
+     * Stale Sources Excluded
+     */
+    stale_sources_excluded: number;
+    /**
+     * Index Stale
+     */
+    index_stale: boolean;
+    /**
+     * Citations
+     */
+    citations: Array<OrganizationKnowledgeCitation>;
+};
+
+/**
+ * OrganizationKnowledgeStatus
+ */
+export type OrganizationKnowledgeStatus = {
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Revision
+     */
+    revision: number;
+    /**
+     * Index Stale
+     */
+    index_stale: boolean;
+    /**
+     * Source Count
+     */
+    source_count: number;
+    /**
+     * Passage Count
+     */
+    passage_count: number;
+    /**
+     * Updated At
+     */
+    updated_at: string | null;
+};
+
+/**
  * OrganizationProfileCreate
  */
 export type OrganizationProfileCreate = {
@@ -1024,6 +1162,10 @@ export type AssetsGetAssetErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1031,6 +1173,14 @@ export type AssetsGetAssetErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type AssetsGetAssetError = AssetsGetAssetErrors[keyof AssetsGetAssetErrors];
@@ -1073,6 +1223,10 @@ export type AssetsUploadAssetErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1080,6 +1234,14 @@ export type AssetsUploadAssetErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type AssetsUploadAssetError = AssetsUploadAssetErrors[keyof AssetsUploadAssetErrors];
@@ -1127,6 +1289,10 @@ export type AssetsGetAssetUrlErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1134,6 +1300,14 @@ export type AssetsGetAssetUrlErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type AssetsGetAssetUrlError = AssetsGetAssetUrlErrors[keyof AssetsGetAssetUrlErrors];
@@ -1176,6 +1350,10 @@ export type BrandsCreateBrandErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1183,6 +1361,14 @@ export type BrandsCreateBrandErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type BrandsCreateBrandError = BrandsCreateBrandErrors[keyof BrandsCreateBrandErrors];
@@ -1225,6 +1411,10 @@ export type LoginLoginAccessTokenErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1232,6 +1422,14 @@ export type LoginLoginAccessTokenErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LoginLoginAccessTokenError = LoginLoginAccessTokenErrors[keyof LoginLoginAccessTokenErrors];
@@ -1274,6 +1472,10 @@ export type LoginLogoutErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1281,6 +1483,14 @@ export type LoginLogoutErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LoginLogoutError = LoginLogoutErrors[keyof LoginLogoutErrors];
@@ -1323,6 +1533,10 @@ export type LoginTestTokenErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1330,6 +1544,14 @@ export type LoginTestTokenErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LoginTestTokenError = LoginTestTokenErrors[keyof LoginTestTokenErrors];
@@ -1377,6 +1599,10 @@ export type LoginRecoverPasswordErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1384,6 +1610,14 @@ export type LoginRecoverPasswordErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LoginRecoverPasswordError = LoginRecoverPasswordErrors[keyof LoginRecoverPasswordErrors];
@@ -1426,6 +1660,10 @@ export type LoginResetPasswordErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1433,6 +1671,14 @@ export type LoginResetPasswordErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LoginResetPasswordError = LoginResetPasswordErrors[keyof LoginResetPasswordErrors];
@@ -1480,6 +1726,10 @@ export type LoginRecoverPasswordHtmlContentErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1487,6 +1737,14 @@ export type LoginRecoverPasswordHtmlContentErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LoginRecoverPasswordHtmlContentError = LoginRecoverPasswordHtmlContentErrors[keyof LoginRecoverPasswordHtmlContentErrors];
@@ -1538,6 +1796,10 @@ export type UsersReadUsersErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1545,6 +1807,14 @@ export type UsersReadUsersErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersReadUsersError = UsersReadUsersErrors[keyof UsersReadUsersErrors];
@@ -1587,6 +1857,10 @@ export type UsersCreateUserErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1594,6 +1868,14 @@ export type UsersCreateUserErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersCreateUserError = UsersCreateUserErrors[keyof UsersCreateUserErrors];
@@ -1636,6 +1918,10 @@ export type UsersDeleteUserMeErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1643,6 +1929,14 @@ export type UsersDeleteUserMeErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersDeleteUserMeError = UsersDeleteUserMeErrors[keyof UsersDeleteUserMeErrors];
@@ -1685,6 +1979,10 @@ export type UsersReadUserMeErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1692,6 +1990,14 @@ export type UsersReadUserMeErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersReadUserMeError = UsersReadUserMeErrors[keyof UsersReadUserMeErrors];
@@ -1734,6 +2040,10 @@ export type UsersUpdateUserMeErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1741,6 +2051,14 @@ export type UsersUpdateUserMeErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersUpdateUserMeError = UsersUpdateUserMeErrors[keyof UsersUpdateUserMeErrors];
@@ -1783,6 +2101,10 @@ export type UsersUpdatePasswordMeErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1790,6 +2112,14 @@ export type UsersUpdatePasswordMeErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersUpdatePasswordMeError = UsersUpdatePasswordMeErrors[keyof UsersUpdatePasswordMeErrors];
@@ -1832,6 +2162,10 @@ export type UsersRegisterUserErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1839,6 +2173,14 @@ export type UsersRegisterUserErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersRegisterUserError = UsersRegisterUserErrors[keyof UsersRegisterUserErrors];
@@ -1886,6 +2228,10 @@ export type UsersDeleteUserErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1893,6 +2239,14 @@ export type UsersDeleteUserErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersDeleteUserError = UsersDeleteUserErrors[keyof UsersDeleteUserErrors];
@@ -1940,6 +2294,10 @@ export type UsersReadUserByIdErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -1947,6 +2305,14 @@ export type UsersReadUserByIdErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersReadUserByIdError = UsersReadUserByIdErrors[keyof UsersReadUserByIdErrors];
@@ -1994,6 +2360,10 @@ export type UsersUpdateUserErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2001,6 +2371,14 @@ export type UsersUpdateUserErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UsersUpdateUserError = UsersUpdateUserErrors[keyof UsersUpdateUserErrors];
@@ -2043,6 +2421,10 @@ export type UtilsHealthCheckErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2050,6 +2432,14 @@ export type UtilsHealthCheckErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type UtilsHealthCheckError = UtilsHealthCheckErrors[keyof UtilsHealthCheckErrors];
@@ -2103,6 +2493,10 @@ export type CountriesReadCountriesErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2110,6 +2504,14 @@ export type CountriesReadCountriesErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type CountriesReadCountriesError = CountriesReadCountriesErrors[keyof CountriesReadCountriesErrors];
@@ -2165,6 +2567,10 @@ export type CountriesSearchCountriesErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2172,6 +2578,14 @@ export type CountriesSearchCountriesErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type CountriesSearchCountriesError = CountriesSearchCountriesErrors[keyof CountriesSearchCountriesErrors];
@@ -2223,6 +2637,10 @@ export type IndustriesReadIndustriesErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2230,6 +2648,14 @@ export type IndustriesReadIndustriesErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type IndustriesReadIndustriesError = IndustriesReadIndustriesErrors[keyof IndustriesReadIndustriesErrors];
@@ -2285,6 +2711,10 @@ export type IndustriesSearchIndustriesErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2292,6 +2722,14 @@ export type IndustriesSearchIndustriesErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type IndustriesSearchIndustriesError = IndustriesSearchIndustriesErrors[keyof IndustriesSearchIndustriesErrors];
@@ -2334,6 +2772,10 @@ export type IcpsListIcpsErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2341,6 +2783,14 @@ export type IcpsListIcpsErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type IcpsListIcpsError = IcpsListIcpsErrors[keyof IcpsListIcpsErrors];
@@ -2383,6 +2833,10 @@ export type IcpsCreateIcpErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2390,6 +2844,14 @@ export type IcpsCreateIcpErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type IcpsCreateIcpError = IcpsCreateIcpErrors[keyof IcpsCreateIcpErrors];
@@ -2437,6 +2899,10 @@ export type IcpsDeleteIcpErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2444,6 +2910,14 @@ export type IcpsDeleteIcpErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type IcpsDeleteIcpError = IcpsDeleteIcpErrors[keyof IcpsDeleteIcpErrors];
@@ -2491,6 +2965,10 @@ export type IcpsGetIcpErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2498,6 +2976,14 @@ export type IcpsGetIcpErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type IcpsGetIcpError = IcpsGetIcpErrors[keyof IcpsGetIcpErrors];
@@ -2545,6 +3031,10 @@ export type IcpsUpdateIcpErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2552,6 +3042,14 @@ export type IcpsUpdateIcpErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type IcpsUpdateIcpError = IcpsUpdateIcpErrors[keyof IcpsUpdateIcpErrors];
@@ -2603,6 +3101,10 @@ export type LanguagesReadLanguagesErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2610,6 +3112,14 @@ export type LanguagesReadLanguagesErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LanguagesReadLanguagesError = LanguagesReadLanguagesErrors[keyof LanguagesReadLanguagesErrors];
@@ -2665,6 +3175,10 @@ export type LanguagesSearchLanguagesErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2672,6 +3186,14 @@ export type LanguagesSearchLanguagesErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type LanguagesSearchLanguagesError = LanguagesSearchLanguagesErrors[keyof LanguagesSearchLanguagesErrors];
@@ -2727,6 +3249,10 @@ export type MarketsReadMarketsErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2734,6 +3260,14 @@ export type MarketsReadMarketsErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type MarketsReadMarketsError = MarketsReadMarketsErrors[keyof MarketsReadMarketsErrors];
@@ -2793,6 +3327,10 @@ export type MarketsSearchMarketsErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2800,6 +3338,14 @@ export type MarketsSearchMarketsErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type MarketsSearchMarketsError = MarketsSearchMarketsErrors[keyof MarketsSearchMarketsErrors];
@@ -2847,6 +3393,10 @@ export type OrganizationsDeleteOrganizationErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2854,6 +3404,14 @@ export type OrganizationsDeleteOrganizationErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type OrganizationsDeleteOrganizationError = OrganizationsDeleteOrganizationErrors[keyof OrganizationsDeleteOrganizationErrors];
@@ -2901,6 +3459,10 @@ export type OrganizationsGetOrganizationErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2908,6 +3470,14 @@ export type OrganizationsGetOrganizationErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type OrganizationsGetOrganizationError = OrganizationsGetOrganizationErrors[keyof OrganizationsGetOrganizationErrors];
@@ -2955,6 +3525,10 @@ export type OrganizationsUpdateOrganizationErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -2962,6 +3536,14 @@ export type OrganizationsUpdateOrganizationErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type OrganizationsUpdateOrganizationError = OrganizationsUpdateOrganizationErrors[keyof OrganizationsUpdateOrganizationErrors];
@@ -3004,6 +3586,10 @@ export type OrganizationsCreateOrganizationErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -3011,6 +3597,14 @@ export type OrganizationsCreateOrganizationErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type OrganizationsCreateOrganizationError = OrganizationsCreateOrganizationErrors[keyof OrganizationsCreateOrganizationErrors];
@@ -3058,6 +3652,10 @@ export type OrganizationProfilesCreateOrganizationProfileErrors = {
      */
     409: ErrorResponse;
     /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
      * Unprocessable Content
      */
     422: ErrorResponse;
@@ -3065,6 +3663,14 @@ export type OrganizationProfilesCreateOrganizationProfileErrors = {
      * Internal Server Error
      */
     500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
 };
 
 export type OrganizationProfilesCreateOrganizationProfileError = OrganizationProfilesCreateOrganizationProfileErrors[keyof OrganizationProfilesCreateOrganizationProfileErrors];
@@ -3077,3 +3683,267 @@ export type OrganizationProfilesCreateOrganizationProfileResponses = {
 };
 
 export type OrganizationProfilesCreateOrganizationProfileResponse = OrganizationProfilesCreateOrganizationProfileResponses[keyof OrganizationProfilesCreateOrganizationProfileResponses];
+
+export type OrganizationKnowledgeGetOrganizationKnowledgeStatusData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/v1/organizations/{organization_id}/knowledge';
+};
+
+export type OrganizationKnowledgeGetOrganizationKnowledgeStatusErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type OrganizationKnowledgeGetOrganizationKnowledgeStatusError = OrganizationKnowledgeGetOrganizationKnowledgeStatusErrors[keyof OrganizationKnowledgeGetOrganizationKnowledgeStatusErrors];
+
+export type OrganizationKnowledgeGetOrganizationKnowledgeStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationKnowledgeStatus;
+};
+
+export type OrganizationKnowledgeGetOrganizationKnowledgeStatusResponse = OrganizationKnowledgeGetOrganizationKnowledgeStatusResponses[keyof OrganizationKnowledgeGetOrganizationKnowledgeStatusResponses];
+
+export type OrganizationKnowledgeRefreshOrganizationKnowledgeData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/v1/organizations/{organization_id}/knowledge/refresh';
+};
+
+export type OrganizationKnowledgeRefreshOrganizationKnowledgeErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type OrganizationKnowledgeRefreshOrganizationKnowledgeError = OrganizationKnowledgeRefreshOrganizationKnowledgeErrors[keyof OrganizationKnowledgeRefreshOrganizationKnowledgeErrors];
+
+export type OrganizationKnowledgeRefreshOrganizationKnowledgeResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationKnowledgeStatus;
+};
+
+export type OrganizationKnowledgeRefreshOrganizationKnowledgeResponse = OrganizationKnowledgeRefreshOrganizationKnowledgeResponses[keyof OrganizationKnowledgeRefreshOrganizationKnowledgeResponses];
+
+export type OrganizationKnowledgeSearchOrganizationKnowledgeData = {
+    body: OrganizationKnowledgeQuestion;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/v1/organizations/{organization_id}/knowledge/search';
+};
+
+export type OrganizationKnowledgeSearchOrganizationKnowledgeErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type OrganizationKnowledgeSearchOrganizationKnowledgeError = OrganizationKnowledgeSearchOrganizationKnowledgeErrors[keyof OrganizationKnowledgeSearchOrganizationKnowledgeErrors];
+
+export type OrganizationKnowledgeSearchOrganizationKnowledgeResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationKnowledgeSearchResult;
+};
+
+export type OrganizationKnowledgeSearchOrganizationKnowledgeResponse = OrganizationKnowledgeSearchOrganizationKnowledgeResponses[keyof OrganizationKnowledgeSearchOrganizationKnowledgeResponses];
+
+export type OrganizationKnowledgeAskOrganizationKnowledgeData = {
+    body: OrganizationKnowledgeQuestion;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/v1/organizations/{organization_id}/knowledge/ask';
+};
+
+export type OrganizationKnowledgeAskOrganizationKnowledgeErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type OrganizationKnowledgeAskOrganizationKnowledgeError = OrganizationKnowledgeAskOrganizationKnowledgeErrors[keyof OrganizationKnowledgeAskOrganizationKnowledgeErrors];
+
+export type OrganizationKnowledgeAskOrganizationKnowledgeResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationKnowledgeAnswer;
+};
+
+export type OrganizationKnowledgeAskOrganizationKnowledgeResponse = OrganizationKnowledgeAskOrganizationKnowledgeResponses[keyof OrganizationKnowledgeAskOrganizationKnowledgeResponses];

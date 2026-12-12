@@ -9,6 +9,7 @@ export const zAssetKind = z.enum([
     'logo',
     'font',
     'brand_guide',
+    'guideline',
     'photo',
     'video',
     'music',
@@ -255,6 +256,63 @@ export const zOrganizationCreate = z.object({
     industry_code: z.string().min(1).max(10),
     home_country_code: z.string().length(2),
     primary_language_code: z.string().min(1).max(8)
+});
+
+/**
+ * OrganizationKnowledgeCitation
+ */
+export const zOrganizationKnowledgeCitation = z.object({
+    passage_id: z.uuid(),
+    source_kind: z.string(),
+    source_id: z.string(),
+    source_title: z.string(),
+    locator: z.string().nullish(),
+    excerpt: z.string(),
+    score: z.number()
+});
+
+/**
+ * OrganizationKnowledgeAnswer
+ */
+export const zOrganizationKnowledgeAnswer = z.object({
+    organization_id: z.uuid(),
+    answer: z.string(),
+    citations: z.array(zOrganizationKnowledgeCitation),
+    index_stale: z.boolean(),
+    stale_sources_excluded: z.int(),
+    generated_at: z.iso.datetime()
+});
+
+/**
+ * OrganizationKnowledgeQuestion
+ */
+export const zOrganizationKnowledgeQuestion = z.object({
+    question: z.string().min(3).max(2000),
+    top_k: z.int().gte(1).lte(20).optional().default(8)
+});
+
+/**
+ * OrganizationKnowledgeSearchResult
+ */
+export const zOrganizationKnowledgeSearchResult = z.object({
+    organization_id: z.uuid(),
+    index_revision: z.int(),
+    stale_sources_excluded: z.int(),
+    index_stale: z.boolean(),
+    citations: z.array(zOrganizationKnowledgeCitation)
+});
+
+/**
+ * OrganizationKnowledgeStatus
+ */
+export const zOrganizationKnowledgeStatus = z.object({
+    organization_id: z.uuid(),
+    status: z.string(),
+    revision: z.int(),
+    index_stale: z.boolean(),
+    source_count: z.int(),
+    passage_count: z.int(),
+    updated_at: z.iso.datetime().nullable()
 });
 
 /**
@@ -835,3 +893,43 @@ export const zOrganizationProfilesCreateOrganizationProfilePath = z.object({
  * Successful Response
  */
 export const zOrganizationProfilesCreateOrganizationProfileResponse = zOrganizationProfilePublic;
+
+export const zOrganizationKnowledgeGetOrganizationKnowledgeStatusPath = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zOrganizationKnowledgeGetOrganizationKnowledgeStatusResponse = zOrganizationKnowledgeStatus;
+
+export const zOrganizationKnowledgeRefreshOrganizationKnowledgePath = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zOrganizationKnowledgeRefreshOrganizationKnowledgeResponse = zOrganizationKnowledgeStatus;
+
+export const zOrganizationKnowledgeSearchOrganizationKnowledgeBody = zOrganizationKnowledgeQuestion;
+
+export const zOrganizationKnowledgeSearchOrganizationKnowledgePath = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zOrganizationKnowledgeSearchOrganizationKnowledgeResponse = zOrganizationKnowledgeSearchResult;
+
+export const zOrganizationKnowledgeAskOrganizationKnowledgeBody = zOrganizationKnowledgeQuestion;
+
+export const zOrganizationKnowledgeAskOrganizationKnowledgePath = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zOrganizationKnowledgeAskOrganizationKnowledgeResponse = zOrganizationKnowledgeAnswer;
