@@ -7,6 +7,8 @@ import {
   ChevronDown,
   LayoutDashboard,
   Megaphone,
+  MessageSquareText,
+  Package,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
@@ -14,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useCampaigns } from "@/hooks/use-campaigns";
+import { useProducts } from "@/hooks/use-products";
 
 const itemClass =
   "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand";
@@ -168,6 +171,122 @@ function CampaignsMenu({
   );
 }
 
+type ProductsMenuProps = {
+  pathname: string;
+  expanded: boolean;
+  onExpandSidebar: () => void;
+};
+
+/** "Products" dropdown listing every product of the organization by name. */
+function ProductsMenu({
+  pathname,
+  expanded,
+  onExpandSidebar,
+}: ProductsMenuProps) {
+  const inProducts = pathname.startsWith("/dashboard/product");
+  const [open, setOpen] = useState(inProducts);
+  const products = useProducts();
+  const productList = products.data?.data ?? [];
+  const showList = open && expanded;
+
+  function handleToggle() {
+    if (!expanded) {
+      // Names do not fit in the collapsed rail: widen it and show the list.
+      onExpandSidebar();
+      setOpen(true);
+      return;
+    }
+    setOpen((current) => !current);
+  }
+
+  return (
+    <div className="flex min-h-0 flex-col gap-1">
+      <button
+        type="button"
+        aria-label="Products"
+        aria-expanded={showList}
+        aria-controls="sidebar-products-list"
+        title={expanded ? undefined : "Products"}
+        onClick={handleToggle}
+        className={`${itemClass} ${inProducts ? activeClass : idleClass} ${
+          expanded ? "" : "justify-center px-0"
+        }`}
+      >
+        <Package
+          aria-hidden="true"
+          size={18}
+          className={`shrink-0 ${inProducts ? "text-brand" : ""}`}
+        />
+        {expanded && (
+          <>
+            <span className="flex-1 truncate text-left">Products</span>
+            <ChevronDown
+              aria-hidden="true"
+              size={16}
+              className={`shrink-0 transition-transform ${
+                showList ? "rotate-180" : ""
+              }`}
+            />
+          </>
+        )}
+      </button>
+      {showList && (
+        <ul
+          id="sidebar-products-list"
+          className="ml-4 flex min-h-0 flex-col gap-0.5 overflow-y-auto border-l border-border-subtle pl-2"
+        >
+          <li>
+            <Link
+              href="/dashboard/product/add"
+              aria-current={
+                pathname === "/dashboard/product/add" ? "page" : undefined
+              }
+              className={`${subItemClass} ${
+                pathname === "/dashboard/product/add"
+                  ? activeClass
+                  : idleClass
+              }`}
+            >
+              <span className="truncate">+ New product</span>
+            </Link>
+          </li>
+          {products.isPending && (
+            <li className="px-3 py-2 text-xs text-ink-secondary">Loading…</li>
+          )}
+          {products.isError && (
+            <li className="px-3 py-2 text-xs text-ink-secondary">
+              Couldn&apos;t load products
+            </li>
+          )}
+          {products.isSuccess && productList.length === 0 && (
+            <li className="px-3 py-2 text-xs text-ink-secondary">
+              No products yet
+            </li>
+          )}
+          {productList.map((product) => {
+            const href = `/dashboard/product/${product.id}`;
+            const active = pathname === href;
+            return (
+              <li key={product.id}>
+                <Link
+                  href={href}
+                  title={product.name}
+                  aria-current={active ? "page" : undefined}
+                  className={`${subItemClass} ${
+                    active ? activeClass : idleClass
+                  }`}
+                >
+                  <span className="truncate">{product.name}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Expandable dashboard navigation rail. */
 export function Sidebar() {
   const [expanded, setExpanded] = useState(true);
@@ -200,11 +319,23 @@ export function Sidebar() {
           expanded={expanded}
           onExpandSidebar={() => setExpanded(true)}
         />
+        <ProductsMenu
+          pathname={pathname}
+          expanded={expanded}
+          onExpandSidebar={() => setExpanded(true)}
+        />
         <NavLink
           href="/dashboard/creators"
           label="Influencers"
           icon={UsersRound}
           active={pathname.startsWith("/dashboard/creators")}
+          expanded={expanded}
+        />
+        <NavLink
+          href="/dashboard/chat"
+          label="Chat"
+          icon={MessageSquareText}
+          active={pathname.startsWith("/dashboard/chat")}
           expanded={expanded}
         />
       </nav>
