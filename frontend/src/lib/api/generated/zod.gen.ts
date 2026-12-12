@@ -15,6 +15,26 @@ export const zBodyLoginLoginAccessToken = z.object({
 });
 
 /**
+ * CountryPublic
+ */
+export const zCountryPublic = z.object({
+    alpha2_code: z.string(),
+    alpha3_code: z.string(),
+    name: z.string(),
+    capital: z.string().nullable(),
+    region: z.string().nullable(),
+    subregion: z.string().nullable()
+});
+
+/**
+ * CountriesPublic
+ */
+export const zCountriesPublic = z.object({
+    data: z.array(zCountryPublic),
+    count: z.int()
+});
+
+/**
  * ErrorDetail
  */
 export const zErrorDetail = z.object({
@@ -50,6 +70,31 @@ export const zIndustryPublic = z.object({
 export const zIndustriesPublic = z.object({
     data: z.array(zIndustryPublic),
     count: z.int()
+});
+
+/**
+ * LanguagePublic
+ */
+export const zLanguagePublic = z.object({
+    glottocode: z.string(),
+    iso639_3: z.string().nullable(),
+    name: z.string(),
+    level: z.string(),
+    family_glottocode: z.string().nullable(),
+    parent_glottocode: z.string().nullable(),
+    latitude: z.number().nullable(),
+    longitude: z.number().nullable(),
+    countries: z.array(z.string()),
+    catalogue_version: z.string()
+});
+
+/**
+ * LanguagesPublic
+ */
+export const zLanguagesPublic = z.object({
+    data: z.array(zLanguagePublic),
+    count: z.int(),
+    attribution: z.string()
 });
 
 /**
@@ -260,6 +305,27 @@ export const zUsersUpdateUserResponse = zUserPublic;
  */
 export const zUtilsHealthCheckResponse = z.boolean();
 
+export const zCountriesReadCountriesQuery = z.object({
+    skip: z.int().gte(0).optional().default(0),
+    limit: z.int().gte(1).lte(200).optional().default(100)
+});
+
+/**
+ * Successful Response
+ */
+export const zCountriesReadCountriesResponse = zCountriesPublic;
+
+export const zCountriesSearchCountriesQuery = z.object({
+    q: z.string().min(1).max(255).regex(/.*\S.*/),
+    skip: z.int().gte(0).optional().default(0),
+    limit: z.int().gte(1).lte(200).optional().default(100)
+});
+
+/**
+ * Successful Response
+ */
+export const zCountriesSearchCountriesResponse = zCountriesPublic;
+
 export const zIndustriesReadIndustriesQuery = z.object({
     skip: z.int().gte(0).optional().default(0),
     limit: z.int().gte(1).lte(200).optional().default(100)
@@ -280,3 +346,24 @@ export const zIndustriesSearchIndustriesQuery = z.object({
  * Successful Response
  */
 export const zIndustriesSearchIndustriesResponse = zIndustriesPublic;
+
+export const zLanguagesReadLanguagesQuery = z.object({
+    skip: z.int().gte(0).optional().default(0),
+    limit: z.int().gte(1).lte(200).optional().default(100)
+});
+
+/**
+ * Successful Response
+ */
+export const zLanguagesReadLanguagesResponse = zLanguagesPublic;
+
+export const zLanguagesSearchLanguagesQuery = z.object({
+    q: z.string().min(1).max(255).regex(/.*\S.*/),
+    skip: z.int().gte(0).optional().default(0),
+    limit: z.int().gte(1).lte(200).optional().default(100)
+});
+
+/**
+ * Successful Response
+ */
+export const zLanguagesSearchLanguagesResponse = zLanguagesPublic;
