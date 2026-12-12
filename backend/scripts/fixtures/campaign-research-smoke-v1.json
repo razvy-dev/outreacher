@@ -1,0 +1,12 @@
+{
+  "fixture_id": "campaign-research-smoke",
+  "version": "1",
+  "snapshot_fields": {
+    "source_country_code": "US",
+    "target_country_code": "RO",
+    "target_language_code": "ro",
+    "objective": "awareness",
+    "original_text": "Join an independent evening of live music and local artists.",
+    "product_context": ["Independent live music event", "Local artist performances"]
+  }
+}

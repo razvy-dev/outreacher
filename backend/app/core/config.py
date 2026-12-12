@@ -3,6 +3,7 @@ from typing import Literal, Self
 
 from pydantic import (
     EmailStr,
+    Field,
     PostgresDsn,
     SecretStr,
     computed_field,
@@ -30,6 +31,17 @@ class Settings(BaseSettings):
     PROJECT_NAME: str
     DATABASE_URL: PostgresDsn
     REDIS_URL: str = "redis://redis:6379/0"
+
+    # Bounded campaign-country Taskiq fan-out and durable outbox delivery.
+    CAMPAIGN_WORKFLOW_MAX_ACTIVE_COUNTRIES: int = Field(default=3, ge=1, le=32)
+    CAMPAIGN_WORKFLOW_DISPATCH_BATCH: int = Field(default=3, ge=1, le=32)
+    CAMPAIGN_WORKFLOW_MAX_ATTEMPTS: int = Field(default=4, ge=1, le=10)
+    CAMPAIGN_WORKFLOW_LEASE_SECONDS: int = Field(default=3600, ge=60, le=86400)
+    CAMPAIGN_GENERATION_QUERY_BUDGET: int = Field(default=20, ge=1, le=100)
+    CAMPAIGN_GENERATION_FETCH_BUDGET: int = Field(default=40, ge=1, le=200)
+    CAMPAIGN_GENERATION_MODEL_CALL_BUDGET: int = Field(default=24, ge=1, le=200)
+    CAMPAIGN_GENERATION_TOKEN_BUDGET: int = Field(default=50000, ge=1000, le=500000)
+    CAMPAIGN_GENERATION_COST_BUDGET_MICROS: int | None = Field(default=None, ge=1)
 
     # Organization knowledge retrieval and grounded answers.
     AI_PROVIDER: Literal["anthropic", "openai", "gemini"] = "openai"
@@ -102,6 +114,10 @@ class Settings(BaseSettings):
     # Mount the same private staging volume into the API and worker services.
     ASSET_STAGING_DIR: str = "/var/lib/outreacher/asset-staging"
     ASSET_MAX_UPLOAD_BYTES: int = 104857600
+    # Bounded deterministic campaign render QA (the 100 ms drift value is a
+    # proposed default, configurable while placement requirements are validated).
+    CAMPAIGN_QA_TIMEOUT_SECONDS: float = 120.0
+    CAMPAIGN_AV_DRIFT_TOLERANCE_MS: int = 100
 
     @computed_field  # type: ignore[prop-decorator]
     @property

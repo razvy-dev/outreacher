@@ -4,6 +4,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from app.infrastructure.workflows.campaign_generation.artifacts import canonical_hash
@@ -17,7 +18,12 @@ from app.infrastructure.workflows.campaign_generation.models import (
     WorkflowStatus,
 )
 from app.core.exceptions import AppError
+from app.core.config import settings
 from app.modules.organization.models import Organization
+from app.modules.campaign_internationalization.models import CampaignCountryGeneration
+from app.infrastructure.workflows.campaign_generation.models import (
+    CampaignWorkflowBudgetEntry,
+)
 from app.modules.campaign_internationalization.generation_schemas import (
     CountryGenerationInput,
 )
@@ -64,6 +70,18 @@ class WorkflowPersistencePort(Protocol):
         self, *, run_id: uuid.UUID, artifact_id: uuid.UUID, gate: str
     ) -> bool: ...
 
+    def remaining_budget(self, run_id: uuid.UUID) -> dict[str, int]: ...
+
+    def reserve_budget(
+        self, *, run_id: uuid.UUID, node_id: str, resource: str, amount: int
+    ) -> CampaignWorkflowBudgetEntry: ...
+
+    def settle_budget(
+        self, *, entry_id: uuid.UUID, consumed: int
+    ) -> CampaignWorkflowBudgetEntry: ...
+
+    def release_budget(self, entry_id: uuid.UUID) -> None: ...
+
 
 class WorkflowPersistence:
     """Persists run snapshots, node attempts, and immutable validated outputs."""
@@ -74,6 +92,15 @@ class WorkflowPersistence:
     def create_or_get_run(
         self, generation_input: CountryGenerationInput
     ) -> CampaignWorkflowRun:
+        generation = self.session.exec(
+            select(CampaignCountryGeneration)
+            .where(col(CampaignCountryGeneration.id) == generation_input.generation_id)
+            .with_for_update()
+        ).first()
+        if generation is None or generation.campaign_id != generation_input.campaign_id:
+            raise AppError(
+                404, "campaign_generation_not_found", "Campaign generation not found."
+            )
         snapshot = generation_input.model_dump(mode="json")
         input_hash = canonical_hash(snapshot)
         statement = select(CampaignWorkflowRun).where(
@@ -90,12 +117,125 @@ class WorkflowPersistence:
             country_code=generation_input.target_country_code,
             input_hash=input_hash,
             snapshot=snapshot,
+            budget={
+                "queries": settings.CAMPAIGN_GENERATION_QUERY_BUDGET,
+                "fetches": settings.CAMPAIGN_GENERATION_FETCH_BUDGET,
+                "model_calls": settings.CAMPAIGN_GENERATION_MODEL_CALL_BUDGET,
+                "tokens": settings.CAMPAIGN_GENERATION_TOKEN_BUDGET,
+                "cost_micros": settings.CAMPAIGN_GENERATION_COST_BUDGET_MICROS,
+            },
             status=WorkflowStatus.RUNNING,
         )
         self.session.add(run)
-        self.session.commit()
+        try:
+            self.session.commit()
+        except IntegrityError:
+            self.session.rollback()
+            existing = self.session.exec(statement).first()
+            if existing is None:
+                raise
+            return existing
         self.session.refresh(run)
         return run
+
+    def remaining_budget(self, run_id: uuid.UUID) -> dict[str, int]:
+        run = self.get_run(run_id)
+        entries = self.session.exec(
+            select(CampaignWorkflowBudgetEntry).where(
+                col(CampaignWorkflowBudgetEntry.run_id) == run.id
+            )
+        ).all()
+        used: dict[str, int] = {}
+        for entry in entries:
+            if entry.status == "reserved":
+                amount = entry.reserved
+            elif entry.status == "settled":
+                amount = entry.consumed
+            else:
+                amount = 0
+            used[entry.resource] = used.get(entry.resource, 0) + amount
+        return {
+            resource: max(0, limit - used.get(resource, 0))
+            for resource, limit in run.budget.items()
+            if isinstance(limit, int)
+        }
+
+    def reserve_budget(
+        self, *, run_id: uuid.UUID, node_id: str, resource: str, amount: int
+    ) -> CampaignWorkflowBudgetEntry:
+        if amount <= 0:
+            raise AppError(422, "invalid_budget_reservation", "Budget reservation must be positive.")
+        run = self.session.exec(
+            select(CampaignWorkflowRun)
+            .where(col(CampaignWorkflowRun.id) == run_id)
+            .with_for_update()
+        ).first()
+        if run is None:
+            raise AppError(404, "workflow_run_not_found", "Workflow run not found.")
+        limit = run.budget.get(resource)
+        if not isinstance(limit, int):
+            raise AppError(422, "unknown_budget_resource", "Budget resource is not configured.")
+        entries = self.session.exec(
+            select(CampaignWorkflowBudgetEntry).where(
+                col(CampaignWorkflowBudgetEntry.run_id) == run.id,
+                col(CampaignWorkflowBudgetEntry.resource) == resource,
+            )
+        ).all()
+        used = sum(
+            entry.reserved if entry.status == "reserved" else entry.consumed
+            for entry in entries
+            if entry.status in {"reserved", "settled"}
+        )
+        if used + amount > limit:
+            raise AppError(409, "campaign_budget_exhausted", "Campaign run budget is exhausted.")
+        entry = CampaignWorkflowBudgetEntry(
+            run_id=run.id,
+            organization_id=run.organization_id,
+            campaign_id=run.campaign_id,
+            generation_id=run.generation_id,
+            node_id=node_id,
+            resource=resource,
+            reserved=amount,
+            consumed=0,
+            status="reserved",
+        )
+        self.session.add(entry)
+        self.session.commit()
+        self.session.refresh(entry)
+        return entry
+
+    def release_budget(self, entry_id: uuid.UUID) -> None:
+        entry = self.session.exec(
+            select(CampaignWorkflowBudgetEntry)
+            .where(col(CampaignWorkflowBudgetEntry.id) == entry_id)
+            .with_for_update()
+        ).first()
+        if entry is None or entry.status != "reserved":
+            return
+        entry.status = "released"
+        entry.settled_at = datetime.now(UTC)
+        self.session.add(entry)
+        self.session.commit()
+
+    def settle_budget(
+        self, *, entry_id: uuid.UUID, consumed: int
+    ) -> CampaignWorkflowBudgetEntry:
+        entry = self.session.exec(
+            select(CampaignWorkflowBudgetEntry)
+            .where(col(CampaignWorkflowBudgetEntry.id) == entry_id)
+            .with_for_update()
+        ).first()
+        if entry is None:
+            raise AppError(404, "budget_entry_not_found", "Budget entry not found.")
+        if entry.status != "reserved" or consumed < 0 or consumed > entry.reserved:
+            raise AppError(409, "invalid_budget_settlement", "Budget settlement is invalid.")
+        entry.consumed = consumed
+        entry.status = "settled"
+        entry.settled_at = datetime.now(UTC)
+        self.session.add(entry)
+        self.session.commit()
+        self.session.refresh(entry)
+        return entry
 
     def get_run(self, run_id: uuid.UUID) -> CampaignWorkflowRun:
         run = self.session.get(CampaignWorkflowRun, run_id)
@@ -137,6 +277,14 @@ class WorkflowPersistence:
         input_artifact_ids: list[uuid.UUID] | None = None,
         service_version: str = "1",
     ) -> CampaignWorkflowAttempt:
+        locked_run = self.session.exec(
+            select(CampaignWorkflowRun)
+            .where(col(CampaignWorkflowRun.id) == run.id)
+            .with_for_update()
+        ).first()
+        if locked_run is None:
+            raise AppError(404, "workflow_run_not_found", "Workflow run not found.")
+        run = locked_run
         count_statement = select(CampaignWorkflowAttempt).where(
             col(CampaignWorkflowAttempt.run_id) == run.id,
             col(CampaignWorkflowAttempt.node_id) == node_id,
@@ -178,6 +326,14 @@ class WorkflowPersistence:
         prompt_hash: str | None = None,
         usage: dict[str, Any] | None = None,
     ) -> CampaignWorkflowArtifact:
+        locked_run = self.session.exec(
+            select(CampaignWorkflowRun)
+            .where(col(CampaignWorkflowRun.id) == run.id)
+            .with_for_update()
+        ).first()
+        if locked_run is None:
+            raise AppError(404, "workflow_run_not_found", "Workflow run not found.")
+        run = locked_run
         output_hash = canonical_hash(payload)
         artifact = self.session.exec(
             select(CampaignWorkflowArtifact).where(

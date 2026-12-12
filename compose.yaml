@@ -44,6 +44,7 @@ services:
     command: >
       sh -c "uv sync --locked
       && exec uv run taskiq worker app.infrastructure.tasks.broker:broker
+      --workers ${CAMPAIGN_TASKIQ_WORKERS:-3} --max-async-tasks 1
       app.infrastructure.tasks.email app.infrastructure.tasks.assets
       app.infrastructure.tasks.shorts
       app.infrastructure.tasks.campaign_internationalization"
