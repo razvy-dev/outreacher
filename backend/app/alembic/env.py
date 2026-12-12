@@ -20,9 +20,11 @@ fileConfig(config.config_file_name)
 from sqlmodel import SQLModel  # noqa: E402
 
 from app.core.config import settings  # noqa: E402
+from app.modules.assets.enums import AssetKind, AssetProcessingStatus  # noqa: E402, F401
+from app.modules.assets.models import Asset  # noqa: E402, F401
+from app.modules.brand.enums import SlangLevel  # noqa: E402, F401
+from app.modules.brand.models import Brand  # noqa: E402, F401
 from app.modules.country.models import Country  # noqa: E402, F401
-from app.modules.industry.models import Industry  # noqa: E402, F401
-from app.modules.icp.models import ICP, ICPLanguage, ICPOccupation  # noqa: E402, F401
 from app.modules.icp.enums import (  # noqa: E402, F401
     DiscoveryChannel,
     GroupType,
@@ -30,9 +32,16 @@ from app.modules.icp.enums import (  # noqa: E402, F401
     Platform,
     PurchasingPower,
 )
+from app.modules.icp.models import ICP, ICPLanguage, ICPOccupation  # noqa: E402, F401
+from app.modules.industry.models import Industry  # noqa: E402, F401
 from app.modules.language.models import Language  # noqa: E402, F401
-from app.modules.organization.models import Organization  # noqa: E402, F401
+from app.modules.market.models import Market, MarketCountry, MarketIndustry  # noqa: E402, F401
 from app.modules.organization.enums import DeletionState, OnboardingState  # noqa: E402, F401
+from app.modules.organization.models import Organization  # noqa: E402, F401
+from app.modules.organization_profile.models import (  # noqa: E402, F401
+    OrganizationProfile,
+    OrganizationProfileMarket,
+)
 from app.modules.users.models import User  # noqa: E402, F401
 
 target_metadata = SQLModel.metadata
