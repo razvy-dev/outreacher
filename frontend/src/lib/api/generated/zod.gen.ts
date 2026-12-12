@@ -3,6 +3,75 @@
 import * as z from 'zod';
 
 /**
+ * AssetKind
+ */
+export const zAssetKind = z.enum([
+    'logo',
+    'font',
+    'brand_guide',
+    'photo',
+    'video',
+    'music',
+    'reference_ad'
+]);
+
+/**
+ * AssetProcessingStatus
+ */
+export const zAssetProcessingStatus = z.enum([
+    'pending',
+    'processing',
+    'ready',
+    'failed'
+]);
+
+/**
+ * AssetPublic
+ */
+export const zAssetPublic = z.object({
+    id: z.uuid(),
+    organization_id: z.uuid(),
+    checksum: z.string(),
+    mime: z.string(),
+    size: z.int(),
+    duration: z.int().nullable(),
+    width: z.int().nullable(),
+    height: z.int().nullable(),
+    kind: zAssetKind,
+    origin: z.string(),
+    processing_status: zAssetProcessingStatus
+});
+
+/**
+ * AssetURLPublic
+ */
+export const zAssetUrlPublic = z.object({
+    asset_id: z.uuid(),
+    url: z.string(),
+    expires_in: z.int()
+});
+
+/**
+ * Body_assets-upload_asset
+ */
+export const zBodyAssetsUploadAsset = z.object({
+    organization_id: z.uuid(),
+    kind: zAssetKind,
+    origin: z.string().max(2048),
+    file: z.string()
+});
+
+/**
+ * Body_brands-create_brand
+ */
+export const zBodyBrandsCreateBrand = z.object({
+    brand: z.string(),
+    logo_files: z.array(z.string()).optional().default([]),
+    font_files: z.array(z.string()).optional().default([]),
+    brand_guide_file: z.string().nullish()
+});
+
+/**
  * Body_login-login_access_token
  */
 export const zBodyLoginLoginAccessToken = z.object({
@@ -132,6 +201,28 @@ export const zLanguagesPublic = z.object({
 });
 
 /**
+ * MarketPublic
+ */
+export const zMarketPublic = z.object({
+    id: z.uuid(),
+    taxonomy: z.string(),
+    taxonomy_version: z.string(),
+    source_code: z.string(),
+    name: z.string(),
+    parent_id: z.uuid().nullable(),
+    level: z.int(),
+    source_url: z.string()
+});
+
+/**
+ * MarketsPublic
+ */
+export const zMarketsPublic = z.object({
+    data: z.array(zMarketPublic),
+    count: z.int()
+});
+
+/**
  * Message
  */
 export const zMessage = z.object({
@@ -164,6 +255,28 @@ export const zOrganizationCreate = z.object({
     industry_code: z.string().min(1).max(10),
     home_country_code: z.string().length(2),
     primary_language_code: z.string().min(1).max(8)
+});
+
+/**
+ * OrganizationProfileCreate
+ */
+export const zOrganizationProfileCreate = z.object({
+    description: z.string().max(10000).nullish(),
+    positioning: z.string().max(5000).nullish(),
+    market_ids: z.array(z.uuid()).max(100).optional()
+});
+
+/**
+ * OrganizationProfilePublic
+ */
+export const zOrganizationProfilePublic = z.object({
+    id: z.uuid(),
+    organization_id: z.uuid(),
+    description: z.string().nullable(),
+    positioning: z.string().nullable(),
+    market_ids: z.array(z.uuid()),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime()
 });
 
 /**
@@ -300,6 +413,31 @@ export const zIcpUpdate = z.object({
 });
 
 /**
+ * SlangLevel
+ */
+export const zSlangLevel = z.enum([
+    'none',
+    'moderate',
+    'high'
+]);
+
+/**
+ * BrandPublic
+ */
+export const zBrandPublic = z.object({
+    organization_id: z.uuid(),
+    voice: z.record(z.string(), z.unknown()).nullish(),
+    slang_level: zSlangLevel.nullish(),
+    colors: z.array(z.record(z.string(), z.string())).optional(),
+    fonts: z.array(z.record(z.string(), z.unknown())).optional(),
+    visual_style: z.string().nullish(),
+    id: z.uuid(),
+    logo_asset_ids: z.array(z.uuid()),
+    brand_guide_asset_id: z.uuid().nullable(),
+    assets: z.array(zAssetPublic)
+});
+
+/**
  * UpdatePassword
  */
 export const zUpdatePassword = z.object({
@@ -365,6 +503,38 @@ export const zUsersPublic = z.object({
     data: z.array(zUserPublic),
     count: z.int()
 });
+
+export const zAssetsGetAssetPath = z.object({
+    asset_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAssetsGetAssetResponse = zAssetPublic;
+
+export const zAssetsUploadAssetBody = zBodyAssetsUploadAsset;
+
+/**
+ * Successful Response
+ */
+export const zAssetsUploadAssetResponse = zAssetPublic;
+
+export const zAssetsGetAssetUrlPath = z.object({
+    asset_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zAssetsGetAssetUrlResponse = zAssetUrlPublic;
+
+export const zBrandsCreateBrandBody = zBodyBrandsCreateBrand;
+
+/**
+ * Successful Response
+ */
+export const zBrandsCreateBrandResponse = zBrandPublic;
 
 export const zLoginLoginAccessTokenBody = zBodyLoginLoginAccessToken;
 
@@ -596,6 +766,29 @@ export const zLanguagesSearchLanguagesQuery = z.object({
  */
 export const zLanguagesSearchLanguagesResponse = zLanguagesPublic;
 
+export const zMarketsReadMarketsQuery = z.object({
+    skip: z.int().gte(0).optional().default(0),
+    limit: z.int().gte(1).lte(200).optional().default(100),
+    taxonomy: z.string().max(32).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zMarketsReadMarketsResponse = zMarketsPublic;
+
+export const zMarketsSearchMarketsQuery = z.object({
+    q: z.string().min(1).max(255).regex(/.*\S.*/),
+    skip: z.int().gte(0).optional().default(0),
+    limit: z.int().gte(1).lte(200).optional().default(100),
+    taxonomy: z.string().max(32).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zMarketsSearchMarketsResponse = zMarketsPublic;
+
 export const zOrganizationsDeleteOrganizationPath = z.object({
     organization_id: z.uuid()
 });
@@ -631,3 +824,14 @@ export const zOrganizationsCreateOrganizationBody = zOrganizationCreate;
  * Successful Response
  */
 export const zOrganizationsCreateOrganizationResponse = zOrganizationPublic;
+
+export const zOrganizationProfilesCreateOrganizationProfileBody = zOrganizationProfileCreate;
+
+export const zOrganizationProfilesCreateOrganizationProfilePath = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zOrganizationProfilesCreateOrganizationProfileResponse = zOrganizationProfilePublic;
