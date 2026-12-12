@@ -8,7 +8,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from "react";
-import { FileText, Plus, X } from "lucide-react";
+import { FileText, Plus, Upload, X } from "lucide-react";
 import { Button } from "@/components/buttons/button";
 import { CustomSelect } from "@/components/inputs/custom-select";
 import { Field } from "@/components/inputs/field";
@@ -421,6 +421,61 @@ function SavedFileList({ assets, onRemove, disabled }: SavedFileListProps) {
   );
 }
 
+type FilePickerButtonProps = {
+  id: string;
+  accept: string;
+  multiple?: boolean;
+  hasFiles: boolean;
+  disabled: boolean;
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
+};
+
+function FilePickerButton({
+  id,
+  accept,
+  multiple = false,
+  hasFiles,
+  disabled,
+  onChange,
+  ...ariaProps
+}: FilePickerButtonProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const label = multiple
+    ? hasFiles
+      ? "Add more files"
+      : "Choose files"
+    : hasFiles
+      ? "Replace file"
+      : "Choose file";
+
+  return (
+    <div className="flex items-center">
+      <input
+        ref={inputRef}
+        type="file"
+        accept={accept}
+        multiple={multiple}
+        disabled={disabled}
+        onChange={onChange}
+        tabIndex={-1}
+        className="sr-only"
+      />
+      <Button
+        id={id}
+        variant="secondary"
+        disabled={disabled}
+        onClick={() => inputRef.current?.click()}
+        {...ariaProps}
+      >
+        <Upload size={16} aria-hidden="true" />
+        <span>{label}</span>
+      </Button>
+    </div>
+  );
+}
+
 type BrandFormProps = {
   organizationName: string;
   initialState?: BrandFormState;
@@ -691,12 +746,11 @@ export function BrandForm({
                   I have a licence to use it
                 </label>
                 <div className="flex w-full flex-wrap items-center gap-3">
-                  <Input
+                  <FilePickerButton
                     id={IDS.fontFile(font.key)}
-                    type="file"
                     accept=".ttf,.otf,.woff,.woff2"
-                    aria-label={`Font ${index + 1} file`}
-                    className="min-w-48 flex-1"
+                    hasFiles={font.file !== null || font.asset !== null}
+                    disabled={isSaving}
                     onChange={(event) => {
                       const file = event.target.files?.[0] ?? null;
                       event.target.value = "";
@@ -776,11 +830,12 @@ export function BrandForm({
           description="Logos and your brand guide. Font files are added to each font above. Each file can be up to 100 MB."
         >
           <Field label="Logos" htmlFor={IDS.logoFiles}>
-            <Input
+            <FilePickerButton
               id={IDS.logoFiles}
-              type="file"
               accept="image/*"
               multiple
+              hasFiles={state.logoFiles.length > 0}
+              disabled={isSaving}
               onChange={addFiles("logoFiles")}
               {...errorProps("logoFiles")}
             />
@@ -814,10 +869,11 @@ export function BrandForm({
           </Field>
 
           <Field label="Brand guide" htmlFor={IDS.guideFile}>
-            <Input
+            <FilePickerButton
               id={IDS.guideFile}
-              type="file"
               accept="application/pdf"
+              hasFiles={state.guideFile !== null}
+              disabled={isSaving}
               onChange={(event) => {
                 const file = event.target.files?.[0] ?? null;
                 event.target.value = "";

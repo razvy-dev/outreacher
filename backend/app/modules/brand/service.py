@@ -16,6 +16,7 @@ from app.modules.brand.schemas import BrandCreate, BrandPublic, BrandUpdate
 from app.modules.organization.enums import DeletionState
 from app.modules.organization.models import Organization
 from app.modules.organization.repository import OrganizationRepository
+from app.modules.organization.service import OrganizationService
 from app.modules.users.models import User
 
 
@@ -23,6 +24,7 @@ class BrandService:
     def __init__(self, session: Session) -> None:
         self.repository = BrandRepository(session)
         self.organization_repository = OrganizationRepository(session)
+        self.organization_service = OrganizationService(session)
         self.asset_service = AssetService(session)
 
     async def create(
@@ -34,9 +36,12 @@ class BrandService:
         font_files: list[UploadFile],
         brand_guide_file: UploadFile | None,
     ) -> BrandPublic:
-        self._get_organization(data.organization_id, current_user)
+        organization = self.organization_service.resolve_for_user(
+            data.organization_id, current_user
+        )
+        organization_id = organization.id
 
-        if self.repository.exists_for_organization(data.organization_id):
+        if self.repository.exists_for_organization(organization_id):
             raise AppError(
                 409,
                 "brand_already_exists",
@@ -49,17 +54,17 @@ class BrandService:
 
         try:
             logos = await self._upload_all(
-                data.organization_id, current_user, logo_files, AssetKind.LOGO
+                organization_id, current_user, logo_files, AssetKind.LOGO
             )
             fonts = await self._upload_all(
-                data.organization_id, current_user, font_files, AssetKind.FONT
+                organization_id, current_user, font_files, AssetKind.FONT
             )
             guide_asset = await self._upload_guide(
-                data.organization_id, current_user, brand_guide_file
+                organization_id, current_user, brand_guide_file
             )
 
             brand = Brand(
-                organization_id=data.organization_id,
+                organization_id=organization_id,
                 voice=data.voice,
                 slang_level=data.slang_level,
                 colors=data.colors,

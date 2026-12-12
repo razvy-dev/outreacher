@@ -3,8 +3,8 @@
 import { queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { assetsGetAsset, assetsGetAssetUrl, assetsUploadAsset, brandsCreateBrand, brandsGetOrganizationBrand, brandsUpdateBrand, countriesLookupCountries, countriesReadCountries, countriesSearchCountries, creatorsCreateCreator, creatorsDeleteCreator, creatorsGetCreator, creatorsListCreators, creatorsSearchAndSaveFirst, creatorsSearchCreators, creatorsUpdateCreator, icpsCreateIcp, icpsDeleteIcp, icpsGetIcp, icpsListIcps, icpsUpdateIcp, industriesLookupIndustries, industriesReadIndustries, industriesSearchIndustries, interestsMatchInterests, interestsRefreshRoleEmbeddings, languagesLookupLanguages, languagesReadLanguages, languagesSearchLanguages, loginLoginAccessToken, loginLogout, loginRecoverPassword, loginRecoverPasswordHtmlContent, loginResetPassword, loginTestToken, marketsLookupMarkets, marketsReadMarkets, marketsSearchMarkets, onboardingReadOnboardingStatus, type Options, organizationKnowledgeAskOrganizationKnowledge, organizationKnowledgeGetOrganizationKnowledgeStatus, organizationKnowledgeRefreshOrganizationKnowledge, organizationKnowledgeSearchOrganizationKnowledge, organizationProfilesCreateOrganizationProfile, organizationProfilesGetOrganizationProfile, organizationProfilesUpdateOrganizationProfile, organizationsCreateOrganization, organizationsDeleteOrganization, organizationsGetOrganization, organizationsListOrganizations, organizationsUpdateOrganization, researchFetchSource, researchGetSource, researchListSources, researchSearchWikipedia, usersCreateUser, usersDeleteUser, usersDeleteUserMe, usersReadUserById, usersReadUserMe, usersReadUsers, usersRegisterUser, usersUpdatePasswordMe, usersUpdateUser, usersUpdateUserMe, utilsHealthCheck } from '../sdk.gen';
-import type { AssetsGetAssetData, AssetsGetAssetError, AssetsGetAssetResponse, AssetsGetAssetUrlData, AssetsGetAssetUrlError, AssetsGetAssetUrlResponse, AssetsUploadAssetData, AssetsUploadAssetError, AssetsUploadAssetResponse, BrandsCreateBrandData, BrandsCreateBrandError, BrandsCreateBrandResponse, BrandsGetOrganizationBrandData, BrandsGetOrganizationBrandError, BrandsGetOrganizationBrandResponse, BrandsUpdateBrandData, BrandsUpdateBrandError, BrandsUpdateBrandResponse, CountriesLookupCountriesData, CountriesLookupCountriesError, CountriesLookupCountriesResponse, CountriesReadCountriesData, CountriesReadCountriesError, CountriesReadCountriesResponse, CountriesSearchCountriesData, CountriesSearchCountriesError, CountriesSearchCountriesResponse, CreatorsCreateCreatorData, CreatorsCreateCreatorError, CreatorsCreateCreatorResponse, CreatorsDeleteCreatorData, CreatorsDeleteCreatorError, CreatorsDeleteCreatorResponse, CreatorsGetCreatorData, CreatorsGetCreatorError, CreatorsGetCreatorResponse, CreatorsListCreatorsData, CreatorsListCreatorsError, CreatorsListCreatorsResponse, CreatorsSearchAndSaveFirstData, CreatorsSearchAndSaveFirstError, CreatorsSearchAndSaveFirstResponse, CreatorsSearchCreatorsData, CreatorsSearchCreatorsError, CreatorsSearchCreatorsResponse, CreatorsUpdateCreatorData, CreatorsUpdateCreatorError, CreatorsUpdateCreatorResponse, IcpsCreateIcpData, IcpsCreateIcpError, IcpsCreateIcpResponse, IcpsDeleteIcpData, IcpsDeleteIcpError, IcpsDeleteIcpResponse, IcpsGetIcpData, IcpsGetIcpError, IcpsGetIcpResponse, IcpsListIcpsData, IcpsListIcpsError, IcpsListIcpsResponse, IcpsUpdateIcpData, IcpsUpdateIcpError, IcpsUpdateIcpResponse, IndustriesLookupIndustriesData, IndustriesLookupIndustriesError, IndustriesLookupIndustriesResponse, IndustriesReadIndustriesData, IndustriesReadIndustriesError, IndustriesReadIndustriesResponse, IndustriesSearchIndustriesData, IndustriesSearchIndustriesError, IndustriesSearchIndustriesResponse, InterestsMatchInterestsData, InterestsMatchInterestsError, InterestsMatchInterestsResponse, InterestsRefreshRoleEmbeddingsData, InterestsRefreshRoleEmbeddingsError, InterestsRefreshRoleEmbeddingsResponse, LanguagesLookupLanguagesData, LanguagesLookupLanguagesError, LanguagesLookupLanguagesResponse, LanguagesReadLanguagesData, LanguagesReadLanguagesError, LanguagesReadLanguagesResponse, LanguagesSearchLanguagesData, LanguagesSearchLanguagesError, LanguagesSearchLanguagesResponse, LoginLoginAccessTokenData, LoginLoginAccessTokenError, LoginLoginAccessTokenResponse, LoginLogoutData, LoginLogoutError, LoginLogoutResponse, LoginRecoverPasswordData, LoginRecoverPasswordError, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentError, LoginRecoverPasswordHtmlContentResponse, LoginRecoverPasswordResponse, LoginResetPasswordData, LoginResetPasswordError, LoginResetPasswordResponse, LoginTestTokenData, LoginTestTokenError, LoginTestTokenResponse, MarketsLookupMarketsData, MarketsLookupMarketsError, MarketsLookupMarketsResponse, MarketsReadMarketsData, MarketsReadMarketsError, MarketsReadMarketsResponse, MarketsSearchMarketsData, MarketsSearchMarketsError, MarketsSearchMarketsResponse, OnboardingReadOnboardingStatusData, OnboardingReadOnboardingStatusError, OnboardingReadOnboardingStatusResponse, OrganizationKnowledgeAskOrganizationKnowledgeData, OrganizationKnowledgeAskOrganizationKnowledgeError, OrganizationKnowledgeAskOrganizationKnowledgeResponse, OrganizationKnowledgeGetOrganizationKnowledgeStatusData, OrganizationKnowledgeGetOrganizationKnowledgeStatusError, OrganizationKnowledgeGetOrganizationKnowledgeStatusResponse, OrganizationKnowledgeRefreshOrganizationKnowledgeData, OrganizationKnowledgeRefreshOrganizationKnowledgeError, OrganizationKnowledgeRefreshOrganizationKnowledgeResponse, OrganizationKnowledgeSearchOrganizationKnowledgeData, OrganizationKnowledgeSearchOrganizationKnowledgeError, OrganizationKnowledgeSearchOrganizationKnowledgeResponse, OrganizationProfilesCreateOrganizationProfileData, OrganizationProfilesCreateOrganizationProfileError, OrganizationProfilesCreateOrganizationProfileResponse, OrganizationProfilesGetOrganizationProfileData, OrganizationProfilesGetOrganizationProfileError, OrganizationProfilesGetOrganizationProfileResponse, OrganizationProfilesUpdateOrganizationProfileData, OrganizationProfilesUpdateOrganizationProfileError, OrganizationProfilesUpdateOrganizationProfileResponse, OrganizationsCreateOrganizationData, OrganizationsCreateOrganizationError, OrganizationsCreateOrganizationResponse, OrganizationsDeleteOrganizationData, OrganizationsDeleteOrganizationError, OrganizationsDeleteOrganizationResponse, OrganizationsGetOrganizationData, OrganizationsGetOrganizationError, OrganizationsGetOrganizationResponse, OrganizationsListOrganizationsData, OrganizationsListOrganizationsError, OrganizationsListOrganizationsResponse, OrganizationsUpdateOrganizationData, OrganizationsUpdateOrganizationError, OrganizationsUpdateOrganizationResponse, ResearchFetchSourceData, ResearchFetchSourceError, ResearchFetchSourceResponse, ResearchGetSourceData, ResearchGetSourceError, ResearchGetSourceResponse, ResearchListSourcesData, ResearchListSourcesError, ResearchListSourcesResponse, ResearchSearchWikipediaData, ResearchSearchWikipediaError, ResearchSearchWikipediaResponse, UsersCreateUserData, UsersCreateUserError, UsersCreateUserResponse, UsersDeleteUserData, UsersDeleteUserError, UsersDeleteUserMeData, UsersDeleteUserMeError, UsersDeleteUserMeResponse, UsersDeleteUserResponse, UsersReadUserByIdData, UsersReadUserByIdError, UsersReadUserByIdResponse, UsersReadUserMeData, UsersReadUserMeError, UsersReadUserMeResponse, UsersReadUsersData, UsersReadUsersError, UsersReadUsersResponse, UsersRegisterUserData, UsersRegisterUserError, UsersRegisterUserResponse, UsersUpdatePasswordMeData, UsersUpdatePasswordMeError, UsersUpdatePasswordMeResponse, UsersUpdateUserData, UsersUpdateUserError, UsersUpdateUserMeData, UsersUpdateUserMeError, UsersUpdateUserMeResponse, UsersUpdateUserResponse, UtilsHealthCheckData, UtilsHealthCheckError, UtilsHealthCheckResponse } from '../types.gen';
+import { assetsGetAsset, assetsGetAssetUrl, assetsUploadAsset, brandsCreateBrand, brandsGetOrganizationBrand, brandsUpdateBrand, campaignsCreateCampaign, campaignsDeleteCampaign, campaignsGetCampaign, campaignsListCampaigns, campaignsUpdateCampaign, countriesLookupCountries, countriesReadCountries, countriesReadCountryDefaultLanguage, countriesSearchCountries, creatorsCreateCreator, creatorsDeleteCreator, creatorsGetCreator, creatorsListCreators, creatorsSearchAndSaveFirst, creatorsSearchCreators, creatorsUpdateCreator, icpsCreateIcp, icpsDeleteIcp, icpsGetIcp, icpsListIcps, icpsUpdateIcp, industriesLookupIndustries, industriesReadIndustries, industriesSearchIndustries, interestsMatchInterests, interestsRefreshRoleEmbeddings, languagesLookupLanguages, languagesReadLanguages, languagesSearchLanguages, loginLoginAccessToken, loginLogout, loginRecoverPassword, loginRecoverPasswordHtmlContent, loginResetPassword, loginTestToken, marketsLookupMarkets, marketsReadMarkets, marketsSearchMarkets, onboardingReadOnboardingStatus, type Options, organizationKnowledgeAskOrganizationKnowledge, organizationKnowledgeGetOrganizationKnowledgeStatus, organizationKnowledgeRefreshOrganizationKnowledge, organizationKnowledgeSearchOrganizationKnowledge, organizationProfilesCreateCurrentOrganizationProfile, organizationProfilesCreateOrganizationProfile, organizationProfilesGetOrganizationProfile, organizationProfilesUpdateOrganizationProfile, organizationsCreateOrganization, organizationsDeleteOrganization, organizationsGetCurrentOrganization, organizationsGetOrganization, organizationsListOrganizations, organizationsUpdateOrganization, productsCreateProduct, productsDeleteProduct, productsGetProduct, productsListProducts, productsUpdateProduct, researchFetchSource, researchGetSource, researchListSources, researchSearchWikipedia, searchReindexSearch, searchSearch, shortsCreateShort, shortsDeleteShort, shortsGetShort, shortsGetShortUrl, shortsListShorts, shortsUpdateShort, usersCreateUser, usersDeleteUser, usersDeleteUserMe, usersReadUserById, usersReadUserMe, usersReadUsers, usersRegisterUser, usersUpdatePasswordMe, usersUpdateUser, usersUpdateUserMe, utilsHealthCheck } from '../sdk.gen';
+import type { AssetsGetAssetData, AssetsGetAssetError, AssetsGetAssetResponse, AssetsGetAssetUrlData, AssetsGetAssetUrlError, AssetsGetAssetUrlResponse, AssetsUploadAssetData, AssetsUploadAssetError, AssetsUploadAssetResponse, BrandsCreateBrandData, BrandsCreateBrandError, BrandsCreateBrandResponse, BrandsGetOrganizationBrandData, BrandsGetOrganizationBrandError, BrandsGetOrganizationBrandResponse, BrandsUpdateBrandData, BrandsUpdateBrandError, BrandsUpdateBrandResponse, CampaignsCreateCampaignData, CampaignsCreateCampaignError, CampaignsCreateCampaignResponse, CampaignsDeleteCampaignData, CampaignsDeleteCampaignError, CampaignsDeleteCampaignResponse, CampaignsGetCampaignData, CampaignsGetCampaignError, CampaignsGetCampaignResponse, CampaignsListCampaignsData, CampaignsListCampaignsError, CampaignsListCampaignsResponse, CampaignsUpdateCampaignData, CampaignsUpdateCampaignError, CampaignsUpdateCampaignResponse, CountriesLookupCountriesData, CountriesLookupCountriesError, CountriesLookupCountriesResponse, CountriesReadCountriesData, CountriesReadCountriesError, CountriesReadCountriesResponse, CountriesReadCountryDefaultLanguageData, CountriesReadCountryDefaultLanguageError, CountriesReadCountryDefaultLanguageResponse, CountriesSearchCountriesData, CountriesSearchCountriesError, CountriesSearchCountriesResponse, CreatorsCreateCreatorData, CreatorsCreateCreatorError, CreatorsCreateCreatorResponse, CreatorsDeleteCreatorData, CreatorsDeleteCreatorError, CreatorsDeleteCreatorResponse, CreatorsGetCreatorData, CreatorsGetCreatorError, CreatorsGetCreatorResponse, CreatorsListCreatorsData, CreatorsListCreatorsError, CreatorsListCreatorsResponse, CreatorsSearchAndSaveFirstData, CreatorsSearchAndSaveFirstError, CreatorsSearchAndSaveFirstResponse, CreatorsSearchCreatorsData, CreatorsSearchCreatorsError, CreatorsSearchCreatorsResponse, CreatorsUpdateCreatorData, CreatorsUpdateCreatorError, CreatorsUpdateCreatorResponse, IcpsCreateIcpData, IcpsCreateIcpError, IcpsCreateIcpResponse, IcpsDeleteIcpData, IcpsDeleteIcpError, IcpsDeleteIcpResponse, IcpsGetIcpData, IcpsGetIcpError, IcpsGetIcpResponse, IcpsListIcpsData, IcpsListIcpsError, IcpsListIcpsResponse, IcpsUpdateIcpData, IcpsUpdateIcpError, IcpsUpdateIcpResponse, IndustriesLookupIndustriesData, IndustriesLookupIndustriesError, IndustriesLookupIndustriesResponse, IndustriesReadIndustriesData, IndustriesReadIndustriesError, IndustriesReadIndustriesResponse, IndustriesSearchIndustriesData, IndustriesSearchIndustriesError, IndustriesSearchIndustriesResponse, InterestsMatchInterestsData, InterestsMatchInterestsError, InterestsMatchInterestsResponse, InterestsRefreshRoleEmbeddingsData, InterestsRefreshRoleEmbeddingsError, InterestsRefreshRoleEmbeddingsResponse, LanguagesLookupLanguagesData, LanguagesLookupLanguagesError, LanguagesLookupLanguagesResponse, LanguagesReadLanguagesData, LanguagesReadLanguagesError, LanguagesReadLanguagesResponse, LanguagesSearchLanguagesData, LanguagesSearchLanguagesError, LanguagesSearchLanguagesResponse, LoginLoginAccessTokenData, LoginLoginAccessTokenError, LoginLoginAccessTokenResponse, LoginLogoutData, LoginLogoutError, LoginLogoutResponse, LoginRecoverPasswordData, LoginRecoverPasswordError, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentError, LoginRecoverPasswordHtmlContentResponse, LoginRecoverPasswordResponse, LoginResetPasswordData, LoginResetPasswordError, LoginResetPasswordResponse, LoginTestTokenData, LoginTestTokenError, LoginTestTokenResponse, MarketsLookupMarketsData, MarketsLookupMarketsError, MarketsLookupMarketsResponse, MarketsReadMarketsData, MarketsReadMarketsError, MarketsReadMarketsResponse, MarketsSearchMarketsData, MarketsSearchMarketsError, MarketsSearchMarketsResponse, OnboardingReadOnboardingStatusData, OnboardingReadOnboardingStatusError, OnboardingReadOnboardingStatusResponse, OrganizationKnowledgeAskOrganizationKnowledgeData, OrganizationKnowledgeAskOrganizationKnowledgeError, OrganizationKnowledgeAskOrganizationKnowledgeResponse, OrganizationKnowledgeGetOrganizationKnowledgeStatusData, OrganizationKnowledgeGetOrganizationKnowledgeStatusError, OrganizationKnowledgeGetOrganizationKnowledgeStatusResponse, OrganizationKnowledgeRefreshOrganizationKnowledgeData, OrganizationKnowledgeRefreshOrganizationKnowledgeError, OrganizationKnowledgeRefreshOrganizationKnowledgeResponse, OrganizationKnowledgeSearchOrganizationKnowledgeData, OrganizationKnowledgeSearchOrganizationKnowledgeError, OrganizationKnowledgeSearchOrganizationKnowledgeResponse, OrganizationProfilesCreateCurrentOrganizationProfileData, OrganizationProfilesCreateCurrentOrganizationProfileError, OrganizationProfilesCreateCurrentOrganizationProfileResponse, OrganizationProfilesCreateOrganizationProfileData, OrganizationProfilesCreateOrganizationProfileError, OrganizationProfilesCreateOrganizationProfileResponse, OrganizationProfilesGetOrganizationProfileData, OrganizationProfilesGetOrganizationProfileError, OrganizationProfilesGetOrganizationProfileResponse, OrganizationProfilesUpdateOrganizationProfileData, OrganizationProfilesUpdateOrganizationProfileError, OrganizationProfilesUpdateOrganizationProfileResponse, OrganizationsCreateOrganizationData, OrganizationsCreateOrganizationError, OrganizationsCreateOrganizationResponse, OrganizationsDeleteOrganizationData, OrganizationsDeleteOrganizationError, OrganizationsDeleteOrganizationResponse, OrganizationsGetCurrentOrganizationData, OrganizationsGetCurrentOrganizationError, OrganizationsGetCurrentOrganizationResponse, OrganizationsGetOrganizationData, OrganizationsGetOrganizationError, OrganizationsGetOrganizationResponse, OrganizationsListOrganizationsData, OrganizationsListOrganizationsError, OrganizationsListOrganizationsResponse, OrganizationsUpdateOrganizationData, OrganizationsUpdateOrganizationError, OrganizationsUpdateOrganizationResponse, ProductsCreateProductData, ProductsCreateProductError, ProductsCreateProductResponse, ProductsDeleteProductData, ProductsDeleteProductError, ProductsDeleteProductResponse, ProductsGetProductData, ProductsGetProductError, ProductsGetProductResponse, ProductsListProductsData, ProductsListProductsError, ProductsListProductsResponse, ProductsUpdateProductData, ProductsUpdateProductError, ProductsUpdateProductResponse, ResearchFetchSourceData, ResearchFetchSourceError, ResearchFetchSourceResponse, ResearchGetSourceData, ResearchGetSourceError, ResearchGetSourceResponse, ResearchListSourcesData, ResearchListSourcesError, ResearchListSourcesResponse, ResearchSearchWikipediaData, ResearchSearchWikipediaError, ResearchSearchWikipediaResponse, SearchReindexSearchData, SearchReindexSearchError, SearchReindexSearchResponse, SearchSearchData, SearchSearchError, SearchSearchResponse, ShortsCreateShortData, ShortsCreateShortError, ShortsCreateShortResponse, ShortsDeleteShortData, ShortsDeleteShortError, ShortsDeleteShortResponse, ShortsGetShortData, ShortsGetShortError, ShortsGetShortResponse, ShortsGetShortUrlData, ShortsGetShortUrlError, ShortsGetShortUrlResponse, ShortsListShortsData, ShortsListShortsError, ShortsListShortsResponse, ShortsUpdateShortData, ShortsUpdateShortError, ShortsUpdateShortResponse, UsersCreateUserData, UsersCreateUserError, UsersCreateUserResponse, UsersDeleteUserData, UsersDeleteUserError, UsersDeleteUserMeData, UsersDeleteUserMeError, UsersDeleteUserMeResponse, UsersDeleteUserResponse, UsersReadUserByIdData, UsersReadUserByIdError, UsersReadUserByIdResponse, UsersReadUserMeData, UsersReadUserMeError, UsersReadUserMeResponse, UsersReadUsersData, UsersReadUsersError, UsersReadUsersResponse, UsersRegisterUserData, UsersRegisterUserError, UsersRegisterUserResponse, UsersUpdatePasswordMeData, UsersUpdatePasswordMeError, UsersUpdatePasswordMeResponse, UsersUpdateUserData, UsersUpdateUserError, UsersUpdateUserMeData, UsersUpdateUserMeError, UsersUpdateUserMeResponse, UsersUpdateUserResponse, UtilsHealthCheckData, UtilsHealthCheckError, UtilsHealthCheckResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -137,6 +137,93 @@ export const brandsUpdateBrandMutation = (options?: Partial<Options<BrandsUpdate
     const mutationOptions: UseMutationOptions<BrandsUpdateBrandResponse, BrandsUpdateBrandError, Options<BrandsUpdateBrandData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await brandsUpdateBrand({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const campaignsListCampaignsQueryKey = (options?: Options<CampaignsListCampaignsData>) => createQueryKey('campaignsListCampaigns', options, false, ['campaigns']);
+
+/**
+ * List Campaigns
+ */
+export const campaignsListCampaignsOptions = (options?: Options<CampaignsListCampaignsData>) => queryOptions<CampaignsListCampaignsResponse, CampaignsListCampaignsError, CampaignsListCampaignsResponse, ReturnType<typeof campaignsListCampaignsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await campaignsListCampaigns({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: campaignsListCampaignsQueryKey(options)
+});
+
+/**
+ * Create Campaign
+ */
+export const campaignsCreateCampaignMutation = (options?: Partial<Options<CampaignsCreateCampaignData>>): UseMutationOptions<CampaignsCreateCampaignResponse, CampaignsCreateCampaignError, Options<CampaignsCreateCampaignData>> => {
+    const mutationOptions: UseMutationOptions<CampaignsCreateCampaignResponse, CampaignsCreateCampaignError, Options<CampaignsCreateCampaignData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await campaignsCreateCampaign({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Campaign
+ */
+export const campaignsDeleteCampaignMutation = (options?: Partial<Options<CampaignsDeleteCampaignData>>): UseMutationOptions<CampaignsDeleteCampaignResponse, CampaignsDeleteCampaignError, Options<CampaignsDeleteCampaignData>> => {
+    const mutationOptions: UseMutationOptions<CampaignsDeleteCampaignResponse, CampaignsDeleteCampaignError, Options<CampaignsDeleteCampaignData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await campaignsDeleteCampaign({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const campaignsGetCampaignQueryKey = (options: Options<CampaignsGetCampaignData>) => createQueryKey('campaignsGetCampaign', options, false, ['campaigns']);
+
+/**
+ * Get Campaign
+ */
+export const campaignsGetCampaignOptions = (options: Options<CampaignsGetCampaignData>) => queryOptions<CampaignsGetCampaignResponse, CampaignsGetCampaignError, CampaignsGetCampaignResponse, ReturnType<typeof campaignsGetCampaignQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await campaignsGetCampaign({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: campaignsGetCampaignQueryKey(options)
+});
+
+/**
+ * Update Campaign
+ */
+export const campaignsUpdateCampaignMutation = (options?: Partial<Options<CampaignsUpdateCampaignData>>): UseMutationOptions<CampaignsUpdateCampaignResponse, CampaignsUpdateCampaignError, Options<CampaignsUpdateCampaignData>> => {
+    const mutationOptions: UseMutationOptions<CampaignsUpdateCampaignResponse, CampaignsUpdateCampaignError, Options<CampaignsUpdateCampaignData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await campaignsUpdateCampaign({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -494,6 +581,24 @@ export const countriesLookupCountriesOptions = (options: Options<CountriesLookup
         return data;
     },
     queryKey: countriesLookupCountriesQueryKey(options)
+});
+
+export const countriesReadCountryDefaultLanguageQueryKey = (options: Options<CountriesReadCountryDefaultLanguageData>) => createQueryKey('countriesReadCountryDefaultLanguage', options, false, ['countries']);
+
+/**
+ * Read Country Default Language
+ */
+export const countriesReadCountryDefaultLanguageOptions = (options: Options<CountriesReadCountryDefaultLanguageData>) => queryOptions<CountriesReadCountryDefaultLanguageResponse, CountriesReadCountryDefaultLanguageError, CountriesReadCountryDefaultLanguageResponse, ReturnType<typeof countriesReadCountryDefaultLanguageQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await countriesReadCountryDefaultLanguage({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: countriesReadCountryDefaultLanguageQueryKey(options)
 });
 
 export const creatorsListCreatorsQueryKey = (options: Options<CreatorsListCreatorsData>) => createQueryKey('creatorsListCreators', options, false, ['creators']);
@@ -964,6 +1069,24 @@ export const organizationsCreateOrganizationMutation = (options?: Partial<Option
     return mutationOptions;
 };
 
+export const organizationsGetCurrentOrganizationQueryKey = (options?: Options<OrganizationsGetCurrentOrganizationData>) => createQueryKey('organizationsGetCurrentOrganization', options, false, ['organizations']);
+
+/**
+ * Get Current Organization
+ */
+export const organizationsGetCurrentOrganizationOptions = (options?: Options<OrganizationsGetCurrentOrganizationData>) => queryOptions<OrganizationsGetCurrentOrganizationResponse, OrganizationsGetCurrentOrganizationError, OrganizationsGetCurrentOrganizationResponse, ReturnType<typeof organizationsGetCurrentOrganizationQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await organizationsGetCurrentOrganization({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: organizationsGetCurrentOrganizationQueryKey(options)
+});
+
 /**
  * Delete Organization
  */
@@ -1006,6 +1129,23 @@ export const organizationsUpdateOrganizationMutation = (options?: Partial<Option
     const mutationOptions: UseMutationOptions<OrganizationsUpdateOrganizationResponse, OrganizationsUpdateOrganizationError, Options<OrganizationsUpdateOrganizationData>> = {
         mutationFn: async (fnOptions) => {
             const { data } = await organizationsUpdateOrganization({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Create Current Organization Profile
+ */
+export const organizationProfilesCreateCurrentOrganizationProfileMutation = (options?: Partial<Options<OrganizationProfilesCreateCurrentOrganizationProfileData>>): UseMutationOptions<OrganizationProfilesCreateCurrentOrganizationProfileResponse, OrganizationProfilesCreateCurrentOrganizationProfileError, Options<OrganizationProfilesCreateCurrentOrganizationProfileData>> => {
+    const mutationOptions: UseMutationOptions<OrganizationProfilesCreateCurrentOrganizationProfileResponse, OrganizationProfilesCreateCurrentOrganizationProfileError, Options<OrganizationProfilesCreateCurrentOrganizationProfileData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await organizationProfilesCreateCurrentOrganizationProfile({
                 ...options,
                 ...fnOptions,
                 throwOnError: true
@@ -1206,3 +1346,234 @@ export const organizationKnowledgeAskOrganizationKnowledgeMutation = (options?: 
     };
     return mutationOptions;
 };
+
+export const productsListProductsQueryKey = (options?: Options<ProductsListProductsData>) => createQueryKey('productsListProducts', options, false, ['products']);
+
+/**
+ * List Products
+ */
+export const productsListProductsOptions = (options?: Options<ProductsListProductsData>) => queryOptions<ProductsListProductsResponse, ProductsListProductsError, ProductsListProductsResponse, ReturnType<typeof productsListProductsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await productsListProducts({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: productsListProductsQueryKey(options)
+});
+
+/**
+ * Create Product
+ */
+export const productsCreateProductMutation = (options?: Partial<Options<ProductsCreateProductData>>): UseMutationOptions<ProductsCreateProductResponse, ProductsCreateProductError, Options<ProductsCreateProductData>> => {
+    const mutationOptions: UseMutationOptions<ProductsCreateProductResponse, ProductsCreateProductError, Options<ProductsCreateProductData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await productsCreateProduct({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Product
+ */
+export const productsDeleteProductMutation = (options?: Partial<Options<ProductsDeleteProductData>>): UseMutationOptions<ProductsDeleteProductResponse, ProductsDeleteProductError, Options<ProductsDeleteProductData>> => {
+    const mutationOptions: UseMutationOptions<ProductsDeleteProductResponse, ProductsDeleteProductError, Options<ProductsDeleteProductData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await productsDeleteProduct({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const productsGetProductQueryKey = (options: Options<ProductsGetProductData>) => createQueryKey('productsGetProduct', options, false, ['products']);
+
+/**
+ * Get Product
+ */
+export const productsGetProductOptions = (options: Options<ProductsGetProductData>) => queryOptions<ProductsGetProductResponse, ProductsGetProductError, ProductsGetProductResponse, ReturnType<typeof productsGetProductQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await productsGetProduct({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: productsGetProductQueryKey(options)
+});
+
+/**
+ * Update Product
+ */
+export const productsUpdateProductMutation = (options?: Partial<Options<ProductsUpdateProductData>>): UseMutationOptions<ProductsUpdateProductResponse, ProductsUpdateProductError, Options<ProductsUpdateProductData>> => {
+    const mutationOptions: UseMutationOptions<ProductsUpdateProductResponse, ProductsUpdateProductError, Options<ProductsUpdateProductData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await productsUpdateProduct({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const searchSearchQueryKey = (options?: Options<SearchSearchData>) => createQueryKey('searchSearch', options, false, ['search']);
+
+/**
+ * Search
+ *
+ * Typo-tolerant search over the organization's products and campaigns.
+ */
+export const searchSearchOptions = (options?: Options<SearchSearchData>) => queryOptions<SearchSearchResponse, SearchSearchError, SearchSearchResponse, ReturnType<typeof searchSearchQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await searchSearch({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: searchSearchQueryKey(options)
+});
+
+/**
+ * Reindex Search
+ *
+ * Rebuild the organization's search documents from the database.
+ */
+export const searchReindexSearchMutation = (options?: Partial<Options<SearchReindexSearchData>>): UseMutationOptions<SearchReindexSearchResponse, SearchReindexSearchError, Options<SearchReindexSearchData>> => {
+    const mutationOptions: UseMutationOptions<SearchReindexSearchResponse, SearchReindexSearchError, Options<SearchReindexSearchData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await searchReindexSearch({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const shortsListShortsQueryKey = (options?: Options<ShortsListShortsData>) => createQueryKey('shortsListShorts', options, false, ['shorts']);
+
+/**
+ * List Shorts
+ */
+export const shortsListShortsOptions = (options?: Options<ShortsListShortsData>) => queryOptions<ShortsListShortsResponse, ShortsListShortsError, ShortsListShortsResponse, ReturnType<typeof shortsListShortsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await shortsListShorts({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: shortsListShortsQueryKey(options)
+});
+
+/**
+ * Create Short
+ */
+export const shortsCreateShortMutation = (options?: Partial<Options<ShortsCreateShortData>>): UseMutationOptions<ShortsCreateShortResponse, ShortsCreateShortError, Options<ShortsCreateShortData>> => {
+    const mutationOptions: UseMutationOptions<ShortsCreateShortResponse, ShortsCreateShortError, Options<ShortsCreateShortData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await shortsCreateShort({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Delete Short
+ */
+export const shortsDeleteShortMutation = (options?: Partial<Options<ShortsDeleteShortData>>): UseMutationOptions<ShortsDeleteShortResponse, ShortsDeleteShortError, Options<ShortsDeleteShortData>> => {
+    const mutationOptions: UseMutationOptions<ShortsDeleteShortResponse, ShortsDeleteShortError, Options<ShortsDeleteShortData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await shortsDeleteShort({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const shortsGetShortQueryKey = (options: Options<ShortsGetShortData>) => createQueryKey('shortsGetShort', options, false, ['shorts']);
+
+/**
+ * Get Short
+ */
+export const shortsGetShortOptions = (options: Options<ShortsGetShortData>) => queryOptions<ShortsGetShortResponse, ShortsGetShortError, ShortsGetShortResponse, ReturnType<typeof shortsGetShortQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await shortsGetShort({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: shortsGetShortQueryKey(options)
+});
+
+/**
+ * Update Short
+ */
+export const shortsUpdateShortMutation = (options?: Partial<Options<ShortsUpdateShortData>>): UseMutationOptions<ShortsUpdateShortResponse, ShortsUpdateShortError, Options<ShortsUpdateShortData>> => {
+    const mutationOptions: UseMutationOptions<ShortsUpdateShortResponse, ShortsUpdateShortError, Options<ShortsUpdateShortData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await shortsUpdateShort({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const shortsGetShortUrlQueryKey = (options: Options<ShortsGetShortUrlData>) => createQueryKey('shortsGetShortUrl', options, false, ['shorts']);
+
+/**
+ * Get Short Url
+ */
+export const shortsGetShortUrlOptions = (options: Options<ShortsGetShortUrlData>) => queryOptions<ShortsGetShortUrlResponse, ShortsGetShortUrlError, ShortsGetShortUrlResponse, ReturnType<typeof shortsGetShortUrlQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await shortsGetShortUrl({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: shortsGetShortUrlQueryKey(options)
+});

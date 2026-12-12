@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/buttons/button";
 import { Field } from "@/components/inputs/field";
 import { Input } from "@/components/inputs/input";
@@ -17,6 +17,7 @@ import {
   type SelectedLanguage,
 } from "@/components/inputs/language-multi-select";
 import { FieldError } from "@/components/setup/setup-ui";
+import { useCountryDefaultLanguage } from "@/hooks/use-organization-setup";
 import { ApiError } from "@/lib/api/api-error";
 import type { OrganizationCreate } from "@/lib/api/generated/types.gen";
 
@@ -89,7 +90,7 @@ function buildPayload(
     errors.countries = "Select the home country.";
   }
   if (state.languages.length === 0) {
-    errors.languages = "Select the primary language.";
+    errors.languages = "Select at least one language.";
   }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
@@ -102,6 +103,9 @@ function buildPayload(
       industry_code: state.industries[0].code,
       home_country_code: state.countries[0].code,
       primary_language_code: state.languages[0].code,
+      additional_language_codes: state.languages
+        .slice(1)
+        .map((item) => item.code),
     },
   };
 }
@@ -140,6 +144,11 @@ export function OrganizationForm({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
+  const autoLanguageRef = useRef<{
+    countryCode: string;
+    languageCode: string;
+  } | null>(null);
+
   const baseline = useMemo(() => serialize(initialState), [initialState]);
   const isDirty = serialize(state) !== baseline;
   const isEdit = mode === "edit";
@@ -147,6 +156,41 @@ export function OrganizationForm({
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
+
+  // Picking a home country pre-selects its primary language (new setups only).
+  const selectedCountryCode = isEdit
+    ? null
+    : (state.countries[0]?.code ?? null);
+  const defaultLanguage = useCountryDefaultLanguage(selectedCountryCode).data;
+
+  useEffect(() => {
+    if (!selectedCountryCode || !defaultLanguage) return;
+    const previous = autoLanguageRef.current;
+    if (
+      previous?.countryCode === selectedCountryCode &&
+      previous.languageCode === defaultLanguage.glottocode
+    ) {
+      return;
+    }
+    autoLanguageRef.current = {
+      countryCode: selectedCountryCode,
+      languageCode: defaultLanguage.glottocode,
+    };
+    const option: SelectedLanguage = {
+      code: defaultLanguage.glottocode,
+      label: defaultLanguage.name,
+    };
+    setState((current) => ({
+      ...current,
+      languages: [
+        option,
+        ...current.languages.filter(
+          (item) =>
+            item.code !== option.code && item.code !== previous?.languageCode,
+        ),
+      ],
+    }));
+  }, [selectedCountryCode, defaultLanguage]);
 
   const update = (key: FieldKey, patch: Partial<OrganizationFormState>) => {
     setState((current) => ({ ...current, ...patch }));
@@ -279,18 +323,20 @@ export function OrganizationForm({
         </Field>
 
         <Field
-          label="Primary language"
+          label="Languages"
           htmlFor={IDS.languages}
         >
           <LanguageMultiSelect
-            placeholder="Select a language"
+            placeholder="Select languages"
             id={IDS.languages}
             name="languages"
             value={state.languages}
-            onChange={(value) =>
-              update("languages", { languages: keepLast(value) })
-            }
+            onChange={(value) => update("languages", { languages: value })}
           />
+          <p className="text-xs text-ink-muted">
+            The first language is the primary one. The country&apos;s main
+            language is selected automatically; add others as needed.
+          </p>
           <FieldError
             id={`${IDS.languages}-error`}
             message={errors.languages}
@@ -312,7 +358,9 @@ export function OrganizationForm({
         isDirty={isDirty}
         isSaving={isSaving}
         disabled={locked}
-        submitLabel={submitLabel ?? (isEdit ? "Save changes" : "Save organization")}
+        submitLabel={
+          submitLabel ?? (isEdit ? "Save changes" : "Save organization")
+        }
         onDiscard={() => {
           setState(initialState);
           setErrors({});

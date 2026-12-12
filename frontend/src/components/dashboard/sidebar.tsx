@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
+  ChevronDown,
   LayoutDashboard,
   Megaphone,
   PanelLeftClose,
@@ -12,6 +13,7 @@ import {
   UsersRound,
   type LucideIcon,
 } from "lucide-react";
+import { useCampaigns } from "@/hooks/use-campaigns";
 
 const itemClass =
   "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand";
@@ -48,6 +50,124 @@ function NavLink({ href, label, icon: Icon, active, expanded }: NavLinkProps) {
   );
 }
 
+const subItemClass =
+  "flex min-h-9 w-full items-center rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand";
+
+type CampaignsMenuProps = {
+  pathname: string;
+  expanded: boolean;
+  onExpandSidebar: () => void;
+};
+
+/** "Campaigns" dropdown listing every saved campaign by name. */
+function CampaignsMenu({
+  pathname,
+  expanded,
+  onExpandSidebar,
+}: CampaignsMenuProps) {
+  const inCampaigns = pathname.startsWith("/dashboard/campaigns");
+  const [open, setOpen] = useState(inCampaigns);
+  const campaigns = useCampaigns();
+  const showList = open && expanded;
+
+  function handleToggle() {
+    if (!expanded) {
+      // Names do not fit in the collapsed rail: widen it and show the list.
+      onExpandSidebar();
+      setOpen(true);
+      return;
+    }
+    setOpen((current) => !current);
+  }
+
+  return (
+    <div className="flex min-h-0 flex-col gap-1">
+      <button
+        type="button"
+        aria-label="Campaigns"
+        aria-expanded={showList}
+        aria-controls="sidebar-campaigns-list"
+        title={expanded ? undefined : "Campaigns"}
+        onClick={handleToggle}
+        className={`${itemClass} ${inCampaigns ? activeClass : idleClass} ${
+          expanded ? "" : "justify-center px-0"
+        }`}
+      >
+        <Megaphone
+          aria-hidden="true"
+          size={18}
+          className={`shrink-0 ${inCampaigns ? "text-brand" : ""}`}
+        />
+        {expanded && (
+          <>
+            <span className="flex-1 truncate text-left">Campaigns</span>
+            <ChevronDown
+              aria-hidden="true"
+              size={16}
+              className={`shrink-0 transition-transform ${
+                showList ? "rotate-180" : ""
+              }`}
+            />
+          </>
+        )}
+      </button>
+      {showList && (
+        <ul
+          id="sidebar-campaigns-list"
+          className="ml-4 flex min-h-0 flex-col gap-0.5 overflow-y-auto border-l border-border-subtle pl-2"
+        >
+          <li>
+            <Link
+              href="/dashboard/campaigns/new"
+              aria-current={
+                pathname === "/dashboard/campaigns/new" ? "page" : undefined
+              }
+              className={`${subItemClass} ${
+                pathname === "/dashboard/campaigns/new"
+                  ? activeClass
+                  : idleClass
+              }`}
+            >
+              <span className="truncate">+ New campaign</span>
+            </Link>
+          </li>
+          {campaigns.isLoading && (
+            <li className="px-3 py-2 text-xs text-ink-secondary">Loading…</li>
+          )}
+          {campaigns.isError && (
+            <li className="px-3 py-2 text-xs text-ink-secondary">
+              Couldn&apos;t load campaigns
+            </li>
+          )}
+          {campaigns.data?.length === 0 && (
+            <li className="px-3 py-2 text-xs text-ink-secondary">
+              No campaigns yet
+            </li>
+          )}
+          {campaigns.data?.map((campaign) => {
+            const href = `/dashboard/campaigns/${campaign.id}`;
+            const active = pathname === href;
+            return (
+              <li key={campaign.id}>
+                <Link
+                  href={href}
+                  title={campaign.name}
+                  aria-current={active ? "page" : undefined}
+                  className={`${subItemClass} ${
+                    active ? activeClass : idleClass
+                  }`}
+                >
+                  <span className="truncate">{campaign.name}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Expandable dashboard navigation rail. */
 export function Sidebar() {
   const [expanded, setExpanded] = useState(true);
@@ -66,7 +186,7 @@ export function Sidebar() {
     >
       <nav
         aria-label="Primary"
-        className="flex flex-1 flex-col gap-1"
+        className="flex min-h-0 flex-1 flex-col gap-1"
       >
         <NavLink
           href="/dashboard"
@@ -75,12 +195,10 @@ export function Sidebar() {
           active={pathname === "/dashboard"}
           expanded={expanded}
         />
-        <NavLink
-          href="/dashboard/campaigns/new"
-          label="New campaign"
-          icon={Megaphone}
-          active={pathname.startsWith("/dashboard/campaigns")}
+        <CampaignsMenu
+          pathname={pathname}
           expanded={expanded}
+          onExpandSidebar={() => setExpanded(true)}
         />
         <NavLink
           href="/dashboard/creators"

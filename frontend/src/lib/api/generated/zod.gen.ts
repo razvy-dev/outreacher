@@ -56,10 +56,10 @@ export const zAssetUrlPublic = z.object({
  * Body_assets-upload_asset
  */
 export const zBodyAssetsUploadAsset = z.object({
-    organization_id: z.uuid(),
     kind: zAssetKind,
     origin: z.string().max(2048),
-    file: z.string()
+    file: z.string(),
+    organization_id: z.uuid().nullish()
 });
 
 /**
@@ -92,6 +92,87 @@ export const zBodyLoginLoginAccessToken = z.object({
     scope: z.string().optional().default(''),
     client_id: z.string().nullish(),
     client_secret: z.string().nullish()
+});
+
+/**
+ * Body_shorts-create_short
+ */
+export const zBodyShortsCreateShort = z.object({
+    campaign_id: z.uuid(),
+    name: z.string().max(255),
+    file: z.string(),
+    date: z.iso.datetime().nullish()
+});
+
+/**
+ * CampaignObjective
+ */
+export const zCampaignObjective = z.enum([
+    'ticket_sales',
+    'awareness',
+    'presale'
+]);
+
+/**
+ * CampaignCreate
+ */
+export const zCampaignCreate = z.object({
+    product_id: z.uuid(),
+    original_text: z.string(),
+    source_country_code: z.string().max(2),
+    source_language_code: z.string().max(8),
+    objective: zCampaignObjective,
+    asset_ids: z.array(z.uuid()).optional(),
+    name: z.string().max(255)
+});
+
+/**
+ * CampaignInputVersionPublic
+ */
+export const zCampaignInputVersionPublic = z.object({
+    id: z.uuid(),
+    campaign_id: z.uuid(),
+    version: z.int(),
+    product_id: z.uuid(),
+    original_text: z.string(),
+    source_country_code: z.string(),
+    source_language_code: z.string(),
+    objective: zCampaignObjective,
+    asset_ids: z.array(z.uuid()).optional(),
+    created_at: z.iso.datetime()
+});
+
+/**
+ * CampaignPublic
+ */
+export const zCampaignPublic = z.object({
+    id: z.uuid(),
+    organization_id: z.uuid(),
+    name: z.string(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime(),
+    current_input: zCampaignInputVersionPublic.nullish()
+});
+
+/**
+ * CampaignUpdate
+ */
+export const zCampaignUpdate = z.object({
+    name: z.string().max(255).nullish(),
+    product_id: z.uuid().nullish(),
+    original_text: z.string().nullish(),
+    source_country_code: z.string().max(2).nullish(),
+    source_language_code: z.string().max(8).nullish(),
+    objective: zCampaignObjective.nullish(),
+    asset_ids: z.array(z.uuid()).nullish()
+});
+
+/**
+ * CampaignsPublic
+ */
+export const zCampaignsPublic = z.object({
+    data: z.array(zCampaignPublic),
+    count: z.int()
 });
 
 /**
@@ -373,7 +454,8 @@ export const zOrganizationCreate = z.object({
     website: z.url().min(1).max(2083),
     industry_code: z.string().min(1).max(10),
     home_country_code: z.string().length(2),
-    primary_language_code: z.string().min(1).max(8)
+    primary_language_code: z.string().min(1).max(8),
+    additional_language_codes: z.array(z.string()).optional()
 });
 
 /**
@@ -475,6 +557,7 @@ export const zOrganizationPublic = z.object({
     industry_code: z.string(),
     home_country_code: z.string(),
     primary_language_code: z.string(),
+    additional_language_codes: z.array(z.string()).optional(),
     onboarding_state: zOnboardingState,
     deletion_state: zDeletionState,
     created_at: z.iso.datetime().nullish(),
@@ -489,7 +572,8 @@ export const zOrganizationUpdate = z.object({
     website: z.url().min(1).max(2083).nullish(),
     industry_code: z.string().min(1).max(10).nullish(),
     home_country_code: z.string().length(2).nullish(),
-    primary_language_code: z.string().min(1).max(8).nullish()
+    primary_language_code: z.string().min(1).max(8).nullish(),
+    additional_language_codes: z.array(z.string()).nullish()
 });
 
 /**
@@ -618,6 +702,87 @@ export const zCreatorSearchResponse = z.object({
 });
 
 /**
+ * ProductPriceTierCreate
+ */
+export const zProductPriceTierCreate = z.object({
+    start_date: z.iso.date(),
+    end_date: z.iso.date(),
+    price: z.union([
+        z.number().gte(0),
+        z.string()
+    ])
+});
+
+/**
+ * ProductCreate
+ */
+export const zProductCreate = z.object({
+    name: z.string().max(255),
+    description: z.string(),
+    price: z.union([
+        z.number().gte(0),
+        z.string()
+    ]),
+    event_start: z.iso.date().nullish(),
+    event_end: z.iso.date().nullish(),
+    venue: z.string().nullish(),
+    venue_address: z.string().nullish(),
+    price_tiers: z.array(zProductPriceTierCreate).optional()
+});
+
+/**
+ * ProductPriceTierPublic
+ */
+export const zProductPriceTierPublic = z.object({
+    id: z.uuid(),
+    product_id: z.uuid(),
+    start_date: z.iso.date(),
+    end_date: z.iso.date(),
+    price: z.string()
+});
+
+/**
+ * ProductPublic
+ */
+export const zProductPublic = z.object({
+    name: z.string().max(255),
+    description: z.string(),
+    price: z.string(),
+    event_start: z.iso.date().nullish(),
+    event_end: z.iso.date().nullish(),
+    venue: z.string().nullish(),
+    venue_address: z.string().nullish(),
+    id: z.uuid(),
+    organization_id: z.uuid(),
+    price_tiers: z.array(zProductPriceTierPublic).optional()
+});
+
+/**
+ * ProductUpdate
+ */
+export const zProductUpdate = z.object({
+    name: z.string().max(255).nullish(),
+    description: z.string().nullish(),
+    price: z.union([
+        z.number().gte(0),
+        z.string()
+    ]).nullish(),
+    event_start: z.iso.date().nullish(),
+    event_end: z.iso.date().nullish(),
+    venue: z.string().nullish(),
+    venue_address: z.string().nullish(),
+    price_tiers: z.array(zProductPriceTierCreate).nullish()
+});
+
+/**
+ * ProductsPublic
+ */
+export const zProductsPublic = z.object({
+    data: z.array(zProductPublic),
+    count: z.int()
+});
+
+/**
  * PurchasingPower
  */
 export const zPurchasingPower = z.enum([
@@ -648,7 +813,7 @@ export const zIcpCreate = z.object({
     discovery_channels: z.array(zDiscoveryChannel).optional(),
     language_glottocodes: z.array(z.string()).optional(),
     occupation_codes: z.array(z.string()).optional(),
-    organization_id: z.uuid()
+    organization_id: z.uuid().nullish()
 });
 
 /**
@@ -721,6 +886,56 @@ export const zRawPayloadPublic = z.object({
 });
 
 /**
+ * SearchResultsPublic
+ */
+export const zSearchResultsPublic = z.object({
+    query: z.string(),
+    products: z.array(zProductPublic).optional(),
+    campaigns: z.array(zCampaignPublic).optional()
+});
+
+/**
+ * ShortPublic
+ */
+export const zShortPublic = z.object({
+    id: z.uuid(),
+    campaign_id: z.uuid(),
+    asset_id: z.uuid(),
+    name: z.string(),
+    date: z.iso.datetime(),
+    transcript: z.string().nullish(),
+    mime: z.string(),
+    size: z.int(),
+    processing_status: zAssetProcessingStatus
+});
+
+/**
+ * ShortURLPublic
+ */
+export const zShortUrlPublic = z.object({
+    short_id: z.uuid(),
+    asset_id: z.uuid(),
+    url: z.string(),
+    expires_in: z.int()
+});
+
+/**
+ * ShortUpdate
+ */
+export const zShortUpdate = z.object({
+    name: z.string().max(255).nullish(),
+    date: z.iso.datetime().nullish()
+});
+
+/**
+ * ShortsPublic
+ */
+export const zShortsPublic = z.object({
+    data: z.array(zShortPublic),
+    count: z.int()
+});
+
+/**
  * SlangLevel
  */
 export const zSlangLevel = z.enum([
@@ -733,13 +948,13 @@ export const zSlangLevel = z.enum([
  * BrandPublic
  */
 export const zBrandPublic = z.object({
-    organization_id: z.uuid(),
     voice: z.record(z.string(), z.unknown()).nullish(),
     slang_level: zSlangLevel.nullish(),
     colors: z.array(z.record(z.string(), z.string())).optional(),
     fonts: z.array(z.record(z.string(), z.unknown())).optional(),
     visual_style: z.string().nullish(),
     id: z.uuid(),
+    organization_id: z.uuid(),
     logo_asset_ids: z.array(z.uuid()),
     font_asset_ids: z.array(z.uuid()).optional(),
     brand_guide_asset_id: z.uuid().nullable(),
@@ -947,6 +1162,47 @@ export const zBrandsUpdateBrandPath = z.object({
  */
 export const zBrandsUpdateBrandResponse = zBrandPublic;
 
+/**
+ * Successful Response
+ */
+export const zCampaignsListCampaignsResponse = zCampaignsPublic;
+
+export const zCampaignsCreateCampaignBody = zCampaignCreate;
+
+/**
+ * Successful Response
+ */
+export const zCampaignsCreateCampaignResponse = zCampaignPublic;
+
+export const zCampaignsDeleteCampaignPath = z.object({
+    campaign_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignsDeleteCampaignResponse = zMessage;
+
+export const zCampaignsGetCampaignPath = z.object({
+    campaign_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignsGetCampaignResponse = zCampaignPublic;
+
+export const zCampaignsUpdateCampaignBody = zCampaignUpdate;
+
+export const zCampaignsUpdateCampaignPath = z.object({
+    campaign_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignsUpdateCampaignResponse = zCampaignPublic;
+
 export const zLoginLoginAccessTokenBody = zBodyLoginLoginAccessToken;
 
 /**
@@ -1102,6 +1358,17 @@ export const zCountriesLookupCountriesQuery = z.object({
  * Successful Response
  */
 export const zCountriesLookupCountriesResponse = zCountriesPublic;
+
+export const zCountriesReadCountryDefaultLanguagePath = z.object({
+    alpha2_code: z.string()
+});
+
+/**
+ * Response Countries-Read Country Default Language
+ *
+ * Successful Response
+ */
+export const zCountriesReadCountryDefaultLanguageResponse = zLanguagePublic.nullable();
 
 export const zCreatorsListCreatorsQuery = z.object({
     organization_id: z.uuid()
@@ -1347,6 +1614,11 @@ export const zOrganizationsCreateOrganizationBody = zOrganizationCreate;
  */
 export const zOrganizationsCreateOrganizationResponse = zOrganizationPublic;
 
+/**
+ * Successful Response
+ */
+export const zOrganizationsGetCurrentOrganizationResponse = zOrganizationPublic;
+
 export const zOrganizationsDeleteOrganizationPath = z.object({
     organization_id: z.uuid()
 });
@@ -1375,6 +1647,13 @@ export const zOrganizationsUpdateOrganizationPath = z.object({
  * Successful Response
  */
 export const zOrganizationsUpdateOrganizationResponse = zOrganizationPublic;
+
+export const zOrganizationProfilesCreateCurrentOrganizationProfileBody = zOrganizationProfileCreate;
+
+/**
+ * Successful Response
+ */
+export const zOrganizationProfilesCreateCurrentOrganizationProfileResponse = zOrganizationProfilePublic;
 
 export const zOrganizationProfilesGetOrganizationProfilePath = z.object({
     organization_id: z.uuid()
@@ -1489,3 +1768,113 @@ export const zOrganizationKnowledgeAskOrganizationKnowledgePath = z.object({
  * Successful Response
  */
 export const zOrganizationKnowledgeAskOrganizationKnowledgeResponse = zOrganizationKnowledgeAnswer;
+
+/**
+ * Successful Response
+ */
+export const zProductsListProductsResponse = zProductsPublic;
+
+export const zProductsCreateProductBody = zProductCreate;
+
+/**
+ * Successful Response
+ */
+export const zProductsCreateProductResponse = zProductPublic;
+
+export const zProductsDeleteProductPath = z.object({
+    product_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zProductsDeleteProductResponse = zMessage;
+
+export const zProductsGetProductPath = z.object({
+    product_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zProductsGetProductResponse = zProductPublic;
+
+export const zProductsUpdateProductBody = zProductUpdate;
+
+export const zProductsUpdateProductPath = z.object({
+    product_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zProductsUpdateProductResponse = zProductPublic;
+
+export const zSearchSearchQuery = z.object({
+    q: z.string().max(200).optional().default(''),
+    limit: z.int().gte(1).lte(20).optional().default(5)
+});
+
+/**
+ * Successful Response
+ */
+export const zSearchSearchResponse = zSearchResultsPublic;
+
+/**
+ * Successful Response
+ */
+export const zSearchReindexSearchResponse = zMessage;
+
+export const zShortsListShortsQuery = z.object({
+    campaign_id: z.uuid().nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zShortsListShortsResponse = zShortsPublic;
+
+export const zShortsCreateShortBody = zBodyShortsCreateShort;
+
+/**
+ * Successful Response
+ */
+export const zShortsCreateShortResponse = zShortPublic;
+
+export const zShortsDeleteShortPath = z.object({
+    short_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zShortsDeleteShortResponse = zMessage;
+
+export const zShortsGetShortPath = z.object({
+    short_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zShortsGetShortResponse = zShortPublic;
+
+export const zShortsUpdateShortBody = zShortUpdate;
+
+export const zShortsUpdateShortPath = z.object({
+    short_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zShortsUpdateShortResponse = zShortPublic;
+
+export const zShortsGetShortUrlPath = z.object({
+    short_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zShortsGetShortUrlResponse = zShortUrlPublic;
