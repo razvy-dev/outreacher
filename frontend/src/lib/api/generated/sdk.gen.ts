@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { AssetsGetAssetData, AssetsGetAssetErrors, AssetsGetAssetResponses, AssetsGetAssetUrlData, AssetsGetAssetUrlErrors, AssetsGetAssetUrlResponses, AssetsUploadAssetData, AssetsUploadAssetErrors, AssetsUploadAssetResponses, BrandsCreateBrandData, BrandsCreateBrandErrors, BrandsCreateBrandResponses, BrandsGetOrganizationBrandData, BrandsGetOrganizationBrandErrors, BrandsGetOrganizationBrandResponses, BrandsUpdateBrandData, BrandsUpdateBrandErrors, BrandsUpdateBrandResponses, CampaignsCreateCampaignData, CampaignsCreateCampaignErrors, CampaignsCreateCampaignResponses, CampaignsDeleteCampaignData, CampaignsDeleteCampaignErrors, CampaignsDeleteCampaignResponses, CampaignsGetCampaignData, CampaignsGetCampaignErrors, CampaignsGetCampaignResponses, CampaignsListCampaignsData, CampaignsListCampaignsErrors, CampaignsListCampaignsResponses, CampaignsUpdateCampaignData, CampaignsUpdateCampaignErrors, CampaignsUpdateCampaignResponses, CountriesLookupCountriesData, CountriesLookupCountriesErrors, CountriesLookupCountriesResponses, CountriesReadCountriesData, CountriesReadCountriesErrors, CountriesReadCountriesResponses, CountriesReadCountryDefaultLanguageData, CountriesReadCountryDefaultLanguageErrors, CountriesReadCountryDefaultLanguageResponses, CountriesSearchCountriesData, CountriesSearchCountriesErrors, CountriesSearchCountriesResponses, IcpsCreateIcpData, IcpsCreateIcpErrors, IcpsCreateIcpResponses, IcpsDeleteIcpData, IcpsDeleteIcpErrors, IcpsDeleteIcpResponses, IcpsGetIcpData, IcpsGetIcpErrors, IcpsGetIcpResponses, IcpsListIcpsData, IcpsListIcpsErrors, IcpsListIcpsResponses, IcpsUpdateIcpData, IcpsUpdateIcpErrors, IcpsUpdateIcpResponses, IndustriesLookupIndustriesData, IndustriesLookupIndustriesErrors, IndustriesLookupIndustriesResponses, IndustriesReadIndustriesData, IndustriesReadIndustriesErrors, IndustriesReadIndustriesResponses, IndustriesSearchIndustriesData, IndustriesSearchIndustriesErrors, IndustriesSearchIndustriesResponses, LanguagesLookupLanguagesData, LanguagesLookupLanguagesErrors, LanguagesLookupLanguagesResponses, LanguagesReadLanguagesData, LanguagesReadLanguagesErrors, LanguagesReadLanguagesResponses, LanguagesSearchLanguagesData, LanguagesSearchLanguagesErrors, LanguagesSearchLanguagesResponses, LoginLoginAccessTokenData, LoginLoginAccessTokenErrors, LoginLoginAccessTokenResponses, LoginLogoutData, LoginLogoutErrors, LoginLogoutResponses, LoginRecoverPasswordData, LoginRecoverPasswordErrors, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentErrors, LoginRecoverPasswordHtmlContentResponses, LoginRecoverPasswordResponses, LoginResetPasswordData, LoginResetPasswordErrors, LoginResetPasswordResponses, LoginTestTokenData, LoginTestTokenErrors, LoginTestTokenResponses, MarketsLookupMarketsData, MarketsLookupMarketsErrors, MarketsLookupMarketsResponses, MarketsReadMarketsData, MarketsReadMarketsErrors, MarketsReadMarketsResponses, MarketsSearchMarketsData, MarketsSearchMarketsErrors, MarketsSearchMarketsResponses, OnboardingReadOnboardingStatusData, OnboardingReadOnboardingStatusErrors, OnboardingReadOnboardingStatusResponses, OrganizationProfilesCreateCurrentOrganizationProfileData, OrganizationProfilesCreateCurrentOrganizationProfileErrors, OrganizationProfilesCreateCurrentOrganizationProfileResponses, OrganizationProfilesCreateOrganizationProfileData, OrganizationProfilesCreateOrganizationProfileErrors, OrganizationProfilesCreateOrganizationProfileResponses, OrganizationProfilesGetOrganizationProfileData, OrganizationProfilesGetOrganizationProfileErrors, OrganizationProfilesGetOrganizationProfileResponses, OrganizationProfilesUpdateOrganizationProfileData, OrganizationProfilesUpdateOrganizationProfileErrors, OrganizationProfilesUpdateOrganizationProfileResponses, OrganizationsCreateOrganizationData, OrganizationsCreateOrganizationErrors, OrganizationsCreateOrganizationResponses, OrganizationsDeleteOrganizationData, OrganizationsDeleteOrganizationErrors, OrganizationsDeleteOrganizationResponses, OrganizationsGetCurrentOrganizationData, OrganizationsGetCurrentOrganizationErrors, OrganizationsGetCurrentOrganizationResponses, OrganizationsGetOrganizationData, OrganizationsGetOrganizationErrors, OrganizationsGetOrganizationResponses, OrganizationsListOrganizationsData, OrganizationsListOrganizationsErrors, OrganizationsListOrganizationsResponses, OrganizationsUpdateOrganizationData, OrganizationsUpdateOrganizationErrors, OrganizationsUpdateOrganizationResponses, ProductsCreateProductData, ProductsCreateProductErrors, ProductsCreateProductResponses, ProductsDeleteProductData, ProductsDeleteProductErrors, ProductsDeleteProductResponses, ProductsGetProductData, ProductsGetProductErrors, ProductsGetProductResponses, ProductsListProductsData, ProductsListProductsErrors, ProductsListProductsResponses, ProductsUpdateProductData, ProductsUpdateProductErrors, ProductsUpdateProductResponses, UsersCreateUserData, UsersCreateUserErrors, UsersCreateUserResponses, UsersDeleteUserData, UsersDeleteUserErrors, UsersDeleteUserMeData, UsersDeleteUserMeErrors, UsersDeleteUserMeResponses, UsersDeleteUserResponses, UsersReadUserByIdData, UsersReadUserByIdErrors, UsersReadUserByIdResponses, UsersReadUserMeData, UsersReadUserMeErrors, UsersReadUserMeResponses, UsersReadUsersData, UsersReadUsersErrors, UsersReadUsersResponses, UsersRegisterUserData, UsersRegisterUserErrors, UsersRegisterUserResponses, UsersUpdatePasswordMeData, UsersUpdatePasswordMeErrors, UsersUpdatePasswordMeResponses, UsersUpdateUserData, UsersUpdateUserErrors, UsersUpdateUserMeData, UsersUpdateUserMeErrors, UsersUpdateUserMeResponses, UsersUpdateUserResponses, UtilsHealthCheckData, UtilsHealthCheckErrors, UtilsHealthCheckResponses } from './types.gen';
+import type { AssetsGetAssetData, AssetsGetAssetErrors, AssetsGetAssetResponses, AssetsGetAssetUrlData, AssetsGetAssetUrlErrors, AssetsGetAssetUrlResponses, AssetsUploadAssetData, AssetsUploadAssetErrors, AssetsUploadAssetResponses, BrandsCreateBrandData, BrandsCreateBrandErrors, BrandsCreateBrandResponses, BrandsGetOrganizationBrandData, BrandsGetOrganizationBrandErrors, BrandsGetOrganizationBrandResponses, BrandsUpdateBrandData, BrandsUpdateBrandErrors, BrandsUpdateBrandResponses, CampaignsCreateCampaignData, CampaignsCreateCampaignErrors, CampaignsCreateCampaignResponses, CampaignsDeleteCampaignData, CampaignsDeleteCampaignErrors, CampaignsDeleteCampaignResponses, CampaignsGetCampaignData, CampaignsGetCampaignErrors, CampaignsGetCampaignResponses, CampaignsListCampaignsData, CampaignsListCampaignsErrors, CampaignsListCampaignsResponses, CampaignsUpdateCampaignData, CampaignsUpdateCampaignErrors, CampaignsUpdateCampaignResponses, CountriesLookupCountriesData, CountriesLookupCountriesErrors, CountriesLookupCountriesResponses, CountriesReadCountriesData, CountriesReadCountriesErrors, CountriesReadCountriesResponses, CountriesReadCountryDefaultLanguageData, CountriesReadCountryDefaultLanguageErrors, CountriesReadCountryDefaultLanguageResponses, CountriesSearchCountriesData, CountriesSearchCountriesErrors, CountriesSearchCountriesResponses, IcpsCreateIcpData, IcpsCreateIcpErrors, IcpsCreateIcpResponses, IcpsDeleteIcpData, IcpsDeleteIcpErrors, IcpsDeleteIcpResponses, IcpsGetIcpData, IcpsGetIcpErrors, IcpsGetIcpResponses, IcpsListIcpsData, IcpsListIcpsErrors, IcpsListIcpsResponses, IcpsUpdateIcpData, IcpsUpdateIcpErrors, IcpsUpdateIcpResponses, IndustriesLookupIndustriesData, IndustriesLookupIndustriesErrors, IndustriesLookupIndustriesResponses, IndustriesReadIndustriesData, IndustriesReadIndustriesErrors, IndustriesReadIndustriesResponses, IndustriesSearchIndustriesData, IndustriesSearchIndustriesErrors, IndustriesSearchIndustriesResponses, LanguagesLookupLanguagesData, LanguagesLookupLanguagesErrors, LanguagesLookupLanguagesResponses, LanguagesReadLanguagesData, LanguagesReadLanguagesErrors, LanguagesReadLanguagesResponses, LanguagesSearchLanguagesData, LanguagesSearchLanguagesErrors, LanguagesSearchLanguagesResponses, LoginLoginAccessTokenData, LoginLoginAccessTokenErrors, LoginLoginAccessTokenResponses, LoginLogoutData, LoginLogoutErrors, LoginLogoutResponses, LoginRecoverPasswordData, LoginRecoverPasswordErrors, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentErrors, LoginRecoverPasswordHtmlContentResponses, LoginRecoverPasswordResponses, LoginResetPasswordData, LoginResetPasswordErrors, LoginResetPasswordResponses, LoginTestTokenData, LoginTestTokenErrors, LoginTestTokenResponses, MarketsLookupMarketsData, MarketsLookupMarketsErrors, MarketsLookupMarketsResponses, MarketsReadMarketsData, MarketsReadMarketsErrors, MarketsReadMarketsResponses, MarketsSearchMarketsData, MarketsSearchMarketsErrors, MarketsSearchMarketsResponses, OnboardingReadOnboardingStatusData, OnboardingReadOnboardingStatusErrors, OnboardingReadOnboardingStatusResponses, OrganizationProfilesCreateCurrentOrganizationProfileData, OrganizationProfilesCreateCurrentOrganizationProfileErrors, OrganizationProfilesCreateCurrentOrganizationProfileResponses, OrganizationProfilesCreateOrganizationProfileData, OrganizationProfilesCreateOrganizationProfileErrors, OrganizationProfilesCreateOrganizationProfileResponses, OrganizationProfilesGetOrganizationProfileData, OrganizationProfilesGetOrganizationProfileErrors, OrganizationProfilesGetOrganizationProfileResponses, OrganizationProfilesUpdateOrganizationProfileData, OrganizationProfilesUpdateOrganizationProfileErrors, OrganizationProfilesUpdateOrganizationProfileResponses, OrganizationsCreateOrganizationData, OrganizationsCreateOrganizationErrors, OrganizationsCreateOrganizationResponses, OrganizationsDeleteOrganizationData, OrganizationsDeleteOrganizationErrors, OrganizationsDeleteOrganizationResponses, OrganizationsGetCurrentOrganizationData, OrganizationsGetCurrentOrganizationErrors, OrganizationsGetCurrentOrganizationResponses, OrganizationsGetOrganizationData, OrganizationsGetOrganizationErrors, OrganizationsGetOrganizationResponses, OrganizationsListOrganizationsData, OrganizationsListOrganizationsErrors, OrganizationsListOrganizationsResponses, OrganizationsUpdateOrganizationData, OrganizationsUpdateOrganizationErrors, OrganizationsUpdateOrganizationResponses, ProductsCreateProductData, ProductsCreateProductErrors, ProductsCreateProductResponses, ProductsDeleteProductData, ProductsDeleteProductErrors, ProductsDeleteProductResponses, ProductsGetProductData, ProductsGetProductErrors, ProductsGetProductResponses, ProductsListProductsData, ProductsListProductsErrors, ProductsListProductsResponses, ProductsUpdateProductData, ProductsUpdateProductErrors, ProductsUpdateProductResponses, ShortsCreateShortData, ShortsCreateShortErrors, ShortsCreateShortResponses, ShortsDeleteShortData, ShortsDeleteShortErrors, ShortsDeleteShortResponses, ShortsGetShortData, ShortsGetShortErrors, ShortsGetShortResponses, ShortsGetShortUrlData, ShortsGetShortUrlErrors, ShortsGetShortUrlResponses, ShortsListShortsData, ShortsListShortsErrors, ShortsListShortsResponses, ShortsUpdateShortData, ShortsUpdateShortErrors, ShortsUpdateShortResponses, UsersCreateUserData, UsersCreateUserErrors, UsersCreateUserResponses, UsersDeleteUserData, UsersDeleteUserErrors, UsersDeleteUserMeData, UsersDeleteUserMeErrors, UsersDeleteUserMeResponses, UsersDeleteUserResponses, UsersReadUserByIdData, UsersReadUserByIdErrors, UsersReadUserByIdResponses, UsersReadUserMeData, UsersReadUserMeErrors, UsersReadUserMeResponses, UsersReadUsersData, UsersReadUsersErrors, UsersReadUsersResponses, UsersRegisterUserData, UsersRegisterUserErrors, UsersRegisterUserResponses, UsersUpdatePasswordMeData, UsersUpdatePasswordMeErrors, UsersUpdatePasswordMeResponses, UsersUpdateUserData, UsersUpdateUserErrors, UsersUpdateUserMeData, UsersUpdateUserMeErrors, UsersUpdateUserMeResponses, UsersUpdateUserResponses, UtilsHealthCheckData, UtilsHealthCheckErrors, UtilsHealthCheckResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -778,4 +778,91 @@ export const productsUpdateProduct = <ThrowOnError extends boolean = false>(opti
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * List Shorts
+ */
+export const shortsListShorts = <ThrowOnError extends boolean = false>(options?: Options<ShortsListShortsData, ThrowOnError>): RequestResult<ShortsListShortsResponses, ShortsListShortsErrors, ThrowOnError> => (options?.client ?? client).get<ShortsListShortsResponses, ShortsListShortsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/shorts/',
+    ...options
+});
+
+/**
+ * Create Short
+ */
+export const shortsCreateShort = <ThrowOnError extends boolean = false>(options: Options<ShortsCreateShortData, ThrowOnError>): RequestResult<ShortsCreateShortResponses, ShortsCreateShortErrors, ThrowOnError> => (options.client ?? client).post<ShortsCreateShortResponses, ShortsCreateShortErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/shorts/',
+    ...options,
+    headers: {
+        'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * Delete Short
+ */
+export const shortsDeleteShort = <ThrowOnError extends boolean = false>(options: Options<ShortsDeleteShortData, ThrowOnError>): RequestResult<ShortsDeleteShortResponses, ShortsDeleteShortErrors, ThrowOnError> => (options.client ?? client).delete<ShortsDeleteShortResponses, ShortsDeleteShortErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/shorts/{short_id}',
+    ...options
+});
+
+/**
+ * Get Short
+ */
+export const shortsGetShort = <ThrowOnError extends boolean = false>(options: Options<ShortsGetShortData, ThrowOnError>): RequestResult<ShortsGetShortResponses, ShortsGetShortErrors, ThrowOnError> => (options.client ?? client).get<ShortsGetShortResponses, ShortsGetShortErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/shorts/{short_id}',
+    ...options
+});
+
+/**
+ * Update Short
+ */
+export const shortsUpdateShort = <ThrowOnError extends boolean = false>(options: Options<ShortsUpdateShortData, ThrowOnError>): RequestResult<ShortsUpdateShortResponses, ShortsUpdateShortErrors, ThrowOnError> => (options.client ?? client).patch<ShortsUpdateShortResponses, ShortsUpdateShortErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/shorts/{short_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Get Short Url
+ */
+export const shortsGetShortUrl = <ThrowOnError extends boolean = false>(options: Options<ShortsGetShortUrlData, ThrowOnError>): RequestResult<ShortsGetShortUrlResponses, ShortsGetShortUrlErrors, ThrowOnError> => (options.client ?? client).get<ShortsGetShortUrlResponses, ShortsGetShortUrlErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/shorts/{short_id}/url',
+    ...options
 });

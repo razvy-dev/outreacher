@@ -16,6 +16,7 @@ from app.modules.organization_profile.router import (
     router as organization_profile_router,
 )
 from app.modules.product.router import router as product_router
+from app.modules.short.router import router as short_router
 from app.modules.users.router import router as users_router
 
 api_router = APIRouter()
@@ -34,3 +35,4 @@ api_router.include_router(onboarding_router)
 api_router.include_router(organization_router)
 api_router.include_router(organization_profile_router)
 api_router.include_router(product_router)
+api_router.include_router(short_router)

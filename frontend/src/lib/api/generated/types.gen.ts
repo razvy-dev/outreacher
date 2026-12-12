@@ -170,6 +170,28 @@ export type BodyLoginLoginAccessToken = {
 };
 
 /**
+ * Body_shorts-create_short
+ */
+export type BodyShortsCreateShort = {
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * File
+     */
+    file: Blob | File;
+    /**
+     * Date
+     */
+    date?: string | null;
+};
+
+/**
  * BrandPublic
  */
 export type BrandPublic = {
@@ -1283,6 +1305,91 @@ export type ProductsPublic = {
  * PurchasingPower
  */
 export type PurchasingPower = 'low' | 'low_medium' | 'medium' | 'medium_high' | 'high' | 'unknown';
+
+/**
+ * ShortPublic
+ */
+export type ShortPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Asset Id
+     */
+    asset_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Date
+     */
+    date: string;
+    /**
+     * Mime
+     */
+    mime: string;
+    /**
+     * Size
+     */
+    size: number;
+    processing_status: AssetProcessingStatus;
+};
+
+/**
+ * ShortURLPublic
+ */
+export type ShortUrlPublic = {
+    /**
+     * Short Id
+     */
+    short_id: string;
+    /**
+     * Asset Id
+     */
+    asset_id: string;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Expires In
+     */
+    expires_in: number;
+};
+
+/**
+ * ShortUpdate
+ */
+export type ShortUpdate = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Date
+     */
+    date?: string | null;
+};
+
+/**
+ * ShortsPublic
+ */
+export type ShortsPublic = {
+    /**
+     * Data
+     */
+    data: Array<ShortPublic>;
+    /**
+     * Count
+     */
+    count: number;
+};
 
 /**
  * SlangLevel
@@ -4727,3 +4834,322 @@ export type ProductsUpdateProductResponses = {
 };
 
 export type ProductsUpdateProductResponse = ProductsUpdateProductResponses[keyof ProductsUpdateProductResponses];
+
+export type ShortsListShortsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Campaign Id
+         */
+        campaign_id?: string | null;
+    };
+    url: '/api/v1/shorts/';
+};
+
+export type ShortsListShortsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type ShortsListShortsError = ShortsListShortsErrors[keyof ShortsListShortsErrors];
+
+export type ShortsListShortsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShortsPublic;
+};
+
+export type ShortsListShortsResponse = ShortsListShortsResponses[keyof ShortsListShortsResponses];
+
+export type ShortsCreateShortData = {
+    body: BodyShortsCreateShort;
+    path?: never;
+    query?: never;
+    url: '/api/v1/shorts/';
+};
+
+export type ShortsCreateShortErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type ShortsCreateShortError = ShortsCreateShortErrors[keyof ShortsCreateShortErrors];
+
+export type ShortsCreateShortResponses = {
+    /**
+     * Successful Response
+     */
+    201: ShortPublic;
+};
+
+export type ShortsCreateShortResponse = ShortsCreateShortResponses[keyof ShortsCreateShortResponses];
+
+export type ShortsDeleteShortData = {
+    body?: never;
+    path: {
+        /**
+         * Short Id
+         */
+        short_id: string;
+    };
+    query?: never;
+    url: '/api/v1/shorts/{short_id}';
+};
+
+export type ShortsDeleteShortErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type ShortsDeleteShortError = ShortsDeleteShortErrors[keyof ShortsDeleteShortErrors];
+
+export type ShortsDeleteShortResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type ShortsDeleteShortResponse = ShortsDeleteShortResponses[keyof ShortsDeleteShortResponses];
+
+export type ShortsGetShortData = {
+    body?: never;
+    path: {
+        /**
+         * Short Id
+         */
+        short_id: string;
+    };
+    query?: never;
+    url: '/api/v1/shorts/{short_id}';
+};
+
+export type ShortsGetShortErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type ShortsGetShortError = ShortsGetShortErrors[keyof ShortsGetShortErrors];
+
+export type ShortsGetShortResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShortPublic;
+};
+
+export type ShortsGetShortResponse = ShortsGetShortResponses[keyof ShortsGetShortResponses];
+
+export type ShortsUpdateShortData = {
+    body: ShortUpdate;
+    path: {
+        /**
+         * Short Id
+         */
+        short_id: string;
+    };
+    query?: never;
+    url: '/api/v1/shorts/{short_id}';
+};
+
+export type ShortsUpdateShortErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type ShortsUpdateShortError = ShortsUpdateShortErrors[keyof ShortsUpdateShortErrors];
+
+export type ShortsUpdateShortResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShortPublic;
+};
+
+export type ShortsUpdateShortResponse = ShortsUpdateShortResponses[keyof ShortsUpdateShortResponses];
+
+export type ShortsGetShortUrlData = {
+    body?: never;
+    path: {
+        /**
+         * Short Id
+         */
+        short_id: string;
+    };
+    query?: never;
+    url: '/api/v1/shorts/{short_id}/url';
+};
+
+export type ShortsGetShortUrlErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type ShortsGetShortUrlError = ShortsGetShortUrlErrors[keyof ShortsGetShortUrlErrors];
+
+export type ShortsGetShortUrlResponses = {
+    /**
+     * Successful Response
+     */
+    200: ShortUrlPublic;
+};
+
+export type ShortsGetShortUrlResponse = ShortsGetShortUrlResponses[keyof ShortsGetShortUrlResponses];

@@ -94,6 +94,16 @@ export const zBodyLoginLoginAccessToken = z.object({
 });
 
 /**
+ * Body_shorts-create_short
+ */
+export const zBodyShortsCreateShort = z.object({
+    campaign_id: z.uuid(),
+    name: z.string().max(255),
+    file: z.string(),
+    date: z.iso.datetime().nullish()
+});
+
+/**
  * CampaignObjective
  */
 export const zCampaignObjective = z.enum([
@@ -616,6 +626,46 @@ export const zIcpUpdate = z.object({
     discovery_channels: z.array(zDiscoveryChannel).nullish(),
     language_glottocodes: z.array(z.string()).nullish(),
     occupation_codes: z.array(z.string()).nullish()
+});
+
+/**
+ * ShortPublic
+ */
+export const zShortPublic = z.object({
+    id: z.uuid(),
+    campaign_id: z.uuid(),
+    asset_id: z.uuid(),
+    name: z.string(),
+    date: z.iso.datetime(),
+    mime: z.string(),
+    size: z.int(),
+    processing_status: zAssetProcessingStatus
+});
+
+/**
+ * ShortURLPublic
+ */
+export const zShortUrlPublic = z.object({
+    short_id: z.uuid(),
+    asset_id: z.uuid(),
+    url: z.string(),
+    expires_in: z.int()
+});
+
+/**
+ * ShortUpdate
+ */
+export const zShortUpdate = z.object({
+    name: z.string().max(255).nullish(),
+    date: z.iso.datetime().nullish()
+});
+
+/**
+ * ShortsPublic
+ */
+export const zShortsPublic = z.object({
+    data: z.array(zShortPublic),
+    count: z.int()
 });
 
 /**
@@ -1237,3 +1287,57 @@ export const zProductsUpdateProductPath = z.object({
  * Successful Response
  */
 export const zProductsUpdateProductResponse = zProductPublic;
+
+export const zShortsListShortsQuery = z.object({
+    campaign_id: z.uuid().nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zShortsListShortsResponse = zShortsPublic;
+
+export const zShortsCreateShortBody = zBodyShortsCreateShort;
+
+/**
+ * Successful Response
+ */
+export const zShortsCreateShortResponse = zShortPublic;
+
+export const zShortsDeleteShortPath = z.object({
+    short_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zShortsDeleteShortResponse = zMessage;
+
+export const zShortsGetShortPath = z.object({
+    short_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zShortsGetShortResponse = zShortPublic;
+
+export const zShortsUpdateShortBody = zShortUpdate;
+
+export const zShortsUpdateShortPath = z.object({
+    short_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zShortsUpdateShortResponse = zShortPublic;
+
+export const zShortsGetShortUrlPath = z.object({
+    short_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zShortsGetShortUrlResponse = zShortUrlPublic;
