@@ -7,6 +7,7 @@ from app.modules.assets.enums import AssetKind
 from app.modules.assets.models import Asset
 from app.modules.assets.schemas import AssetPublic, AssetURLPublic
 from app.modules.assets.service import AssetService
+from app.modules.organization.service import OrganizationService
 
 router = APIRouter(prefix="/assets", tags=["assets"])
 
@@ -24,15 +25,18 @@ def get_asset(
 async def upload_asset(
     session: SessionDep,
     current_user: CurrentUser,
-    organization_id: uuid.UUID = Form(),
     kind: AssetKind = Form(),
     origin: str = Form(max_length=2048),
     file: UploadFile = File(),
+    organization_id: uuid.UUID | None = Form(default=None),
 ) -> Asset:
+    organization = OrganizationService(session).resolve_for_user(
+        organization_id, current_user
+    )
     asset_service = AssetService(session)
     try:
         return await asset_service.create_upload(
-            organization_id=organization_id,
+            organization_id=organization.id,
             current_user=current_user,
             file=file,
             kind=kind,

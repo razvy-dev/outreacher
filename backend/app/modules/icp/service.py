@@ -9,9 +9,8 @@ from app.modules.icp.repository import ICPRepository
 from app.modules.icp.schemas import ICPCreate, ICPFields, ICPPublic, ICPUpdate
 from app.modules.industry.service import IndustryService
 from app.modules.language.service import LanguageService
-from app.modules.organization.enums import DeletionState
 from app.modules.organization.models import Organization
-from app.modules.organization.repository import OrganizationRepository
+from app.modules.organization.service import OrganizationService
 from app.modules.users.models import User
 
 
@@ -19,18 +18,20 @@ class ICPService:
     def __init__(self, session: Session) -> None:
         self.session = session
         self.repository = ICPRepository(session)
-        self.organization_repository = OrganizationRepository(session)
+        self.organization_service = OrganizationService(session)
         self.language_service = LanguageService(session)
         self.industry_service = IndustryService(session)
 
     def create(self, data: ICPCreate, current_user: User) -> ICPPublic:
-        self._get_organization(data.organization_id, current_user)
+        organization = self.organization_service.resolve_for_user(
+            data.organization_id, current_user
+        )
         values = data.model_dump(exclude={"organization_id"})
         values["name"] = self._clean_name(values.get("name"))
         language_codes = self._unique(values.pop("language_glottocodes"))
         occupation_codes = self._unique(values.pop("occupation_codes"))
         self._validate_references(language_codes, occupation_codes)
-        record = ICP(organization_id=data.organization_id, **values)
+        record = ICP(organization_id=organization.id, **values)
         self._validate_age_range(record.age_min, record.age_max)
         try:
             self.session.add(record)
@@ -128,16 +129,7 @@ class ICPService:
     def _get_organization(
         self, organization_id: uuid.UUID, current_user: User
     ) -> Organization:
-        organization = self.organization_repository.get_for_user(
-            organization_id, current_user.id
-        )
-        if organization is None:
-            raise AppError(404, "organization_not_found", "Organization not found.")
-        if organization.deletion_state != DeletionState.ACTIVE:
-            raise AppError(
-                409, "organization_not_active", "The organization is not active."
-            )
-        return organization
+        return self.organization_service.get(organization_id, current_user)
 
     def _validate_references(
         self, language_codes: list[str], occupation_codes: list[str]

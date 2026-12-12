@@ -43,7 +43,10 @@ from app.modules.interests.models import (  # noqa: E402, F401
 from app.modules.language.models import Language  # noqa: E402, F401
 from app.modules.market.models import Market, MarketCountry, MarketIndustry  # noqa: E402, F401
 from app.modules.organization.enums import DeletionState, OnboardingState  # noqa: E402, F401
-from app.modules.organization.models import Organization  # noqa: E402, F401
+from app.modules.organization.models import (  # noqa: E402, F401
+    Organization,
+    OrganizationLanguage,
+)
 from app.modules.organization_profile.models import (  # noqa: E402, F401
     OrganizationProfile,
     OrganizationProfileMarket,

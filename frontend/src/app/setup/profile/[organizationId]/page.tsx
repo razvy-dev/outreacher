@@ -16,8 +16,7 @@ export default function ProfileSetupPage() {
   const [alreadyExists, setAlreadyExists] = useState(false);
 
   const organization = useSetupOrganization(organizationId);
-  const { saveProfile, isSaving, isSaved } =
-    useSaveOrganizationProfile(organizationId);
+  const { saveProfile, isSaving, isSaved } = useSaveOrganizationProfile();
 
   if (!isOrganizationId(organizationId) || organization.isError) {
     return (

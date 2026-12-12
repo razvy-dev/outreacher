@@ -73,10 +73,7 @@ export default function BrandSetupPage() {
 
   const handleSubmit = async (values: BrandFormValues) => {
     try {
-      await saveBrand({
-        ...values,
-        brand: { ...values.brand, organization_id: organizationId },
-      });
+      await saveBrand(values);
     } catch (error) {
       // 409 brand_already_exists: resume support, one brand per organization.
       if (
