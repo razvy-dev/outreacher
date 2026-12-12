@@ -1,20 +1,34 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import {
   CalendarRange,
   ChevronLeft,
   ChevronRight,
-  FileText,
   Plus,
   SquareCheck,
   StickyNote,
+  Video,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/buttons/button";
 import { Input, Textarea } from "@/components/inputs/input";
 import { PickerPopover } from "@/components/inputs/picker-popover";
+import {
+  useCampaignDayItems,
+  useCampaignShorts,
+  useCreateCampaignDayItem,
+  useCreateCampaignShort,
+  useDeleteCampaignDayItem,
+  useDeleteCampaignShort,
+  useUpdateCampaignDayItem,
+} from "@/hooks/use-campaign-plan";
+import { ApiError } from "@/lib/api/api-error";
+import type {
+  CampaignDayItemPublic,
+  ShortPublic,
+} from "@/lib/api/generated/types.gen";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** Months drawn at most; longer campaigns show a note instead of a huge page. */
@@ -52,21 +66,51 @@ function formatLongDate(key: string): string {
   });
 }
 
-type DayTask = { id: number; text: string; done: boolean };
-type DayData = { files: File[]; notes: string[]; tasks: DayTask[] };
-type DayMap = Record<string, DayData>;
-type Section = "files" | "notes" | "tasks";
+function apiMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  return "Could not save the campaign plan. Try again.";
+}
 
-const EMPTY_DAY: DayData = { files: [], notes: [], tasks: [] };
+function withVideoType(file: File): File {
+  if (file.type) return file;
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  const mimeByExtension: Record<string, string> = {
+    mp4: "video/mp4",
+    m4v: "video/mp4",
+    mov: "video/quicktime",
+    webm: "video/webm",
+    mkv: "video/x-matroska",
+  };
+  const mime = extension ? mimeByExtension[extension] : undefined;
+  if (!mime) return file;
+  return new File([file], file.name, {
+    type: mime,
+    lastModified: file.lastModified,
+  });
+}
+
+type DayData = {
+  shorts: ShortPublic[];
+  notes: CampaignDayItemPublic[];
+  tasks: CampaignDayItemPublic[];
+};
+type DayMap = Record<string, DayData>;
+type Section = "shorts" | "notes" | "tasks";
+
+const EMPTY_DAY: DayData = { shorts: [], notes: [], tasks: [] };
 
 const SECTIONS: { id: Section; label: string }[] = [
-  { id: "files", label: "Files" },
+  { id: "shorts", label: "Shorts" },
   { id: "notes", label: "Notes" },
   { id: "tasks", label: "Tasks" },
 ];
 
 function itemCount(day: DayData | undefined): number {
-  return day ? day.files.length + day.notes.length + day.tasks.length : 0;
+  return day ? day.shorts.length + day.notes.length + day.tasks.length : 0;
+}
+
+function dayKeyFromShortDate(value: string): string {
+  return value.slice(0, 10);
 }
 
 type MonthProps = {
@@ -218,9 +262,9 @@ function Month({
                   >
                     <span className="hidden flex-wrap gap-1 sm:flex">
                       <Chip
-                        icon={FileText}
-                        count={data.files.length}
-                        label="files"
+                        icon={Video}
+                        count={data.shorts.length}
+                        label="shorts"
                       />
                       <Chip
                         icon={StickyNote}
@@ -234,7 +278,7 @@ function Month({
                       />
                     </span>
                     <span className="flex gap-1 sm:hidden">
-                      {data.files.length > 0 && (
+                      {data.shorts.length > 0 && (
                         <span className="size-2 rounded-full bg-brand" />
                       )}
                       {data.notes.length > 0 && (
@@ -265,39 +309,51 @@ function Month({
 type DayMenuProps = {
   dateKey: string;
   data: DayData;
-  onChange: (next: DayData) => void;
+  isSaving: boolean;
+  error: string | null;
+  onAddNote: (text: string) => Promise<boolean>;
+  onAddTask: (text: string) => Promise<boolean>;
+  onToggleTask: (task: CampaignDayItemPublic) => Promise<boolean>;
+  onDeleteItem: (itemId: string) => Promise<boolean>;
+  onUploadShorts: (files: File[]) => Promise<boolean>;
+  onDeleteShort: (shortId: string) => Promise<boolean>;
   onClose: () => void;
 };
 
-/** Four buttons (Files, Notes, Tasks, Close) and the list behind the chosen one. */
-function DayMenu({ dateKey, data, onChange, onClose }: DayMenuProps) {
-  const [section, setSection] = useState<Section>("files");
+/** Four buttons (Shorts, Notes, Tasks, Close) and the saved list behind each one. */
+function DayMenu({
+  dateKey,
+  data,
+  isSaving,
+  error,
+  onAddNote,
+  onAddTask,
+  onToggleTask,
+  onDeleteItem,
+  onUploadShorts,
+  onDeleteShort,
+  onClose,
+}: DayMenuProps) {
+  const [section, setSection] = useState<Section>("shorts");
   const [draft, setDraft] = useState("");
-  const nextTaskId = useRef(1);
   const fileInputId = useId();
 
-  const addText = () => {
+  const addText = async () => {
     const text = draft.trim();
-    if (!text) return;
-    if (section === "notes") {
-      onChange({ ...data, notes: [...data.notes, text] });
-    } else if (section === "tasks") {
-      onChange({
-        ...data,
-        tasks: [...data.tasks, { id: nextTaskId.current++, text, done: false }],
-      });
-    }
-    setDraft("");
+    if (!text || isSaving) return;
+    const saved =
+      section === "notes" ? await onAddNote(text) : await onAddTask(text);
+    if (saved) setDraft("");
   };
 
   const counts: Record<Section, number> = {
-    files: data.files.length,
+    shorts: data.shorts.length,
     notes: data.notes.length,
     tasks: data.tasks.length,
   };
 
   const removeButton =
-    "shrink-0 rounded-full p-1 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand";
+    "shrink-0 rounded-full p-1 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50";
 
   return (
     <div className="flex w-80 max-w-full flex-col gap-3 p-4">
@@ -332,38 +388,43 @@ function DayMenu({ dateKey, data, onChange, onClose }: DayMenuProps) {
         </Button>
       </div>
 
-      {section === "files" && (
+      {error && (
+        <p
+          role="alert"
+          className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger"
+        >
+          {error}
+        </p>
+      )}
+
+      {section === "shorts" && (
         <div className="space-y-3">
-          {data.files.length === 0 ? (
-            <p className="text-sm text-ink-muted">No files for this day yet.</p>
+          {data.shorts.length === 0 ? (
+            <p className="text-sm text-ink-muted">No shorts for this day yet.</p>
           ) : (
             <ul className="max-h-48 space-y-2 overflow-y-auto">
-              {data.files.map((file, index) => (
+              {data.shorts.map((short) => (
                 <li
-                  key={`${file.name}-${file.size}-${index}`}
+                  key={short.id}
                   className="flex items-center justify-between gap-2 text-sm text-ink-secondary"
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <FileText
+                    <Video
                       size={16}
                       aria-hidden="true"
                       className="shrink-0 text-ink-muted"
                     />
-                    <span className="truncate">{file.name}</span>
+                    <span className="truncate">{short.name}</span>
                     <span className="shrink-0 text-ink-muted">
-                      {formatSize(file.size)}
+                      {formatSize(short.size)} · {short.processing_status}
                     </span>
                   </span>
                   <button
                     type="button"
-                    aria-label={`Remove ${file.name}`}
+                    aria-label={`Remove ${short.name}`}
+                    disabled={isSaving}
                     className={removeButton}
-                    onClick={() =>
-                      onChange({
-                        ...data,
-                        files: data.files.filter((_, i) => i !== index),
-                      })
-                    }
+                    onClick={() => void onDeleteShort(short.id)}
                   >
                     <X
                       size={16}
@@ -378,20 +439,25 @@ function DayMenu({ dateKey, data, onChange, onClose }: DayMenuProps) {
             htmlFor={fileInputId}
             className="sr-only"
           >
-            Add files to this day
+            Add short videos to this day
           </label>
           <Input
             id={fileInputId}
             type="file"
             multiple
+            accept="video/*"
+            disabled={isSaving}
             onChange={(event) => {
               const picked = Array.from(event.target.files ?? []);
               event.target.value = "";
               if (picked.length > 0) {
-                onChange({ ...data, files: [...data.files, ...picked] });
+                void onUploadShorts(picked);
               }
             }}
           />
+          <p className="text-xs text-ink-muted">
+            Video files are uploaded immediately and transcribed in the background.
+          </p>
         </div>
       )}
 
@@ -401,24 +467,20 @@ function DayMenu({ dateKey, data, onChange, onClose }: DayMenuProps) {
             <p className="text-sm text-ink-muted">No notes for this day yet.</p>
           ) : (
             <ul className="max-h-48 space-y-2 overflow-y-auto">
-              {data.notes.map((note, index) => (
+              {data.notes.map((note) => (
                 <li
-                  key={`${note}-${index}`}
+                  key={note.id}
                   className="flex items-start justify-between gap-2 text-sm text-ink-secondary"
                 >
                   <span className="min-w-0 whitespace-pre-wrap break-words">
-                    {note}
+                    {note.text}
                   </span>
                   <button
                     type="button"
                     aria-label="Remove note"
+                    disabled={isSaving}
                     className={removeButton}
-                    onClick={() =>
-                      onChange({
-                        ...data,
-                        notes: data.notes.filter((_, i) => i !== index),
-                      })
-                    }
+                    onClick={() => void onDeleteItem(note.id)}
                   >
                     <X
                       size={16}
@@ -434,18 +496,19 @@ function DayMenu({ dateKey, data, onChange, onClose }: DayMenuProps) {
             aria-label="New note"
             placeholder="Write a note"
             value={draft}
+            disabled={isSaving}
             onChange={(event) => setDraft(event.target.value)}
           />
           <Button
             variant="secondary"
-            disabled={!draft.trim()}
-            onClick={addText}
+            disabled={!draft.trim() || isSaving}
+            onClick={() => void addText()}
           >
             <Plus
               size={16}
               aria-hidden="true"
             />
-            Add note
+            {isSaving ? "Saving…" : "Add note"}
           </Button>
         </div>
       )}
@@ -465,16 +528,8 @@ function DayMenu({ dateKey, data, onChange, onClose }: DayMenuProps) {
                     <input
                       type="checkbox"
                       checked={task.done}
-                      onChange={(event) =>
-                        onChange({
-                          ...data,
-                          tasks: data.tasks.map((item) =>
-                            item.id === task.id
-                              ? { ...item, done: event.target.checked }
-                              : item,
-                          ),
-                        })
-                      }
+                      disabled={isSaving}
+                      onChange={() => void onToggleTask(task)}
                     />
                     <span
                       className={`truncate ${task.done ? "line-through opacity-60" : ""}`}
@@ -485,13 +540,9 @@ function DayMenu({ dateKey, data, onChange, onClose }: DayMenuProps) {
                   <button
                     type="button"
                     aria-label={`Remove task ${task.text}`}
+                    disabled={isSaving}
                     className={removeButton}
-                    onClick={() =>
-                      onChange({
-                        ...data,
-                        tasks: data.tasks.filter((item) => item.id !== task.id),
-                      })
-                    }
+                    onClick={() => void onDeleteItem(task.id)}
                   >
                     <X
                       size={16}
@@ -506,24 +557,25 @@ function DayMenu({ dateKey, data, onChange, onClose }: DayMenuProps) {
             aria-label="New task"
             placeholder="Add a task"
             value={draft}
+            disabled={isSaving}
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 event.preventDefault();
-                addText();
+                void addText();
               }
             }}
           />
           <Button
             variant="secondary"
-            disabled={!draft.trim()}
-            onClick={addText}
+            disabled={!draft.trim() || isSaving}
+            onClick={() => void addText()}
           >
             <Plus
               size={16}
               aria-hidden="true"
             />
-            Add task
+            {isSaving ? "Saving…" : "Add task"}
           </Button>
         </div>
       )}
@@ -532,6 +584,7 @@ function DayMenu({ dateKey, data, onChange, onClose }: DayMenuProps) {
 }
 
 type CampaignCalendarProps = {
+  campaignId: string;
   name: string;
   startDate: string;
   endDate: string;
@@ -542,8 +595,9 @@ function todayKey(): string {
   return toKey(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
-/** Planner-style month view of the campaign; click a day for its details. */
+/** Planner-style month view of the campaign; click a day for its saved details. */
 export function CampaignCalendar({
+  campaignId,
   name,
   startDate,
   endDate,
@@ -551,9 +605,87 @@ export function CampaignCalendar({
   const popoverId = useId();
   const anchor = useRef<HTMLButtonElement | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [days, setDays] = useState<DayMap>({});
   const [monthIndex, setMonthIndex] = useState(0);
   const [today] = useState(todayKey);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const dayItems = useCampaignDayItems(campaignId);
+  const shorts = useCampaignShorts(campaignId);
+  const createItem = useCreateCampaignDayItem(campaignId);
+  const updateItem = useUpdateCampaignDayItem(campaignId);
+  const deleteItem = useDeleteCampaignDayItem(campaignId);
+  const createShort = useCreateCampaignShort(campaignId);
+  const deleteShort = useDeleteCampaignShort(campaignId);
+
+  const isSaving =
+    createItem.isSaving ||
+    updateItem.isSaving ||
+    deleteItem.isDeleting ||
+    createShort.isUploading ||
+    deleteShort.isDeleting;
+
+  const days = useMemo(() => {
+    const grouped: DayMap = {};
+    const ensure = (key: string) => {
+      grouped[key] ??= { shorts: [], notes: [], tasks: [] };
+      return grouped[key];
+    };
+    for (const item of dayItems.data?.data ?? []) {
+      const key = item.day;
+      if (item.kind === "note") {
+        ensure(key).notes.push(item);
+      } else {
+        ensure(key).tasks.push(item);
+      }
+    }
+    for (const short of shorts.data?.data ?? []) {
+      ensure(dayKeyFromShortDate(short.date)).shorts.push(short);
+    }
+    return grouped;
+  }, [dayItems.data, shorts.data]);
+
+  const runAction = async (action: () => Promise<unknown>): Promise<boolean> => {
+    setActionError(null);
+    try {
+      await action();
+      return true;
+    } catch (error) {
+      setActionError(apiMessage(error));
+      return false;
+    }
+  };
+
+  const addNote = (day: string, text: string) =>
+    runAction(() =>
+      createItem.createItem({ day, kind: "note", text, done: false }),
+    );
+
+  const addTask = (day: string, text: string) =>
+    runAction(() =>
+      createItem.createItem({ day, kind: "task", text, done: false }),
+    );
+
+  const toggleTask = (task: CampaignDayItemPublic) =>
+    runAction(() => updateItem.updateItem(task.id, { done: !task.done }));
+
+  const removeItem = (itemId: string) =>
+    runAction(() => deleteItem.deleteItem(itemId));
+
+  const uploadShorts = (day: string, picked: File[]) => {
+    const files = picked.map(withVideoType);
+    if (files.some((file) => !file.type.startsWith("video/"))) {
+      setActionError("Only video files can be saved as shorts.");
+      return Promise.resolve(false);
+    }
+    return runAction(async () => {
+      for (const file of files) {
+        await createShort.createShort(file, day);
+      }
+    });
+  };
+
+  const removeShort = (shortId: string) =>
+    runAction(() => deleteShort.deleteShort(shortId));
 
   const first = parseKey(startDate);
   const last = parseKey(endDate);
@@ -569,6 +701,9 @@ export function CampaignCalendar({
     month: "long",
     year: "numeric",
   });
+
+  const isLoading = dayItems.isPending || shorts.isPending;
+  const loadError = dayItems.error ?? shorts.error;
 
   const close = () => {
     setSelected(null);
@@ -597,7 +732,7 @@ export function CampaignCalendar({
             <span className="truncate">{name}</span>
           </h2>
           <p className="text-sm text-ink-secondary">
-            Click a day to add files, notes or tasks.
+            Click a day to add shorts, notes or tasks. Changes save immediately.
           </p>
         </div>
         <p
@@ -648,20 +783,40 @@ export function CampaignCalendar({
         )}
       </div>
 
-      <Month
-        key={`${year}-${month}`}
-        year={year}
-        month={month}
-        start={startDate}
-        end={endDate}
-        today={today}
-        days={days}
-        selected={selected}
-        onSelect={(key, trigger) => {
-          anchor.current = trigger;
-          setSelected(key);
-        }}
-      />
+      {isLoading && (
+        <p
+          role="status"
+          className="rounded-2xl border border-border-subtle p-6 text-sm text-ink-secondary"
+        >
+          Loading the saved campaign plan…
+        </p>
+      )}
+
+      {!isLoading && loadError && (
+        <p
+          role="alert"
+          className="rounded-2xl border border-danger/30 bg-danger/10 p-6 text-sm text-danger"
+        >
+          {apiMessage(loadError)}
+        </p>
+      )}
+
+      {!isLoading && !loadError && (
+        <Month
+          key={`${year}-${month}`}
+          year={year}
+          month={month}
+          start={startDate}
+          end={endDate}
+          today={today}
+          days={days}
+          selected={selected}
+          onSelect={(key, trigger) => {
+            anchor.current = trigger;
+            setSelected(key);
+          }}
+        />
+      )}
 
       {totalMonths > shown && (
         <p className="text-sm text-ink-muted">
@@ -683,9 +838,14 @@ export function CampaignCalendar({
             key={selected}
             dateKey={selected}
             data={days[selected] ?? EMPTY_DAY}
-            onChange={(next) =>
-              setDays((current) => ({ ...current, [selected]: next }))
-            }
+            isSaving={isSaving}
+            error={actionError}
+            onAddNote={(text) => addNote(selected, text)}
+            onAddTask={(text) => addTask(selected, text)}
+            onToggleTask={toggleTask}
+            onDeleteItem={removeItem}
+            onUploadShorts={(files) => uploadShorts(selected, files)}
+            onDeleteShort={removeShort}
             onClose={close}
           />
         )}

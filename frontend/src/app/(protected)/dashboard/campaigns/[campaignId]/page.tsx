@@ -7,8 +7,10 @@ import { CampaignWizard } from "@/components/campaigns/campaign-wizard";
 function EditCampaign() {
   const params = useParams<{ campaignId: string }>();
   const searchParams = useSearchParams();
-  // `?step=3` is used right after a campaign is first saved.
-  const initialStep = searchParams.get("step") === "3" ? 3 : 1;
+  // `?step=4` is used right after a campaign is first saved. Legacy `?step=3`
+  // links from the previous four-step flow meant the same schedule step.
+  const stepParam = searchParams.get("step");
+  const initialStep = stepParam === "4" || stepParam === "3" ? 4 : 1;
   return (
     <CampaignWizard
       campaignId={params.campaignId}

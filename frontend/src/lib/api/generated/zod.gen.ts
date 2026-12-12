@@ -105,6 +105,97 @@ export const zBodyShortsCreateShort = z.object({
 });
 
 /**
+ * CampaignCountryGenerationStatus
+ */
+export const zCampaignCountryGenerationStatus = z.enum([
+    'pending',
+    'running',
+    'ready',
+    'failed'
+]);
+
+/**
+ * CampaignCountryGenerationPublic
+ */
+export const zCampaignCountryGenerationPublic = z.object({
+    id: z.uuid(),
+    campaign_id: z.uuid(),
+    country_code: z.string(),
+    status: zCampaignCountryGenerationStatus,
+    target_language_name: z.string().nullish(),
+    target_language_code: z.string().nullish(),
+    headline: z.string().nullish(),
+    body: z.string().nullish(),
+    call_to_action: z.string().nullish(),
+    rationale: z.string().nullish(),
+    video_asset_id: z.uuid().nullish(),
+    error_message: z.string().nullish(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * CampaignCountryGenerationsPublic
+ */
+export const zCampaignCountryGenerationsPublic = z.object({
+    data: z.array(zCampaignCountryGenerationPublic),
+    count: z.int()
+});
+
+/**
+ * CampaignDayItemKind
+ */
+export const zCampaignDayItemKind = z.enum(['note', 'task']);
+
+/**
+ * CampaignDayItemCreate
+ */
+export const zCampaignDayItemCreate = z.object({
+    day: z.iso.date(),
+    kind: zCampaignDayItemKind,
+    text: z.string().max(2000),
+    done: z.boolean().optional().default(false)
+});
+
+/**
+ * CampaignDayItemPublic
+ */
+export const zCampaignDayItemPublic = z.object({
+    id: z.uuid(),
+    campaign_id: z.uuid(),
+    day: z.iso.date(),
+    kind: zCampaignDayItemKind,
+    text: z.string(),
+    done: z.boolean(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * CampaignDayItemUpdate
+ */
+export const zCampaignDayItemUpdate = z.object({
+    text: z.string().max(2000).nullish(),
+    done: z.boolean().nullish()
+});
+
+/**
+ * CampaignDayItemsPublic
+ */
+export const zCampaignDayItemsPublic = z.object({
+    data: z.array(zCampaignDayItemPublic),
+    count: z.int()
+});
+
+/**
+ * CampaignInternationalizationCreate
+ */
+export const zCampaignInternationalizationCreate = z.object({
+    source_campaign_id: z.uuid(),
+    target_country_codes: z.array(z.string()).min(1)
+});
+
+/**
  * CampaignObjective
  */
 export const zCampaignObjective = z.enum([
@@ -117,13 +208,15 @@ export const zCampaignObjective = z.enum([
  * CampaignCreate
  */
 export const zCampaignCreate = z.object({
-    product_id: z.uuid(),
     original_text: z.string(),
     source_country_code: z.string().max(2),
     source_language_code: z.string().max(8),
     objective: zCampaignObjective,
     asset_ids: z.array(z.uuid()).optional(),
-    name: z.string().max(255)
+    name: z.string().max(255),
+    product_ids: z.array(z.uuid()).min(1),
+    start_date: z.iso.date().nullish(),
+    end_date: z.iso.date().nullish()
 });
 
 /**
@@ -133,7 +226,6 @@ export const zCampaignInputVersionPublic = z.object({
     id: z.uuid(),
     campaign_id: z.uuid(),
     version: z.int(),
-    product_id: z.uuid(),
     original_text: z.string(),
     source_country_code: z.string(),
     source_language_code: z.string(),
@@ -143,12 +235,36 @@ export const zCampaignInputVersionPublic = z.object({
 });
 
 /**
+ * CampaignStatus
+ */
+export const zCampaignStatus = z.enum(['working']);
+
+/**
+ * CampaignInternationalizationPublic
+ */
+export const zCampaignInternationalizationPublic = z.object({
+    id: z.uuid(),
+    source_campaign_id: z.uuid(),
+    name: z.string(),
+    status: zCampaignStatus,
+    target_country_codes: z.array(z.string()),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime()
+});
+
+/**
  * CampaignPublic
  */
 export const zCampaignPublic = z.object({
     id: z.uuid(),
     organization_id: z.uuid(),
     name: z.string(),
+    source_campaign_id: z.uuid().nullish(),
+    status: zCampaignStatus,
+    target_country_codes: z.array(z.string()).optional(),
+    product_ids: z.array(z.uuid()).optional(),
+    start_date: z.iso.date().nullish(),
+    end_date: z.iso.date().nullish(),
     created_at: z.iso.datetime(),
     updated_at: z.iso.datetime(),
     current_input: zCampaignInputVersionPublic.nullish()
@@ -159,12 +275,14 @@ export const zCampaignPublic = z.object({
  */
 export const zCampaignUpdate = z.object({
     name: z.string().max(255).nullish(),
-    product_id: z.uuid().nullish(),
+    product_ids: z.array(z.uuid()).min(1).nullish(),
     original_text: z.string().nullish(),
     source_country_code: z.string().max(2).nullish(),
     source_language_code: z.string().max(8).nullish(),
     objective: zCampaignObjective.nullish(),
-    asset_ids: z.array(z.uuid()).nullish()
+    asset_ids: z.array(z.uuid()).nullish(),
+    start_date: z.iso.date().nullish(),
+    end_date: z.iso.date().nullish()
 });
 
 /**
@@ -1287,6 +1405,73 @@ export const zCampaignsUpdateCampaignPath = z.object({
  * Successful Response
  */
 export const zCampaignsUpdateCampaignResponse = zCampaignPublic;
+
+export const zCampaignDayItemsListCampaignDayItemsPath = z.object({
+    campaign_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignDayItemsListCampaignDayItemsResponse = zCampaignDayItemsPublic;
+
+export const zCampaignDayItemsCreateCampaignDayItemBody = zCampaignDayItemCreate;
+
+export const zCampaignDayItemsCreateCampaignDayItemPath = z.object({
+    campaign_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignDayItemsCreateCampaignDayItemResponse = zCampaignDayItemPublic;
+
+export const zCampaignDayItemsDeleteCampaignDayItemPath = z.object({
+    campaign_id: z.uuid(),
+    item_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignDayItemsDeleteCampaignDayItemResponse = zMessage;
+
+export const zCampaignDayItemsUpdateCampaignDayItemBody = zCampaignDayItemUpdate;
+
+export const zCampaignDayItemsUpdateCampaignDayItemPath = z.object({
+    campaign_id: z.uuid(),
+    item_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignDayItemsUpdateCampaignDayItemResponse = zCampaignDayItemPublic;
+
+export const zCampaignsCreateCampaignInternationalizationBody = zCampaignInternationalizationCreate;
+
+/**
+ * Successful Response
+ */
+export const zCampaignsCreateCampaignInternationalizationResponse = zCampaignInternationalizationPublic;
+
+export const zCampaignsStartCampaignInternationalizationPath = z.object({
+    campaign_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignsStartCampaignInternationalizationResponse = zCampaignCountryGenerationsPublic;
+
+export const zCampaignsGetCampaignInternationalizationResultsPath = z.object({
+    campaign_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignsGetCampaignInternationalizationResultsResponse = zCampaignCountryGenerationsPublic;
 
 /**
  * Successful Response
