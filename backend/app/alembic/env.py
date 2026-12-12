@@ -24,6 +24,12 @@ from app.modules.assets.enums import AssetKind, AssetProcessingStatus  # noqa: E
 from app.modules.assets.models import Asset  # noqa: E402, F401
 from app.modules.brand.enums import SlangLevel  # noqa: E402, F401
 from app.modules.brand.models import Brand  # noqa: E402, F401
+from app.modules.campaign.enums import CampaignObjective  # noqa: E402, F401
+from app.modules.campaign.models import (  # noqa: E402, F401
+    Campaign,
+    CampaignInputAsset,
+    CampaignInputVersion,
+)
 from app.modules.country.models import Country  # noqa: E402, F401
 from app.modules.creators.models import Creator  # noqa: E402, F401
 from app.modules.icp.enums import (  # noqa: E402, F401
@@ -57,6 +63,7 @@ from app.modules.organization_knowledge.models import (  # noqa: E402, F401
 )
 from app.modules.product.models import Product, ProductPriceTier  # noqa: E402, F401
 from app.modules.research.models import RawPayload, SourceRecord  # noqa: E402, F401
+from app.modules.short.models import Short  # noqa: E402, F401
 from app.modules.users.models import User  # noqa: E402, F401
 
 target_metadata = SQLModel.metadata
