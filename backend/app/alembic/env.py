@@ -42,6 +42,7 @@ from app.modules.organization_profile.models import (  # noqa: E402, F401
     OrganizationProfile,
     OrganizationProfileMarket,
 )
+from app.modules.product.models import Product, ProductPriceTier  # noqa: E402, F401
 from app.modules.users.models import User  # noqa: E402, F401
 
 target_metadata = SQLModel.metadata

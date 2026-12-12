@@ -4,6 +4,7 @@ from typing import Literal, Self
 from pydantic import (
     EmailStr,
     PostgresDsn,
+    SecretStr,
     computed_field,
     field_validator,
     model_validator,
@@ -81,6 +82,16 @@ class Settings(BaseSettings):
             and self.ACCESS_KEY_ID
             and self.SECRET_ACCESS_KEY
         )
+
+    # ElevenLabs (text-to-audio / audio-to-text); key optional so the app boots without it
+    ELEVENLABS_API_KEY: SecretStr | None = None
+    ELEVENLABS_TTS_MODEL: str = "eleven_multilingual_v2"
+    # Default: premade "George"; pick a Romanian-capable voice from your library
+    ELEVENLABS_VOICE_ID: str = "JBFqnCBsd6RMkjVDRZzb"
+    # Voice per language, JSON in env: {"ro": "<voice_id>", "en": "<voice_id>"}.
+    # Languages not listed fall back to ELEVENLABS_VOICE_ID.
+    ELEVENLABS_VOICES: dict[str, str] = {}
+    ELEVENLABS_STT_MODEL: str = "scribe_v2"
 
     FIRST_SUPERUSER: EmailStr
     FIRST_SUPERUSER_PASSWORD: str
