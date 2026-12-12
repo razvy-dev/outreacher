@@ -103,4 +103,6 @@ def seed() -> int:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    logger.info("Seeded language records from Glottolog %s", CATALOGUE_VERSION)
+    logger.info(
+        "Seeded %s language records from Glottolog %s", seed(), CATALOGUE_VERSION
+    )
