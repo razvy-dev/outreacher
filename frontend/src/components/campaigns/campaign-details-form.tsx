@@ -1,14 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/buttons/button";
 import { ChoiceChips } from "@/components/inputs/choice-chips";
-import { CustomSelect } from "@/components/inputs/custom-select";
 import { Field } from "@/components/inputs/field";
 import { Input } from "@/components/inputs/input";
 import { FieldError } from "@/components/setup/setup-ui";
-import { useProducts } from "@/hooks/use-products";
 import type { CampaignObjective } from "@/lib/api/generated/types.gen";
 
 const NAME_MAX_LENGTH = 120;
@@ -21,7 +18,6 @@ const OBJECTIVE_OPTIONS: { value: CampaignObjective; label: string }[] = [
 
 export type CampaignDetailsValues = {
   name: string;
-  productId: string;
   objective: CampaignObjective | "";
 };
 
@@ -30,15 +26,13 @@ type FieldErrors = Partial<Record<FieldKey, string>>;
 
 const IDS: Record<FieldKey, string> = {
   name: "campaign-name",
-  productId: "campaign-product",
   objective: "campaign-objective",
 };
 
-const FIELD_ORDER: FieldKey[] = ["name", "productId", "objective"];
+const FIELD_ORDER: FieldKey[] = ["name", "objective"];
 
 export const EMPTY_DETAILS: CampaignDetailsValues = {
   name: "",
-  productId: "",
   objective: "",
 };
 
@@ -50,7 +44,6 @@ function validate(values: CampaignDetailsValues): FieldErrors {
   } else if (name.length > NAME_MAX_LENGTH) {
     errors.name = `Keep it to ${NAME_MAX_LENGTH} characters or fewer.`;
   }
-  if (!values.productId) errors.productId = "Choose the product to promote.";
   if (!values.objective) errors.objective = "Choose the campaign objective.";
   return errors;
 }
@@ -60,12 +53,11 @@ type CampaignDetailsFormProps = {
   onSubmit: (values: CampaignDetailsValues) => void;
 };
 
-/** Step 1: name, product and objective. Nothing is sent to the API yet. */
+/** Step 1: campaign name and objective. Nothing is sent to the API yet. */
 export function CampaignDetailsForm({
   initialValues = EMPTY_DETAILS,
   onSubmit,
 }: CampaignDetailsFormProps) {
-  const products = useProducts();
   const [values, setValues] = useState<CampaignDetailsValues>(initialValues);
   const [errors, setErrors] = useState<FieldErrors>({});
 
@@ -95,13 +87,6 @@ export function CampaignDetailsForm({
     "aria-describedby": errors[key] ? `${IDS[key]}-error` : undefined,
   });
 
-  const productList = products.data?.data ?? [];
-  const productOptions = productList.map((product) => ({
-    value: product.id,
-    label: product.name,
-  }));
-  const hasNoProducts = products.isSuccess && productList.length === 0;
-
   return (
     <form
       noValidate
@@ -128,54 +113,6 @@ export function CampaignDetailsForm({
         </Field>
 
         <Field
-          label="Product"
-          htmlFor={IDS.productId}
-        >
-          {products.isPending && (
-            <p
-              role="status"
-              className="text-sm text-ink-secondary"
-            >
-              Loading products…
-            </p>
-          )}
-          {products.isError && (
-            <p
-              role="alert"
-              className="text-sm text-danger"
-            >
-              Couldn&apos;t load your products. Refresh the page to try again.
-            </p>
-          )}
-          {hasNoProducts && (
-            <p className="text-sm text-ink-secondary">
-              You have no products yet.{" "}
-              <Link
-                href="/dashboard/product/add"
-                className="font-medium text-brand underline"
-              >
-                Add a product
-              </Link>{" "}
-              first, then come back.
-            </p>
-          )}
-          {productOptions.length > 0 && (
-            <CustomSelect
-              id={IDS.productId}
-              options={productOptions}
-              placeholder="Choose a product"
-              value={values.productId}
-              onChange={(productId) => update({ productId })}
-              {...errorProps("productId")}
-            />
-          )}
-          <FieldError
-            id={`${IDS.productId}-error`}
-            message={errors.productId}
-          />
-        </Field>
-
-        <Field
           label="Objective"
           htmlFor={IDS.objective}
         >
@@ -197,7 +134,6 @@ export function CampaignDetailsForm({
 
       <Button
         type="submit"
-        disabled={hasNoProducts}
         className="self-start"
       >
         Continue

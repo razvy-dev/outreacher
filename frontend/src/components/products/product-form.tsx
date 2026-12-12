@@ -12,7 +12,10 @@ import { Field } from "@/components/inputs/field";
 import { Input, Textarea } from "@/components/inputs/input";
 import { FieldError, Section } from "@/components/setup/setup-ui";
 import { ApiError } from "@/lib/api/api-error";
-import type { ProductCreate } from "@/lib/api/generated/types.gen";
+import type {
+  ProductCreate,
+  ProductPublic,
+} from "@/lib/api/generated/types.gen";
 
 const NAME_MAX_LENGTH = 255;
 const DECIMAL_PRICE_PATTERN = /^\d{1,10}(\.\d{1,2})?$/;
@@ -86,7 +89,7 @@ const productFormSchema = z
     },
   );
 
-type ProductFormValues = z.infer<typeof productFormSchema>;
+export type ProductFormValues = z.infer<typeof productFormSchema>;
 
 const DEFAULT_VALUES: ProductFormValues = {
   name: "",
@@ -98,6 +101,24 @@ const DEFAULT_VALUES: ProductFormValues = {
   venue_address: "",
   price_tiers: [],
 };
+
+/** Converts a saved product into the string values edited by this form. */
+export function productToFormValues(product: ProductPublic): ProductFormValues {
+  return {
+    name: product.name,
+    description: product.description,
+    price: product.price,
+    event_start: product.event_start ?? "",
+    event_end: product.event_end ?? "",
+    venue: product.venue ?? "",
+    venue_address: product.venue_address ?? "",
+    price_tiers: (product.price_tiers ?? []).map((tier) => ({
+      start_date: tier.start_date,
+      end_date: tier.end_date,
+      price: tier.price,
+    })),
+  };
+}
 
 function toProductPayload(values: ProductFormValues): ProductCreate {
   return {
@@ -120,22 +141,30 @@ type ProductFormProps = {
   organizationName: string;
   isSaving: boolean;
   onSubmit: (payload: ProductCreate) => Promise<unknown>;
+  mode?: "create" | "edit";
+  initialValues?: ProductFormValues;
+  cancelHref?: string;
 };
 
 export function ProductForm({
   organizationName,
   isSaving,
   onSubmit,
+  mode = "create",
+  initialValues,
+  cancelHref = "/dashboard",
 }: ProductFormProps) {
   const [formError, setFormError] = useState<string | null>(null);
+  const isEdit = mode === "edit";
   const {
     register,
     control,
     handleSubmit,
-    formState: { errors },
+    reset,
+    formState: { errors, isDirty },
   } = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
-    defaultValues: DEFAULT_VALUES,
+    defaultValues: initialValues ?? DEFAULT_VALUES,
   });
 
   const { fields, append, remove } = useFieldArray({
@@ -149,6 +178,7 @@ export function ProductForm({
 
     try {
       await onSubmit(toProductPayload(values));
+      if (isEdit) reset(values);
     } catch (error) {
       setFormError(
         error instanceof ApiError
@@ -462,12 +492,21 @@ export function ProductForm({
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="submit"
-          disabled={isSaving}
+          disabled={isSaving || (isEdit && !isDirty)}
         >
-          {isSaving ? "Saving…" : "Save product"}
+          {isSaving ? "Saving…" : isEdit ? "Save changes" : "Save product"}
         </Button>
+        {isEdit && (
+          <Button
+            variant="secondary"
+            disabled={isSaving || !isDirty}
+            onClick={() => reset(initialValues ?? DEFAULT_VALUES)}
+          >
+            Discard changes
+          </Button>
+        )}
         <Link
-          href="/dashboard"
+          href={cancelHref}
           className="ui-button ui-button-secondary"
         >
           Cancel

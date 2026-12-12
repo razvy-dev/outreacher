@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/buttons/button";
 import { CampaignCalendar } from "@/components/campaigns/campaign-calendar";
+import { CampaignInternationalizationResults } from "@/components/campaigns/campaign-internationalization-results";
 import {
   CampaignDetailsForm,
   EMPTY_DETAILS,
@@ -15,6 +16,11 @@ import {
   EMPTY_SCHEDULE,
   type CampaignScheduleValues,
 } from "@/components/campaigns/campaign-form";
+import {
+  CampaignProductsForm,
+  EMPTY_PRODUCTS,
+  type CampaignProductsValues,
+} from "@/components/campaigns/campaign-products-form";
 import {
   CampaignSourceForm,
   EMPTY_SOURCE,
@@ -36,29 +42,34 @@ import type {
   CampaignUpdate,
 } from "@/lib/api/generated/types.gen";
 
-type Step = 1 | 2 | 3 | 4;
+type Step = 1 | 2 | 3 | 4 | 5;
 
-const TOTAL_STEPS = 4;
+const TOTAL_STEPS = 5;
 
 const STEP_COPY: Record<Step, { title: string; description: string }> = {
   1: {
     title: "New campaign",
-    description: "Name your campaign and choose its product and objective.",
+    description: "Name your campaign and choose its objective.",
   },
   2: {
+    title: "Products",
+    description:
+      "Choose the products your organization is selling in this campaign.",
+  },
+  3: {
     title: "Original campaign",
     description:
       "Tell us about the campaign you want to rebuild. This step saves your campaign.",
   },
-  3: {
+  4: {
     title: "Schedule",
     description:
-      "Choose when the campaign runs. Dates, notes and tasks aren't stored yet.",
+      "Choose when the campaign runs. The dates are saved before planning.",
   },
-  4: {
+  5: {
     title: "Plan your campaign",
     description:
-      "Everything you add to a day stays on this page for now: the plan isn't stored yet.",
+      "Add shorts, notes and tasks to each day. Every change saves immediately.",
   },
 };
 
@@ -80,10 +91,12 @@ function describeError(error: unknown): {
       return { field: "originalText", message };
     case "asset_not_found":
       return { field: "files", message };
+    case "invalid_campaign_products":
     case "product_not_found":
       return {
         field: null,
-        message: "That product no longer exists. Go back and choose another.",
+        message:
+          "One selected product is unavailable. Go back and choose the products again.",
       };
     case "campaign_conflict":
       return {
@@ -105,14 +118,18 @@ type WizardBodyProps = {
   initialStep?: Step;
   initialCampaign: CampaignPublic | null;
   initialDetails: CampaignDetailsValues;
+  initialProducts: CampaignProductsValues;
   initialSource: CampaignSourceValues;
+  initialSchedule?: CampaignScheduleValues;
 };
 
 function WizardBody({
   initialStep = 1,
   initialCampaign,
   initialDetails,
+  initialProducts,
   initialSource,
+  initialSchedule = EMPTY_SCHEDULE,
 }: WizardBodyProps) {
   const { createCampaign, isSaving: isCreating } = useCreateCampaign();
   const { updateCampaign, isSaving: isUpdating } = useUpdateCampaign();
@@ -124,11 +141,13 @@ function WizardBody({
   const [step, setStep] = useState<Step>(initialStep);
   const [saved, setSaved] = useState<CampaignPublic | null>(initialCampaign);
   const [details, setDetails] = useState(initialDetails);
+  const [products, setProducts] = useState(initialProducts);
   const [source, setSource] = useState(initialSource);
   const [schedule, setSchedule] =
-    useState<CampaignScheduleValues>(EMPTY_SCHEDULE);
+    useState<CampaignScheduleValues>(initialSchedule);
   const [serverErrors, setServerErrors] = useState<SourceErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
 
   const isSaving = isCreating || isUpdating || isUploading;
@@ -164,7 +183,6 @@ function WizardBody({
     }
 
     const input = {
-      product_id: details.productId,
       original_text: values.originalText.trim(),
       source_country_code: values.country[0].code,
       source_language_code: values.language[0].code,
@@ -175,17 +193,21 @@ function WizardBody({
     try {
       let result: CampaignPublic | null = saved;
       if (!saved) {
-        const created = await createCampaign({ name: details.name, ...input });
+        const created = await createCampaign({
+          name: details.name,
+          product_ids: products.productIds,
+          ...input,
+        });
         // Move to the saved campaign's own route: a reload reopens it, and the
         // "New campaign" link starts a fresh wizard instead of reusing this one.
-        router.replace(`/dashboard/campaigns/${created.id}?step=3`);
+        router.replace(`/dashboard/campaigns/${created.id}?step=4`);
         return;
       } else {
         const changes: CampaignUpdate = {};
         const current = saved.current_input;
         if (details.name !== saved.name) changes.name = details.name;
-        if (current?.product_id !== input.product_id) {
-          changes.product_id = input.product_id;
+        if (!sameIds(saved.product_ids ?? [], products.productIds)) {
+          changes.product_ids = products.productIds;
         }
         if (current?.original_text !== input.original_text) {
           changes.original_text = input.original_text;
@@ -208,7 +230,7 @@ function WizardBody({
       }
       setSaved(result);
       setSource({ ...values, savedAssetIds: assetIds, newFiles: [] });
-      setStep(3);
+      setStep(4);
     } catch (error) {
       const { field, message } = describeError(error);
       if (field) {
@@ -219,12 +241,41 @@ function WizardBody({
     }
   };
 
+  /** Persists the schedule on the campaign itself, not as a new input version. */
+  const saveSchedule = async (values: CampaignScheduleValues) => {
+    setScheduleError(null);
+    if (!saved) {
+      setScheduleError("Save the campaign details before choosing a schedule.");
+      return;
+    }
+
+    const changes: CampaignUpdate = {};
+    if (values.startDate !== (saved.start_date ?? "")) {
+      changes.start_date = values.startDate;
+    }
+    if (values.endDate !== (saved.end_date ?? "")) {
+      changes.end_date = values.endDate;
+    }
+
+    try {
+      const result =
+        Object.keys(changes).length > 0
+          ? await updateCampaign(saved.id, changes)
+          : saved;
+      setSaved(result);
+      setSchedule(values);
+      setStep(5);
+    } catch (error) {
+      setScheduleError(describeError(error).message);
+    }
+  };
+
   const copy =
     step === 1 && saved
       ? { ...STEP_COPY[1], title: "Edit campaign" }
       : STEP_COPY[step];
 
-  if (step === 4) {
+  if (step === 5) {
     return (
       <div className="mx-auto w-full max-w-5xl space-y-6">
         <header className="space-y-3">
@@ -248,12 +299,24 @@ function WizardBody({
             </p>
           </div>
         </header>
-        <CampaignCalendar
-          key={`${schedule.startDate}-${schedule.endDate}`}
-          name={details.name}
-          startDate={schedule.startDate}
-          endDate={schedule.endDate}
-        />
+        {saved ? (
+          <CampaignCalendar
+            key={`${saved.id}-${schedule.startDate}-${schedule.endDate}`}
+            campaignId={saved.id}
+            name={details.name}
+            startDate={schedule.startDate}
+            endDate={schedule.endDate}
+          />
+        ) : (
+          <Notice
+            tone="danger"
+            title="Campaign is not saved yet"
+          >
+            <p className="text-ink-secondary">
+              Save the campaign details before planning its calendar.
+            </p>
+          </Notice>
+        )}
       </div>
     );
   }
@@ -279,6 +342,17 @@ function WizardBody({
       )}
 
       {step === 2 && (
+        <CampaignProductsForm
+          initialValues={products}
+          onBack={() => setStep(1)}
+          onSubmit={(values) => {
+            setProducts(values);
+            setStep(3);
+          }}
+        />
+      )}
+
+      {step === 3 && (
         <CampaignSourceForm
           initialValues={source}
           isSaving={isSaving}
@@ -289,20 +363,19 @@ function WizardBody({
             setSource(values);
             setServerErrors({});
             setFormError(null);
-            setStep(1);
+            setStep(2);
           }}
           onSubmit={save}
         />
       )}
 
-      {step === 3 && (
+      {step === 4 && (
         <CampaignForm
           initialValues={schedule}
-          onBack={() => setStep(2)}
-          onSubmit={(values) => {
-            setSchedule(values);
-            setStep(4);
-          }}
+          onBack={() => setStep(3)}
+          isSaving={isUpdating}
+          formError={scheduleError}
+          onSubmit={saveSchedule}
         />
       )}
     </div>
@@ -354,6 +427,15 @@ function SavedCampaignWizard({
   }
 
   if (campaign.isError || !campaign.data || !input) {
+    if (
+      !campaign.isError &&
+      campaign.data?.source_campaign_id &&
+      !input
+    ) {
+      return (
+        <CampaignInternationalizationResults campaignId={campaignId} />
+      );
+    }
     return <CampaignNotFound />;
   }
 
@@ -363,9 +445,9 @@ function SavedCampaignWizard({
       initialCampaign={campaign.data}
       initialDetails={{
         name: campaign.data.name,
-        productId: input.product_id,
         objective: input.objective,
       }}
+      initialProducts={{ productIds: campaign.data.product_ids ?? [] }}
       initialSource={{
         country: [
           { code: input.source_country_code, label: labels.countryLabel },
@@ -377,6 +459,10 @@ function SavedCampaignWizard({
         savedAssetIds: input.asset_ids ?? [],
         newFiles: [],
       }}
+      initialSchedule={{
+        startDate: campaign.data.start_date ?? "",
+        endDate: campaign.data.end_date ?? "",
+      }}
     />
   );
 }
@@ -387,7 +473,7 @@ export function CampaignWizard({
   initialStep = 1,
 }: {
   campaignId?: string;
-  initialStep?: 1 | 3;
+  initialStep?: 1 | 4;
 }) {
   if (campaignId) {
     return (
@@ -401,6 +487,7 @@ export function CampaignWizard({
     <WizardBody
       initialCampaign={null}
       initialDetails={EMPTY_DETAILS}
+      initialProducts={EMPTY_PRODUCTS}
       initialSource={EMPTY_SOURCE}
     />
   );

@@ -1,5 +1,5 @@
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
@@ -15,11 +15,13 @@ from app.modules.campaign.schemas import (
     CampaignPublic,
     CampaignUpdate,
 )
+from app.modules.campaign_internationalization.repository import (
+    CampaignInternationalizationRepository,
+)
 from app.modules.organization.models import Organization
 
 INPUT_UPDATE_FIELDS = frozenset(
     {
-        "product_id",
         "original_text",
         "source_country_code",
         "source_language_code",
@@ -33,6 +35,9 @@ class CampaignService:
     def __init__(self, session: Session) -> None:
         self.session = session
         self.repository = CampaignRepository(session)
+        self.internationalization_repository = CampaignInternationalizationRepository(
+            session
+        )
 
     def create(
         self, data: CampaignCreate, organization: Organization
@@ -50,23 +55,29 @@ class CampaignService:
         source_country_code = self._clean_country_code(data.source_country_code)
         source_language_code = self._clean_language_code(data.source_language_code)
         asset_ids = list(dict.fromkeys(data.asset_ids))
-
-        self._validate_references(
+        product_ids = list(dict.fromkeys(data.product_ids))
+        self._validate_date_range(data.start_date, data.end_date)
+        self._validate_products(product_ids, organization.id)
+        self._validate_input_references(
             organization_id=organization.id,
-            product_id=data.product_id,
             asset_ids=asset_ids,
             source_country_code=source_country_code,
             source_language_code=source_language_code,
         )
 
-        campaign = Campaign(organization_id=organization.id, name=name)
+        campaign = Campaign(
+            organization_id=organization.id,
+            name=name,
+            start_date=data.start_date,
+            end_date=data.end_date,
+        )
         try:
             self.session.add(campaign)
             self.session.flush()
+            self.repository.add_campaign_products(campaign.id, product_ids)
             input_version = CampaignInputVersion(
                 campaign_id=campaign.id,
                 version=1,
-                product_id=data.product_id,
                 original_text=original_text,
                 source_country_code=source_country_code,
                 source_language_code=source_language_code,
@@ -87,13 +98,23 @@ class CampaignService:
                 "Could not save campaign due to a database constraint conflict.",
             ) from None
 
-        public = self._to_public(campaign, input_version, asset_ids)
+        public = self._to_public(
+            campaign, input_version, asset_ids, product_ids=product_ids
+        )
         indexer.index_campaign(public)
         return public
 
     def list_all(self, organization: Organization) -> tuple[list[CampaignPublic], int]:
         campaigns, count = self.repository.list_for_organization(organization.id)
         latest_by_campaign = self.repository.get_latest_input_versions_for_campaigns(
+            [campaign.id for campaign in campaigns]
+        )
+        target_countries_by_campaign = (
+            self.internationalization_repository.get_target_country_codes_for_campaigns(
+                [campaign.id for campaign in campaigns]
+            )
+        )
+        products_by_campaign = self.repository.get_product_ids_for_campaigns(
             [campaign.id for campaign in campaigns]
         )
         assets_by_version = self.repository.get_asset_ids_for_versions(
@@ -103,14 +124,28 @@ class CampaignService:
         for campaign in campaigns:
             latest = latest_by_campaign.get(campaign.id)
             asset_ids = assets_by_version.get(latest.id, []) if latest else []
-            items.append(self._to_public(campaign, latest, asset_ids))
+            items.append(
+                self._to_public(
+                    campaign,
+                    latest,
+                    asset_ids,
+                    target_countries_by_campaign.get(campaign.id, []),
+                    products_by_campaign.get(campaign.id, []),
+                )
+            )
         return items, count
 
     def get(self, campaign_id: uuid.UUID, organization: Organization) -> CampaignPublic:
         campaign = self._get_record(campaign_id, organization)
         latest = self.repository.get_latest_input_version(campaign.id)
         asset_ids = self.repository.get_asset_ids(latest.id) if latest else []
-        return self._to_public(campaign, latest, asset_ids)
+        return self._to_public(
+            campaign,
+            latest,
+            asset_ids,
+            self.internationalization_repository.get_target_country_codes(campaign.id),
+            self.repository.get_product_ids(campaign.id),
+        )
 
     def update(
         self,
@@ -126,12 +161,31 @@ class CampaignService:
                 "empty_campaign_update",
                 "Provide at least one campaign field to update.",
             )
-        if any(value is None for value in values.values()):
+        nullable_fields = {"start_date", "end_date"}
+        if any(
+            value is None and field not in nullable_fields
+            for field, value in values.items()
+        ):
             raise AppError(
                 422,
                 "null_campaign_field",
                 "Campaign fields cannot be set to null.",
             )
+
+        next_start_date = (
+            data.start_date if "start_date" in values else campaign.start_date
+        )
+        next_end_date = data.end_date if "end_date" in values else campaign.end_date
+        self._validate_date_range(next_start_date, next_end_date)
+        if "start_date" in values:
+            campaign.start_date = data.start_date
+        if "end_date" in values:
+            campaign.end_date = data.end_date
+
+        if "product_ids" in values:
+            product_ids = list(dict.fromkeys(data.product_ids or []))
+            self._validate_products(product_ids, organization.id)
+            self.repository.replace_campaign_products(campaign.id, product_ids)
 
         if "name" in values:
             campaign.name = self._clean_required_text(
@@ -167,7 +221,13 @@ class CampaignService:
             ) from None
 
         asset_ids = self.repository.get_asset_ids(latest.id) if latest else []
-        public = self._to_public(campaign, latest, asset_ids)
+        public = self._to_public(
+            campaign,
+            latest,
+            asset_ids,
+            self.internationalization_repository.get_target_country_codes(campaign.id),
+            self.repository.get_product_ids(campaign.id),
+        )
         indexer.index_campaign(public)
         return public
 
@@ -191,11 +251,6 @@ class CampaignService:
                 "Campaign has no existing input version to update.",
             )
 
-        product_id = (
-            data.product_id
-            if "product_id" in values and data.product_id is not None
-            else latest.product_id
-        )
         original_text = (
             self._clean_required_text(
                 data.original_text,
@@ -227,9 +282,8 @@ class CampaignService:
             else self.repository.get_asset_ids(latest.id)
         )
 
-        self._validate_references(
+        self._validate_input_references(
             organization_id=organization_id,
-            product_id=product_id,
             asset_ids=asset_ids,
             source_country_code=source_country_code,
             source_language_code=source_language_code,
@@ -238,7 +292,6 @@ class CampaignService:
         next_version = CampaignInputVersion(
             campaign_id=campaign.id,
             version=latest.version + 1,
-            product_id=product_id,
             original_text=original_text,
             source_country_code=source_country_code,
             source_language_code=source_language_code,
@@ -250,23 +303,33 @@ class CampaignService:
             self.repository.add_input_assets(next_version.id, asset_ids)
         return next_version
 
-    def _validate_references(
+    def _validate_products(
+        self, product_ids: list[uuid.UUID], organization_id: uuid.UUID
+    ) -> None:
+        if not product_ids:
+            raise AppError(
+                422,
+                "invalid_campaign_products",
+                "Select at least one product for this campaign.",
+            )
+        found_count = self.repository.count_products_for_organization(
+            product_ids, organization_id
+        )
+        if found_count != len(product_ids):
+            raise AppError(
+                404,
+                "product_not_found",
+                "One or more products were not found for this organization.",
+            )
+
+    def _validate_input_references(
         self,
         *,
         organization_id: uuid.UUID,
-        product_id: uuid.UUID,
         asset_ids: list[uuid.UUID],
         source_country_code: str,
         source_language_code: str,
     ) -> None:
-        if not self.repository.product_exists_for_organization(
-            product_id, organization_id
-        ):
-            raise AppError(
-                404,
-                "product_not_found",
-                "Product was not found for this organization.",
-            )
         if asset_ids:
             found_count = self.repository.count_assets_for_organization(
                 asset_ids, organization_id
@@ -297,6 +360,16 @@ class CampaignService:
         if campaign is None:
             raise AppError(404, "campaign_not_found", "Campaign not found.")
         return campaign
+
+    def _validate_date_range(
+        self, start_date: date | None, end_date: date | None
+    ) -> None:
+        if start_date is not None and end_date is not None and end_date < start_date:
+            raise AppError(
+                422,
+                "invalid_campaign_dates",
+                "Campaign end date cannot be before its start date.",
+            )
 
     def _clean_required_text(self, value: str, *, code: str, message: str) -> str:
         cleaned = value.strip()
@@ -329,13 +402,14 @@ class CampaignService:
         campaign: Campaign,
         input_version: CampaignInputVersion | None,
         asset_ids: list[uuid.UUID],
+        target_country_codes: list[str] | None = None,
+        product_ids: list[uuid.UUID] | None = None,
     ) -> CampaignPublic:
         current_input = (
             CampaignInputVersionPublic(
                 id=input_version.id,
                 campaign_id=input_version.campaign_id,
                 version=input_version.version,
-                product_id=input_version.product_id,
                 original_text=input_version.original_text,
                 source_country_code=input_version.source_country_code,
                 source_language_code=input_version.source_language_code,
@@ -350,6 +424,12 @@ class CampaignService:
             id=campaign.id,
             organization_id=campaign.organization_id,
             name=campaign.name,
+            source_campaign_id=campaign.source_campaign_id,
+            status=campaign.status,
+            target_country_codes=target_country_codes or [],
+            product_ids=product_ids or [],
+            start_date=campaign.start_date,
+            end_date=campaign.end_date,
             created_at=campaign.created_at,
             updated_at=campaign.updated_at,
             current_input=current_input,

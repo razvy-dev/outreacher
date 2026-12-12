@@ -37,16 +37,20 @@ function validate(values: CampaignScheduleValues): FieldErrors {
 }
 
 type CampaignFormProps = {
-  onSubmit: (values: CampaignScheduleValues) => void;
+  onSubmit: (values: CampaignScheduleValues) => Promise<unknown> | unknown;
   onBack: () => void;
   initialValues?: CampaignScheduleValues;
+  isSaving?: boolean;
+  formError?: string | null;
 };
 
-/** Step 3: when the campaign runs. The API has no dates yet, so this stays local. */
+/** Step 3: when the campaign runs; saved on the campaign before opening the calendar. */
 export function CampaignForm({
   onSubmit,
   onBack,
   initialValues = EMPTY_SCHEDULE,
+  isSaving = false,
+  formError = null,
 }: CampaignFormProps) {
   const [values, setValues] = useState<CampaignScheduleValues>(initialValues);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -62,8 +66,9 @@ export function CampaignForm({
     });
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSaving) return;
     const found = validate(values);
     setErrors(found);
     const first = FIELD_ORDER.find((key) => found[key]);
@@ -71,7 +76,7 @@ export function CampaignForm({
       document.getElementById(IDS[first])?.focus();
       return;
     }
-    onSubmit(values);
+    await onSubmit(values);
   };
 
   const errorProps = (key: FieldKey) => ({
@@ -85,7 +90,10 @@ export function CampaignForm({
       onSubmit={handleSubmit}
       className="material-glass flex flex-col gap-5 rounded-2xl border border-border-subtle p-5 sm:p-6"
     >
-      <div className="grid gap-5 sm:grid-cols-2">
+      <fieldset
+        disabled={isSaving}
+        className="m-0 grid min-w-0 gap-5 border-0 p-0 sm:grid-cols-2"
+      >
         <div className="min-w-0 space-y-2">
           <DateInput
             id={IDS.startDate}
@@ -113,17 +121,32 @@ export function CampaignForm({
             message={errors.endDate}
           />
         </div>
-      </div>
+      </fieldset>
+
+      {formError && (
+        <p
+          role="alert"
+          className="text-sm text-danger"
+        >
+          {formError}
+        </p>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="button"
           variant="ghost"
+          disabled={isSaving}
           onClick={onBack}
         >
           Back
         </Button>
-        <Button type="submit">Open calendar</Button>
+        <Button
+          type="submit"
+          disabled={isSaving}
+        >
+          {isSaving ? "Saving…" : "Save schedule"}
+        </Button>
       </div>
     </form>
   );
