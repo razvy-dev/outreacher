@@ -10,8 +10,11 @@ from sqlmodel import Session
 
 from app.core.config import settings
 from app.core.exceptions import AppError
-from app.infrastructure.storage import build_storage_key, get_storage_service
-from app.infrastructure.tasks.assets import enqueue_asset_upload
+from app.infrastructure.storage import (
+    StorageError,
+    build_storage_key,
+    get_storage_service,
+)
 from app.modules.assets.enums import AssetKind, AssetProcessingStatus
 from app.modules.assets.models import Asset
 from app.modules.assets.repository import AssetRepository
@@ -66,7 +69,6 @@ class AssetService:
         staged_path = staging_dir / staged_filename
         checksum_digest = hashlib.sha256()
         size = 0
-        queued = False
 
         try:
             async with await anyio.open_file(staged_path, "wb") as staged_file:
@@ -107,24 +109,34 @@ class AssetService:
                     "An asset with this storage key already exists.",
                 ) from None
 
+            saved_asset.processing_status = AssetProcessingStatus.PROCESSING
+            self.repository.save(saved_asset)
+
             try:
-                await enqueue_asset_upload(
-                    asset_id=str(saved_asset.id), staged_filename=staged_filename
-                )
+                storage = get_storage_service()
+                with staged_path.open("rb") as file_data:
+                    await storage.upload(
+                        key=saved_asset.storage_key,
+                        data=file_data,
+                        content_type=saved_asset.mime,
+                    )
+            except StorageError:
+                saved_asset.processing_status = AssetProcessingStatus.FAILED
+                self.repository.save(saved_asset)
+                raise
             except Exception as exc:
                 saved_asset.processing_status = AssetProcessingStatus.FAILED
                 self.repository.save(saved_asset)
                 raise AppError(
                     503,
-                    "asset_upload_enqueue_failed",
-                    "The asset was saved, but its storage job could not be queued.",
+                    "asset_upload_failed",
+                    "The asset could not be uploaded to storage.",
                 ) from exc
 
-            queued = True
-            return saved_asset
+            saved_asset.processing_status = AssetProcessingStatus.READY
+            return self.repository.save(saved_asset)
         finally:
-            if not queued:
-                staged_path.unlink(missing_ok=True)
+            staged_path.unlink(missing_ok=True)
 
     async def get_url(self, asset_id: uuid.UUID, current_user: User) -> tuple[str, int]:
         asset = self.get(asset_id, current_user)
