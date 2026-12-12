@@ -1,4 +1,6 @@
+import logging
 import uuid
+from datetime import UTC, datetime
 
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session
@@ -21,6 +23,8 @@ from app.modules.campaign_internationalization.schemas import (
     CampaignShortGenerationPublic,
 )
 from app.modules.organization.models import Organization
+
+logger = logging.getLogger(__name__)
 
 
 class CampaignInternationalizationService:
@@ -115,20 +119,26 @@ class CampaignInternationalizationService:
             enqueue_country_generation,
         )
 
-        try:
-            for generation in generations:
-                if generation.status == CampaignCountryGenerationStatus.READY:
-                    continue
+        for generation in generations:
+            if generation.status == CampaignCountryGenerationStatus.READY:
+                continue
+            try:
                 await enqueue_country_generation(
                     campaign_id=str(campaign.id),
                     country_code=generation.country_code,
                 )
-        except Exception as exc:
-            raise AppError(
-                503,
-                "campaign_generation_enqueue_failed",
-                "The campaign was saved, but its generation job could not be queued.",
-            ) from exc
+            except Exception:
+                generation.status = CampaignCountryGenerationStatus.FAILED
+                generation.error_message = "generation_enqueue_failed"
+                generation.updated_at = datetime.now(UTC)
+                self.session.add(generation)
+                self.session.commit()
+                logger.warning(
+                    "Campaign country outbox insert failed campaign=%s country=%s",
+                    campaign.id,
+                    generation.country_code,
+                    exc_info=False,
+                )
 
         refreshed = self.repository.list_generations(campaign.id)
         return self._generations_public(campaign.id, refreshed)

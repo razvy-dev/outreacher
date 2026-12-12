@@ -1,11 +1,21 @@
 import uuid
 from datetime import UTC, date, datetime
 
+from sqlalchemy import delete
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session
+from sqlmodel import Session, col, select
 
 from app.core.exceptions import AppError
 from app.infrastructure.search import indexer
+from app.infrastructure.workflows.campaign_generation.models import (
+    CampaignWorkflowApproval,
+    CampaignWorkflowArtifact,
+    CampaignWorkflowArtifactEvidence,
+    CampaignWorkflowAttempt,
+    CampaignWorkflowBudgetEntry,
+    CampaignWorkflowOutbox,
+    CampaignWorkflowRun,
+)
 from app.modules.campaign.enums import CampaignObjective
 from app.modules.campaign.models import Campaign, CampaignInputVersion
 from app.modules.campaign.repository import CampaignRepository
@@ -233,6 +243,76 @@ class CampaignService:
 
     def delete(self, campaign_id: uuid.UUID, organization: Organization) -> None:
         campaign = self._get_record(campaign_id, organization)
+        # Workflow records use restrictive FKs so run history cannot outlive a
+        # hard-deleted campaign. Purge them in FK order inside the same commit.
+        outbox_rows = self.session.exec(
+            select(CampaignWorkflowOutbox).where(
+                col(CampaignWorkflowOutbox.campaign_id) == campaign.id
+            )
+        ).all()
+        for outbox in outbox_rows:
+            outbox.status = "cancelled"
+            outbox.lease_owner = None
+            outbox.lease_expires_at = None
+            self.session.add(outbox)
+        run_ids = list(
+            self.session.exec(
+                select(CampaignWorkflowRun.id).where(
+                    col(CampaignWorkflowRun.campaign_id) == campaign.id
+                )
+            ).all()
+        )
+        if run_ids:
+            artifact_ids = list(
+                self.session.exec(
+                    select(CampaignWorkflowArtifact.id).where(
+                        col(CampaignWorkflowArtifact.run_id).in_(run_ids)
+                    )
+                ).all()
+            )
+            if artifact_ids:
+                self.session.exec(
+                    delete(CampaignWorkflowArtifactEvidence).where(
+                        col(CampaignWorkflowArtifactEvidence.artifact_id).in_(
+                            artifact_ids
+                        )
+                    )
+                )
+                self.session.exec(
+                    delete(CampaignWorkflowApproval).where(
+                        col(CampaignWorkflowApproval.artifact_id).in_(artifact_ids)
+                    )
+                )
+                self.session.exec(
+                    delete(CampaignWorkflowArtifact).where(
+                        col(CampaignWorkflowArtifact.id).in_(artifact_ids)
+                    )
+                )
+            self.session.exec(
+                delete(CampaignWorkflowApproval).where(
+                    col(CampaignWorkflowApproval.run_id).in_(run_ids)
+                )
+            )
+            self.session.exec(
+                delete(CampaignWorkflowBudgetEntry).where(
+                    col(CampaignWorkflowBudgetEntry.run_id).in_(run_ids)
+                )
+            )
+            self.session.exec(
+                delete(CampaignWorkflowAttempt).where(
+                    col(CampaignWorkflowAttempt.run_id).in_(run_ids)
+                )
+            )
+            self.session.exec(
+                delete(CampaignWorkflowRun).where(
+                    col(CampaignWorkflowRun.id).in_(run_ids)
+                )
+            )
+        self.session.exec(
+            delete(CampaignWorkflowOutbox).where(
+                col(CampaignWorkflowOutbox.campaign_id) == campaign.id
+            )
+        )
         self.repository.delete(campaign)
         indexer.remove_campaign(campaign_id)
 
