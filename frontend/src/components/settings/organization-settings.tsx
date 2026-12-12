@@ -36,10 +36,19 @@ export function OrganizationSettings({
   const country = useLookupOptions("countries", [
     organization.home_country_code,
   ]);
-  const language = useLookupOptions("languages", [
-    organization.primary_language_code,
-  ]);
-  const isLoading = industry.isLoading || country.isLoading || language.isLoading;
+  const languageCodes = useMemo(
+    () => [
+      organization.primary_language_code,
+      ...(organization.additional_language_codes ?? []),
+    ],
+    [
+      organization.primary_language_code,
+      organization.additional_language_codes,
+    ],
+  );
+  const language = useLookupOptions("languages", languageCodes);
+  const isLoading =
+    industry.isLoading || country.isLoading || language.isLoading;
 
   const initialState = useMemo<OrganizationFormState>(
     () => ({
@@ -47,7 +56,9 @@ export function OrganizationSettings({
       website: organization.website,
       industries: industry.options,
       countries: country.options,
-      languages: language.options,
+      languages: languageCodes.flatMap((code) =>
+        language.options.filter((option) => option.code === code),
+      ),
     }),
     [
       organization.name,
@@ -55,6 +66,7 @@ export function OrganizationSettings({
       industry.options,
       country.options,
       language.options,
+      languageCodes,
     ],
   );
 

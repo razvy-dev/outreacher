@@ -14,14 +14,6 @@ class Product(SQLModel, table=True):
             "event_start IS NULL OR event_end IS NULL OR event_start <= event_end",
             name="ck_product_event_dates_ordered",
         ),
-        CheckConstraint(
-            "venue_latitude IS NULL OR (venue_latitude >= -90 AND venue_latitude <= 90)",
-            name="ck_product_venue_latitude_range",
-        ),
-        CheckConstraint(
-            "venue_longitude IS NULL OR (venue_longitude >= -180 AND venue_longitude <= 180)",
-            name="ck_product_venue_longitude_range",
-        ),
     )
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
@@ -32,8 +24,7 @@ class Product(SQLModel, table=True):
     event_start: date | None = None
     event_end: date | None = None
     venue: str | None = None
-    venue_latitude: float | None = None
-    venue_longitude: float | None = None
+    venue_address: str | None = None
 
 
 class ProductPriceTier(SQLModel, table=True):

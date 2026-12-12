@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.modules.assets.router import router as assets_router
 from app.modules.auth.router import router as auth_router
 from app.modules.brand.router import router as brand_router
+from app.modules.campaign.router import router as campaign_router
 from app.modules.country.router import router as country_router
 from app.modules.health.router import router as health_router
 from app.modules.icp.router import router as icp_router
@@ -14,11 +15,13 @@ from app.modules.organization.router import router as organization_router
 from app.modules.organization_profile.router import (
     router as organization_profile_router,
 )
+from app.modules.product.router import router as product_router
 from app.modules.users.router import router as users_router
 
 api_router = APIRouter()
 api_router.include_router(assets_router)
 api_router.include_router(brand_router)
+api_router.include_router(campaign_router)
 api_router.include_router(auth_router)
 api_router.include_router(users_router)
 api_router.include_router(health_router)
@@ -30,3 +33,4 @@ api_router.include_router(market_router)
 api_router.include_router(onboarding_router)
 api_router.include_router(organization_router)
 api_router.include_router(organization_profile_router)
+api_router.include_router(product_router)

@@ -80,10 +80,6 @@ export type AssetUrlPublic = {
  * Body_assets-upload_asset
  */
 export type BodyAssetsUploadAsset = {
-    /**
-     * Organization Id
-     */
-    organization_id: string;
     kind: AssetKind;
     /**
      * Origin
@@ -93,6 +89,10 @@ export type BodyAssetsUploadAsset = {
      * File
      */
     file: Blob | File;
+    /**
+     * Organization Id
+     */
+    organization_id?: string | null;
 };
 
 /**
@@ -174,10 +174,6 @@ export type BodyLoginLoginAccessToken = {
  */
 export type BrandPublic = {
     /**
-     * Organization Id
-     */
-    organization_id: string;
-    /**
      * Voice
      */
     voice?: {
@@ -205,6 +201,10 @@ export type BrandPublic = {
      */
     id: string;
     /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
      * Logo Asset Ids
      */
     logo_asset_ids: Array<string>;
@@ -220,6 +220,157 @@ export type BrandPublic = {
      * Assets
      */
     assets: Array<AssetPublic>;
+};
+
+/**
+ * CampaignCreate
+ */
+export type CampaignCreate = {
+    /**
+     * Product Id
+     */
+    product_id: string;
+    /**
+     * Original Text
+     */
+    original_text: string;
+    /**
+     * Source Country Code
+     */
+    source_country_code: string;
+    /**
+     * Source Language Code
+     */
+    source_language_code: string;
+    objective: CampaignObjective;
+    /**
+     * Asset Ids
+     */
+    asset_ids?: Array<string>;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
+ * CampaignInputVersionPublic
+ */
+export type CampaignInputVersionPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Campaign Id
+     */
+    campaign_id: string;
+    /**
+     * Version
+     */
+    version: number;
+    /**
+     * Product Id
+     */
+    product_id: string;
+    /**
+     * Original Text
+     */
+    original_text: string;
+    /**
+     * Source Country Code
+     */
+    source_country_code: string;
+    /**
+     * Source Language Code
+     */
+    source_language_code: string;
+    objective: CampaignObjective;
+    /**
+     * Asset Ids
+     */
+    asset_ids?: Array<string>;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+
+/**
+ * CampaignObjective
+ */
+export type CampaignObjective = 'ticket_sales' | 'awareness' | 'presale';
+
+/**
+ * CampaignPublic
+ */
+export type CampaignPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+    current_input?: CampaignInputVersionPublic | null;
+};
+
+/**
+ * CampaignUpdate
+ */
+export type CampaignUpdate = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Product Id
+     */
+    product_id?: string | null;
+    /**
+     * Original Text
+     */
+    original_text?: string | null;
+    /**
+     * Source Country Code
+     */
+    source_country_code?: string | null;
+    /**
+     * Source Language Code
+     */
+    source_language_code?: string | null;
+    objective?: CampaignObjective | null;
+    /**
+     * Asset Ids
+     */
+    asset_ids?: Array<string> | null;
+};
+
+/**
+ * CampaignsPublic
+ */
+export type CampaignsPublic = {
+    /**
+     * Data
+     */
+    data: Array<CampaignPublic>;
+    /**
+     * Count
+     */
+    count: number;
 };
 
 /**
@@ -380,7 +531,7 @@ export type IcpCreate = {
     /**
      * Organization Id
      */
-    organization_id: string;
+    organization_id?: string | null;
 };
 
 /**
@@ -727,6 +878,26 @@ export type NewPassword = {
 export type OnboardingState = 'draft' | 'profile_submitted' | 'approved';
 
 /**
+ * OnboardingStatus
+ */
+export type OnboardingStatus = {
+    /**
+     * Is Complete
+     */
+    is_complete: boolean;
+    next_step?: OnboardingStep | null;
+    /**
+     * Organization Id
+     */
+    organization_id?: string | null;
+};
+
+/**
+ * OnboardingStep
+ */
+export type OnboardingStep = 'organization' | 'profile' | 'brand' | 'icp';
+
+/**
  * OrganizationCreate
  */
 export type OrganizationCreate = {
@@ -750,6 +921,10 @@ export type OrganizationCreate = {
      * Primary Language Code
      */
     primary_language_code: string;
+    /**
+     * Additional Language Codes
+     */
+    additional_language_codes?: Array<string>;
 };
 
 /**
@@ -854,6 +1029,10 @@ export type OrganizationPublic = {
      * Primary Language Code
      */
     primary_language_code: string;
+    /**
+     * Additional Language Codes
+     */
+    additional_language_codes?: Array<string>;
     onboarding_state: OnboardingState;
     deletion_state: DeletionState;
     /**
@@ -890,6 +1069,10 @@ export type OrganizationUpdate = {
      * Primary Language Code
      */
     primary_language_code?: string | null;
+    /**
+     * Additional Language Codes
+     */
+    additional_language_codes?: Array<string> | null;
 };
 
 /**
@@ -915,6 +1098,186 @@ export type Payer = 'self' | 'parents' | 'employer' | 'other' | 'unknown';
  * Platform
  */
 export type Platform = 'tiktok' | 'instagram' | 'youtube' | 'facebook' | 'other';
+
+/**
+ * ProductCreate
+ */
+export type ProductCreate = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Price
+     */
+    price: number | string;
+    /**
+     * Event Start
+     */
+    event_start?: string | null;
+    /**
+     * Event End
+     */
+    event_end?: string | null;
+    /**
+     * Venue
+     */
+    venue?: string | null;
+    /**
+     * Venue Address
+     */
+    venue_address?: string | null;
+    /**
+     * Price Tiers
+     */
+    price_tiers?: Array<ProductPriceTierCreate>;
+};
+
+/**
+ * ProductPriceTierCreate
+ */
+export type ProductPriceTierCreate = {
+    /**
+     * Start Date
+     */
+    start_date: string;
+    /**
+     * End Date
+     */
+    end_date: string;
+    /**
+     * Price
+     */
+    price: number | string;
+};
+
+/**
+ * ProductPriceTierPublic
+ */
+export type ProductPriceTierPublic = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Product Id
+     */
+    product_id: string;
+    /**
+     * Start Date
+     */
+    start_date: string;
+    /**
+     * End Date
+     */
+    end_date: string;
+    /**
+     * Price
+     */
+    price: string;
+};
+
+/**
+ * ProductPublic
+ */
+export type ProductPublic = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Description
+     */
+    description: string;
+    /**
+     * Price
+     */
+    price: string;
+    /**
+     * Event Start
+     */
+    event_start?: string | null;
+    /**
+     * Event End
+     */
+    event_end?: string | null;
+    /**
+     * Venue
+     */
+    venue?: string | null;
+    /**
+     * Venue Address
+     */
+    venue_address?: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Price Tiers
+     */
+    price_tiers?: Array<ProductPriceTierPublic>;
+};
+
+/**
+ * ProductUpdate
+ */
+export type ProductUpdate = {
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Price
+     */
+    price?: number | string | null;
+    /**
+     * Event Start
+     */
+    event_start?: string | null;
+    /**
+     * Event End
+     */
+    event_end?: string | null;
+    /**
+     * Venue
+     */
+    venue?: string | null;
+    /**
+     * Venue Address
+     */
+    venue_address?: string | null;
+    /**
+     * Price Tiers
+     */
+    price_tiers?: Array<ProductPriceTierCreate> | null;
+};
+
+/**
+ * ProductsPublic
+ */
+export type ProductsPublic = {
+    /**
+     * Data
+     */
+    data: Array<ProductPublic>;
+    /**
+     * Count
+     */
+    count: number;
+};
 
 /**
  * PurchasingPower
@@ -1381,6 +1744,266 @@ export type BrandsUpdateBrandResponses = {
 };
 
 export type BrandsUpdateBrandResponse = BrandsUpdateBrandResponses[keyof BrandsUpdateBrandResponses];
+
+export type CampaignsListCampaignsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/campaigns/';
+};
+
+export type CampaignsListCampaignsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type CampaignsListCampaignsError = CampaignsListCampaignsErrors[keyof CampaignsListCampaignsErrors];
+
+export type CampaignsListCampaignsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CampaignsPublic;
+};
+
+export type CampaignsListCampaignsResponse = CampaignsListCampaignsResponses[keyof CampaignsListCampaignsResponses];
+
+export type CampaignsCreateCampaignData = {
+    body: CampaignCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/campaigns/';
+};
+
+export type CampaignsCreateCampaignErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type CampaignsCreateCampaignError = CampaignsCreateCampaignErrors[keyof CampaignsCreateCampaignErrors];
+
+export type CampaignsCreateCampaignResponses = {
+    /**
+     * Successful Response
+     */
+    201: CampaignPublic;
+};
+
+export type CampaignsCreateCampaignResponse = CampaignsCreateCampaignResponses[keyof CampaignsCreateCampaignResponses];
+
+export type CampaignsDeleteCampaignData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/api/v1/campaigns/{campaign_id}';
+};
+
+export type CampaignsDeleteCampaignErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type CampaignsDeleteCampaignError = CampaignsDeleteCampaignErrors[keyof CampaignsDeleteCampaignErrors];
+
+export type CampaignsDeleteCampaignResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type CampaignsDeleteCampaignResponse = CampaignsDeleteCampaignResponses[keyof CampaignsDeleteCampaignResponses];
+
+export type CampaignsGetCampaignData = {
+    body?: never;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/api/v1/campaigns/{campaign_id}';
+};
+
+export type CampaignsGetCampaignErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type CampaignsGetCampaignError = CampaignsGetCampaignErrors[keyof CampaignsGetCampaignErrors];
+
+export type CampaignsGetCampaignResponses = {
+    /**
+     * Successful Response
+     */
+    200: CampaignPublic;
+};
+
+export type CampaignsGetCampaignResponse = CampaignsGetCampaignResponses[keyof CampaignsGetCampaignResponses];
+
+export type CampaignsUpdateCampaignData = {
+    body: CampaignUpdate;
+    path: {
+        /**
+         * Campaign Id
+         */
+        campaign_id: string;
+    };
+    query?: never;
+    url: '/api/v1/campaigns/{campaign_id}';
+};
+
+export type CampaignsUpdateCampaignErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type CampaignsUpdateCampaignError = CampaignsUpdateCampaignErrors[keyof CampaignsUpdateCampaignErrors];
+
+export type CampaignsUpdateCampaignResponses = {
+    /**
+     * Successful Response
+     */
+    200: CampaignPublic;
+};
+
+export type CampaignsUpdateCampaignResponse = CampaignsUpdateCampaignResponses[keyof CampaignsUpdateCampaignResponses];
 
 export type LoginLoginAccessTokenData = {
     body: BodyLoginLoginAccessToken;
@@ -2425,6 +3048,62 @@ export type CountriesLookupCountriesResponses = {
 
 export type CountriesLookupCountriesResponse = CountriesLookupCountriesResponses[keyof CountriesLookupCountriesResponses];
 
+export type CountriesReadCountryDefaultLanguageData = {
+    body?: never;
+    path: {
+        /**
+         * Alpha2 Code
+         */
+        alpha2_code: string;
+    };
+    query?: never;
+    url: '/api/v1/countries/{alpha2_code}/default-language';
+};
+
+export type CountriesReadCountryDefaultLanguageErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type CountriesReadCountryDefaultLanguageError = CountriesReadCountryDefaultLanguageErrors[keyof CountriesReadCountryDefaultLanguageErrors];
+
+export type CountriesReadCountryDefaultLanguageResponses = {
+    /**
+     * Response Countries-Read Country Default Language
+     *
+     * Successful Response
+     */
+    200: LanguagePublic | null;
+};
+
+export type CountriesReadCountryDefaultLanguageResponse = CountriesReadCountryDefaultLanguageResponses[keyof CountriesReadCountryDefaultLanguageResponses];
+
 export type IndustriesReadIndustriesData = {
     body?: never;
     path?: never;
@@ -3220,6 +3899,55 @@ export type MarketsLookupMarketsResponses = {
 
 export type MarketsLookupMarketsResponse = MarketsLookupMarketsResponses[keyof MarketsLookupMarketsResponses];
 
+export type OnboardingReadOnboardingStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/onboarding/status';
+};
+
+export type OnboardingReadOnboardingStatusErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type OnboardingReadOnboardingStatusError = OnboardingReadOnboardingStatusErrors[keyof OnboardingReadOnboardingStatusErrors];
+
+export type OnboardingReadOnboardingStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: OnboardingStatus;
+};
+
+export type OnboardingReadOnboardingStatusResponse = OnboardingReadOnboardingStatusResponses[keyof OnboardingReadOnboardingStatusResponses];
+
 export type OrganizationsListOrganizationsData = {
     body?: never;
     path?: never;
@@ -3317,6 +4045,55 @@ export type OrganizationsCreateOrganizationResponses = {
 };
 
 export type OrganizationsCreateOrganizationResponse = OrganizationsCreateOrganizationResponses[keyof OrganizationsCreateOrganizationResponses];
+
+export type OrganizationsGetCurrentOrganizationData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/organizations/me';
+};
+
+export type OrganizationsGetCurrentOrganizationErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type OrganizationsGetCurrentOrganizationError = OrganizationsGetCurrentOrganizationErrors[keyof OrganizationsGetCurrentOrganizationErrors];
+
+export type OrganizationsGetCurrentOrganizationResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationPublic;
+};
+
+export type OrganizationsGetCurrentOrganizationResponse = OrganizationsGetCurrentOrganizationResponses[keyof OrganizationsGetCurrentOrganizationResponses];
 
 export type OrganizationsDeleteOrganizationData = {
     body?: never;
@@ -3480,6 +4257,55 @@ export type OrganizationsUpdateOrganizationResponses = {
 
 export type OrganizationsUpdateOrganizationResponse = OrganizationsUpdateOrganizationResponses[keyof OrganizationsUpdateOrganizationResponses];
 
+export type OrganizationProfilesCreateCurrentOrganizationProfileData = {
+    body: OrganizationProfileCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/organizations/profile';
+};
+
+export type OrganizationProfilesCreateCurrentOrganizationProfileErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type OrganizationProfilesCreateCurrentOrganizationProfileError = OrganizationProfilesCreateCurrentOrganizationProfileErrors[keyof OrganizationProfilesCreateCurrentOrganizationProfileErrors];
+
+export type OrganizationProfilesCreateCurrentOrganizationProfileResponses = {
+    /**
+     * Successful Response
+     */
+    201: OrganizationProfilePublic;
+};
+
+export type OrganizationProfilesCreateCurrentOrganizationProfileResponse = OrganizationProfilesCreateCurrentOrganizationProfileResponses[keyof OrganizationProfilesCreateCurrentOrganizationProfileResponses];
+
 export type OrganizationProfilesGetOrganizationProfileData = {
     body?: never;
     path: {
@@ -3641,3 +4467,263 @@ export type OrganizationProfilesCreateOrganizationProfileResponses = {
 };
 
 export type OrganizationProfilesCreateOrganizationProfileResponse = OrganizationProfilesCreateOrganizationProfileResponses[keyof OrganizationProfilesCreateOrganizationProfileResponses];
+
+export type ProductsListProductsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/products/';
+};
+
+export type ProductsListProductsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type ProductsListProductsError = ProductsListProductsErrors[keyof ProductsListProductsErrors];
+
+export type ProductsListProductsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProductsPublic;
+};
+
+export type ProductsListProductsResponse = ProductsListProductsResponses[keyof ProductsListProductsResponses];
+
+export type ProductsCreateProductData = {
+    body: ProductCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/products/';
+};
+
+export type ProductsCreateProductErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type ProductsCreateProductError = ProductsCreateProductErrors[keyof ProductsCreateProductErrors];
+
+export type ProductsCreateProductResponses = {
+    /**
+     * Successful Response
+     */
+    201: ProductPublic;
+};
+
+export type ProductsCreateProductResponse = ProductsCreateProductResponses[keyof ProductsCreateProductResponses];
+
+export type ProductsDeleteProductData = {
+    body?: never;
+    path: {
+        /**
+         * Product Id
+         */
+        product_id: string;
+    };
+    query?: never;
+    url: '/api/v1/products/{product_id}';
+};
+
+export type ProductsDeleteProductErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type ProductsDeleteProductError = ProductsDeleteProductErrors[keyof ProductsDeleteProductErrors];
+
+export type ProductsDeleteProductResponses = {
+    /**
+     * Successful Response
+     */
+    200: Message;
+};
+
+export type ProductsDeleteProductResponse = ProductsDeleteProductResponses[keyof ProductsDeleteProductResponses];
+
+export type ProductsGetProductData = {
+    body?: never;
+    path: {
+        /**
+         * Product Id
+         */
+        product_id: string;
+    };
+    query?: never;
+    url: '/api/v1/products/{product_id}';
+};
+
+export type ProductsGetProductErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type ProductsGetProductError = ProductsGetProductErrors[keyof ProductsGetProductErrors];
+
+export type ProductsGetProductResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProductPublic;
+};
+
+export type ProductsGetProductResponse = ProductsGetProductResponses[keyof ProductsGetProductResponses];
+
+export type ProductsUpdateProductData = {
+    body: ProductUpdate;
+    path: {
+        /**
+         * Product Id
+         */
+        product_id: string;
+    };
+    query?: never;
+    url: '/api/v1/products/{product_id}';
+};
+
+export type ProductsUpdateProductErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type ProductsUpdateProductError = ProductsUpdateProductErrors[keyof ProductsUpdateProductErrors];
+
+export type ProductsUpdateProductResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProductPublic;
+};
+
+export type ProductsUpdateProductResponse = ProductsUpdateProductResponses[keyof ProductsUpdateProductResponses];

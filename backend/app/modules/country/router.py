@@ -5,6 +5,7 @@ from fastapi import APIRouter, Query
 from app.api.deps import SessionDep
 from app.modules.country.schemas import CountriesPublic, country_to_public
 from app.modules.country.service import CountryService
+from app.modules.language.schemas import LanguagePublic, language_to_public
 
 router = APIRouter(prefix="/countries", tags=["countries"])
 
@@ -47,3 +48,14 @@ def lookup_countries(
         data=[country_to_public(country) for country in countries],
         count=len(countries),
     )
+
+
+@router.get("/{alpha2_code}/default-language", response_model=LanguagePublic | None)
+def read_country_default_language(
+    alpha2_code: str,
+    session: SessionDep,
+) -> LanguagePublic | None:
+    language = CountryService(session).get_default_language(alpha2_code)
+    if language is None:
+        return None
+    return language_to_public(language)

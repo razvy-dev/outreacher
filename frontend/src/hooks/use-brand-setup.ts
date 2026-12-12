@@ -8,13 +8,10 @@ import type { BrandPublic } from "@/lib/api/generated/types.gen";
 /** JSON part of the multipart brand request (`brand` form field). */
 export type BrandPayload = Pick<
   BrandPublic,
-  | "organization_id"
-  | "voice"
-  | "slang_level"
-  | "colors"
-  | "fonts"
-  | "visual_style"
->;
+  "voice" | "slang_level" | "colors" | "fonts" | "visual_style"
+> & {
+  organization_id?: string | null;
+};
 
 export type BrandSubmission = {
   brand: BrandPayload;

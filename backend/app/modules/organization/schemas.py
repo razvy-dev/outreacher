@@ -13,6 +13,7 @@ class OrganizationCreate(SQLModel):
     industry_code: str = Field(min_length=1, max_length=10)
     home_country_code: str = Field(min_length=2, max_length=2)
     primary_language_code: str = Field(min_length=1, max_length=8)
+    additional_language_codes: list[str] = Field(default_factory=list)
 
 
 class OrganizationUpdate(SQLModel):
@@ -21,6 +22,7 @@ class OrganizationUpdate(SQLModel):
     industry_code: str | None = Field(default=None, min_length=1, max_length=10)
     home_country_code: str | None = Field(default=None, min_length=2, max_length=2)
     primary_language_code: str | None = Field(default=None, min_length=1, max_length=8)
+    additional_language_codes: list[str] | None = None
 
 
 class OrganizationPublic(SQLModel):
@@ -31,6 +33,7 @@ class OrganizationPublic(SQLModel):
     industry_code: str
     home_country_code: str
     primary_language_code: str
+    additional_language_codes: list[str] = Field(default_factory=list)
     onboarding_state: OnboardingState
     deletion_state: DeletionState
     created_at: datetime | None = None
