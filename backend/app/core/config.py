@@ -44,6 +44,16 @@ class Settings(BaseSettings):
     KNOWLEDGE_MAX_SOURCES: int = 100
     KNOWLEDGE_MAX_PASSAGES: int = 500
     KNOWLEDGE_TOP_K: int = 8
+    MCP_SERVER_URL: str | None = None
+    MCP_ALLOWED_HOSTS: list[str] = [
+        "127.0.0.1:*",
+        "localhost:*",
+        "[::1]:*",
+        "backend:*",
+        "127.0.0.1",
+        "localhost",
+        "backend",
+    ]
 
     @field_validator("DATABASE_URL", mode="before")
     @classmethod

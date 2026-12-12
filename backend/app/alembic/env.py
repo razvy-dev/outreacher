@@ -30,6 +30,8 @@ from app.modules.campaign.models import (  # noqa: E402, F401
     CampaignInputAsset,
     CampaignInputVersion,
 )
+from app.modules.chat.enums import ChatMessageRole  # noqa: E402, F401
+from app.modules.chat.models import ChatMessage, ChatThread  # noqa: E402, F401
 from app.modules.country.models import Country  # noqa: E402, F401
 from app.modules.creators.models import Creator  # noqa: E402, F401
 from app.modules.icp.enums import (  # noqa: E402, F401

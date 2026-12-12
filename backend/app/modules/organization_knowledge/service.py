@@ -26,7 +26,10 @@ from app.modules.industry.models import Industry
 from app.modules.language.models import Language
 from app.modules.market.models import Market
 from app.modules.organization.enums import DeletionState
-from app.modules.organization.models import Organization
+from app.modules.organization.models import (
+    Organization,
+    OrganizationLanguage,
+)
 from app.modules.organization.repository import OrganizationRepository
 from app.modules.organization_knowledge.models import (
     OrganizationKnowledgeIndex,
@@ -563,6 +566,16 @@ class OrganizationKnowledgeService:
         country = self.session.get(Country, organization.home_country_code)
         language = self.session.get(Language, organization.primary_language_code)
         industry = self.session.get(Industry, organization.industry_code)
+        additional_language_codes = self.session.exec(
+            select(OrganizationLanguage.language_glottocode)
+            .where(col(OrganizationLanguage.organization_id) == organization.id)
+            .order_by(col(OrganizationLanguage.language_glottocode))
+        ).all()
+        additional_languages = [
+            extra_lang.name if extra_lang else code
+            for code in additional_language_codes
+            if (extra_lang := self.session.get(Language, code)) is not None or code
+        ]
         sources = [
             _source(
                 "organization",
@@ -580,6 +593,7 @@ class OrganizationKnowledgeService:
                     "primary_language": language.name
                     if language
                     else organization.primary_language_code,
+                    "additional_languages": additional_languages,
                 },
             )
         ]

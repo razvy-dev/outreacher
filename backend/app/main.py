@@ -1,4 +1,6 @@
 import logging
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -12,12 +14,15 @@ from app.api.router import api_router
 from app.core.config import settings
 from app.core.exceptions import AppError
 from app.core.schemas import ErrorDetail, ErrorResponse
+from app.infrastructure.mcp import build_mcp_http_app, build_mcp_server
 
 logger = logging.getLogger(__name__)
+mcp_server = build_mcp_server()
+mcp_http_app = build_mcp_http_app(mcp_server)
 
 ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     status_code: {"model": ErrorResponse}
-    for status_code in (400, 401, 403, 404, 409, 413, 422, 500, 502, 503)
+    for status_code in (400, 401, 403, 404, 409, 413, 422, 429, 500, 502, 503)
 }
 
 HTTP_ERROR_CODES = {
@@ -35,11 +40,18 @@ def custom_generate_unique_id(route: APIRoute) -> str:
     return f"{route.tags[0]}-{route.name}"
 
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+    async with mcp_http_app.router.lifespan_context(mcp_http_app):
+        yield
+
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
     generate_unique_id_function=custom_generate_unique_id,
     responses=ERROR_RESPONSES,
+    lifespan=lifespan,
 )
 
 
@@ -113,3 +125,4 @@ app.add_middleware(
 )
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
+app.mount("/mcp", mcp_http_app)
