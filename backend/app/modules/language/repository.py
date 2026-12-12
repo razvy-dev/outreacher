@@ -44,3 +44,10 @@ class LanguageRepository:
             .limit(limit)
         )
         return list(self.session.exec(statement).all()), count
+
+    def get_by_codes(self, codes: list[str]) -> list[Language]:
+        if not codes:
+            return []
+        statement = select(Language).where(col(Language.glottocode).in_(codes))
+        records = {record.glottocode: record for record in self.session.exec(statement)}
+        return [records[code] for code in dict.fromkeys(codes) if code in records]

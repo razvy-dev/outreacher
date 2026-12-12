@@ -44,3 +44,12 @@ class CountryRepository:
             .limit(limit)
         )
         return list(self.session.exec(statement).all()), count
+
+    def get_by_codes(self, codes: list[str]) -> list[Country]:
+        if not codes:
+            return []
+        statement = select(Country).where(col(Country.alpha2_code).in_(codes))
+        records = {
+            record.alpha2_code: record for record in self.session.exec(statement)
+        }
+        return [records[code] for code in dict.fromkeys(codes) if code in records]

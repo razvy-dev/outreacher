@@ -8,12 +8,24 @@ from app.modules.organization.models import Organization
 from app.modules.organization.schemas import (
     OrganizationCreate,
     OrganizationPublic,
+    OrganizationsPublic,
     OrganizationUpdate,
 )
 from app.modules.organization.service import OrganizationService
 
-
 router = APIRouter(prefix="/organizations", tags=["organizations"])
+
+
+@router.get("/", response_model=OrganizationsPublic)
+def list_organizations(
+    session: SessionDep,
+    current_user: CurrentUser,
+) -> OrganizationsPublic:
+    organizations = OrganizationService(session).list_active(current_user)
+    return OrganizationsPublic(
+        data=[OrganizationPublic.model_validate(item) for item in organizations],
+        count=len(organizations),
+    )
 
 
 @router.get("/{organization_id}", response_model=OrganizationPublic)

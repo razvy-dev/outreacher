@@ -72,6 +72,16 @@ export const zBodyBrandsCreateBrand = z.object({
 });
 
 /**
+ * Body_brands-update_brand
+ */
+export const zBodyBrandsUpdateBrand = z.object({
+    brand: z.string(),
+    logo_files: z.array(z.string()).optional().default([]),
+    font_files: z.array(z.string()).optional().default([]),
+    brand_guide_file: z.string().nullish()
+});
+
+/**
  * Body_login-login_access_token
  */
 export const zBodyLoginLoginAccessToken = z.object({
@@ -280,6 +290,15 @@ export const zOrganizationProfilePublic = z.object({
 });
 
 /**
+ * OrganizationProfileUpdate
+ */
+export const zOrganizationProfileUpdate = z.object({
+    description: z.string().max(10000).nullish(),
+    positioning: z.string().max(5000).nullish(),
+    market_ids: z.array(z.uuid()).max(100).nullish()
+});
+
+/**
  * OrganizationPublic
  */
 export const zOrganizationPublic = z.object({
@@ -305,6 +324,14 @@ export const zOrganizationUpdate = z.object({
     industry_code: z.string().min(1).max(10).nullish(),
     home_country_code: z.string().length(2).nullish(),
     primary_language_code: z.string().min(1).max(8).nullish()
+});
+
+/**
+ * OrganizationsPublic
+ */
+export const zOrganizationsPublic = z.object({
+    data: z.array(zOrganizationPublic),
+    count: z.int()
 });
 
 /**
@@ -345,6 +372,7 @@ export const zPurchasingPower = z.enum([
  * ICPCreate
  */
 export const zIcpCreate = z.object({
+    name: z.string().max(120).nullish(),
     age_min: z.int().gte(0).lte(120).nullish(),
     age_max: z.int().gte(0).lte(120).nullish(),
     minors_share: z.number().gte(0).lte(100).nullish(),
@@ -366,6 +394,7 @@ export const zIcpCreate = z.object({
  * ICPPublic
  */
 export const zIcpPublic = z.object({
+    name: z.string().max(120).nullish(),
     age_min: z.int().gte(0).lte(120).nullish(),
     age_max: z.int().gte(0).lte(120).nullish(),
     minors_share: z.number().gte(0).lte(100).nullish(),
@@ -381,7 +410,9 @@ export const zIcpPublic = z.object({
     language_glottocodes: z.array(z.string()).optional(),
     occupation_codes: z.array(z.string()).optional(),
     id: z.uuid(),
-    organization_id: z.uuid()
+    organization_id: z.uuid(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime()
 });
 
 /**
@@ -396,6 +427,7 @@ export const zIcpsPublic = z.object({
  * ICPUpdate
  */
 export const zIcpUpdate = z.object({
+    name: z.string().max(120).nullish(),
     age_min: z.int().gte(0).lte(120).nullish(),
     age_max: z.int().gte(0).lte(120).nullish(),
     minors_share: z.number().gte(0).lte(100).nullish(),
@@ -433,6 +465,7 @@ export const zBrandPublic = z.object({
     visual_style: z.string().nullish(),
     id: z.uuid(),
     logo_asset_ids: z.array(z.uuid()),
+    font_asset_ids: z.array(z.uuid()).optional(),
     brand_guide_asset_id: z.uuid().nullable(),
     assets: z.array(zAssetPublic)
 });
@@ -535,6 +568,26 @@ export const zBrandsCreateBrandBody = zBodyBrandsCreateBrand;
  * Successful Response
  */
 export const zBrandsCreateBrandResponse = zBrandPublic;
+
+export const zBrandsGetOrganizationBrandPath = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zBrandsGetOrganizationBrandResponse = zBrandPublic;
+
+export const zBrandsUpdateBrandBody = zBodyBrandsUpdateBrand;
+
+export const zBrandsUpdateBrandPath = z.object({
+    brand_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zBrandsUpdateBrandResponse = zBrandPublic;
 
 export const zLoginLoginAccessTokenBody = zBodyLoginLoginAccessToken;
 
@@ -683,6 +736,15 @@ export const zCountriesSearchCountriesQuery = z.object({
  */
 export const zCountriesSearchCountriesResponse = zCountriesPublic;
 
+export const zCountriesLookupCountriesQuery = z.object({
+    codes: z.array(z.string()).max(200)
+});
+
+/**
+ * Successful Response
+ */
+export const zCountriesLookupCountriesResponse = zCountriesPublic;
+
 export const zIndustriesReadIndustriesQuery = z.object({
     skip: z.int().gte(0).optional().default(0),
     limit: z.int().gte(1).lte(200).optional().default(100)
@@ -703,6 +765,19 @@ export const zIndustriesSearchIndustriesQuery = z.object({
  * Successful Response
  */
 export const zIndustriesSearchIndustriesResponse = zIndustriesPublic;
+
+export const zIndustriesLookupIndustriesQuery = z.object({
+    codes: z.array(z.string()).max(200)
+});
+
+/**
+ * Successful Response
+ */
+export const zIndustriesLookupIndustriesResponse = zIndustriesPublic;
+
+export const zIcpsListIcpsQuery = z.object({
+    organization_id: z.uuid().nullish()
+});
 
 /**
  * Successful Response
@@ -766,6 +841,15 @@ export const zLanguagesSearchLanguagesQuery = z.object({
  */
 export const zLanguagesSearchLanguagesResponse = zLanguagesPublic;
 
+export const zLanguagesLookupLanguagesQuery = z.object({
+    codes: z.array(z.string()).max(200)
+});
+
+/**
+ * Successful Response
+ */
+export const zLanguagesLookupLanguagesResponse = zLanguagesPublic;
+
 export const zMarketsReadMarketsQuery = z.object({
     skip: z.int().gte(0).optional().default(0),
     limit: z.int().gte(1).lte(200).optional().default(100),
@@ -788,6 +872,27 @@ export const zMarketsSearchMarketsQuery = z.object({
  * Successful Response
  */
 export const zMarketsSearchMarketsResponse = zMarketsPublic;
+
+export const zMarketsLookupMarketsQuery = z.object({
+    ids: z.array(z.uuid()).max(200)
+});
+
+/**
+ * Successful Response
+ */
+export const zMarketsLookupMarketsResponse = zMarketsPublic;
+
+/**
+ * Successful Response
+ */
+export const zOrganizationsListOrganizationsResponse = zOrganizationsPublic;
+
+export const zOrganizationsCreateOrganizationBody = zOrganizationCreate;
+
+/**
+ * Successful Response
+ */
+export const zOrganizationsCreateOrganizationResponse = zOrganizationPublic;
 
 export const zOrganizationsDeleteOrganizationPath = z.object({
     organization_id: z.uuid()
@@ -818,12 +923,25 @@ export const zOrganizationsUpdateOrganizationPath = z.object({
  */
 export const zOrganizationsUpdateOrganizationResponse = zOrganizationPublic;
 
-export const zOrganizationsCreateOrganizationBody = zOrganizationCreate;
+export const zOrganizationProfilesGetOrganizationProfilePath = z.object({
+    organization_id: z.uuid()
+});
 
 /**
  * Successful Response
  */
-export const zOrganizationsCreateOrganizationResponse = zOrganizationPublic;
+export const zOrganizationProfilesGetOrganizationProfileResponse = zOrganizationProfilePublic;
+
+export const zOrganizationProfilesUpdateOrganizationProfileBody = zOrganizationProfileUpdate;
+
+export const zOrganizationProfilesUpdateOrganizationProfilePath = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zOrganizationProfilesUpdateOrganizationProfileResponse = zOrganizationProfilePublic;
 
 export const zOrganizationProfilesCreateOrganizationProfileBody = zOrganizationProfileCreate;
 

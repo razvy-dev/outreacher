@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { Button } from "@/components/buttons/button";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Field } from "@/components/inputs/field";
 import { Textarea } from "@/components/inputs/input";
 import {
   MarketMultiSelect,
   type SelectedMarket,
 } from "@/components/inputs/market-multi-select";
+import { FormActions } from "@/components/setup/organization-form";
 import { FieldError, Section } from "@/components/setup/setup-ui";
 import { ApiError } from "@/lib/api/api-error";
 import type { OrganizationProfileCreate } from "@/lib/api/generated/types.gen";
@@ -31,7 +31,7 @@ const FIELD_IDS: Record<FieldKey, string> = {
 
 const FIELD_ORDER: FieldKey[] = ["description", "positioning", "markets"];
 
-type ProfileFormState = {
+export type ProfileFormState = {
   description: string;
   positioning: string;
   markets: SelectedMarket[];
@@ -82,23 +82,46 @@ function buildPayload(
   };
 }
 
+function serialize(state: ProfileFormState): string {
+  return JSON.stringify([
+    state.description.trim(),
+    state.positioning.trim(),
+    state.markets.map((market) => market.code),
+  ]);
+}
+
 type ProfileFormProps = {
   organizationName: string;
+  initialState?: ProfileFormState;
+  mode?: "create" | "edit";
   isSaving: boolean;
   onSubmit: (payload: OrganizationProfileCreate) => Promise<unknown>;
+  onDirtyChange?: (dirty: boolean) => void;
 };
 
 export function ProfileForm({
   organizationName,
+  initialState = INITIAL_STATE,
+  mode = "create",
   isSaving,
   onSubmit,
+  onDirtyChange,
 }: ProfileFormProps) {
-  const [state, setState] = useState<ProfileFormState>(INITIAL_STATE);
+  const [state, setState] = useState<ProfileFormState>(initialState);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
 
+  const baseline = useMemo(() => serialize(initialState), [initialState]);
+  const isDirty = serialize(state) !== baseline;
+  const isEdit = mode === "edit";
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+
   const update = (key: FieldKey, patch: Partial<ProfileFormState>) => {
     setState((current) => ({ ...current, ...patch }));
+    setFormError(null);
     setErrors((current) => {
       const next = { ...current };
       delete next[key];
@@ -229,12 +252,17 @@ export function ProfileForm({
         </p>
       )}
 
-      <Button
-        type="submit"
-        disabled={isSaving}
-      >
-        {isSaving ? "Saving…" : "Save profile"}
-      </Button>
+      <FormActions
+        isEdit={isEdit}
+        isDirty={isDirty}
+        isSaving={isSaving}
+        submitLabel={isEdit ? "Save changes" : "Save profile"}
+        onDiscard={() => {
+          setState(initialState);
+          setErrors({});
+          setFormError(null);
+        }}
+      />
     </form>
   );
 }

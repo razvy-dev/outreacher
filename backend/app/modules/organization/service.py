@@ -52,6 +52,9 @@ class OrganizationService:
                 "A referenced record changed while the organization was being saved.",
             ) from None
 
+    def list_active(self, current_user: User) -> list[Organization]:
+        return self.repository.list_active_for_user(current_user.id)
+
     def get(self, organization_id: uuid.UUID, current_user: User) -> Organization:
         return self._get_active_for_user(organization_id, current_user)
 

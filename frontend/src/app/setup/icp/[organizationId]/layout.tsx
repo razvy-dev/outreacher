@@ -11,7 +11,7 @@ export default function IcpSetupLayout({ children }: { children: ReactNode }) {
     <SetupShell
       step={4}
       title="Define your ideal customer"
-      description="Describe who you want to reach. Everything is optional: leave out what you don't know yet."
+      description="Describe who you want to reach. Only the name is required, and you can add more than one ICP."
     >
       {children}
     </SetupShell>

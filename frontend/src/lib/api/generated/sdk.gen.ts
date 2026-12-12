@@ -2,7 +2,7 @@
 
 import { type Client, type ClientMeta, formDataBodySerializer, type Options as Options2, type RequestResult, type TDataShape, urlSearchParamsBodySerializer } from './client';
 import { client } from './client.gen';
-import type { AssetsGetAssetData, AssetsGetAssetErrors, AssetsGetAssetResponses, AssetsGetAssetUrlData, AssetsGetAssetUrlErrors, AssetsGetAssetUrlResponses, AssetsUploadAssetData, AssetsUploadAssetErrors, AssetsUploadAssetResponses, BrandsCreateBrandData, BrandsCreateBrandErrors, BrandsCreateBrandResponses, CountriesReadCountriesData, CountriesReadCountriesErrors, CountriesReadCountriesResponses, CountriesSearchCountriesData, CountriesSearchCountriesErrors, CountriesSearchCountriesResponses, IcpsCreateIcpData, IcpsCreateIcpErrors, IcpsCreateIcpResponses, IcpsDeleteIcpData, IcpsDeleteIcpErrors, IcpsDeleteIcpResponses, IcpsGetIcpData, IcpsGetIcpErrors, IcpsGetIcpResponses, IcpsListIcpsData, IcpsListIcpsErrors, IcpsListIcpsResponses, IcpsUpdateIcpData, IcpsUpdateIcpErrors, IcpsUpdateIcpResponses, IndustriesReadIndustriesData, IndustriesReadIndustriesErrors, IndustriesReadIndustriesResponses, IndustriesSearchIndustriesData, IndustriesSearchIndustriesErrors, IndustriesSearchIndustriesResponses, LanguagesReadLanguagesData, LanguagesReadLanguagesErrors, LanguagesReadLanguagesResponses, LanguagesSearchLanguagesData, LanguagesSearchLanguagesErrors, LanguagesSearchLanguagesResponses, LoginLoginAccessTokenData, LoginLoginAccessTokenErrors, LoginLoginAccessTokenResponses, LoginLogoutData, LoginLogoutErrors, LoginLogoutResponses, LoginRecoverPasswordData, LoginRecoverPasswordErrors, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentErrors, LoginRecoverPasswordHtmlContentResponses, LoginRecoverPasswordResponses, LoginResetPasswordData, LoginResetPasswordErrors, LoginResetPasswordResponses, LoginTestTokenData, LoginTestTokenErrors, LoginTestTokenResponses, MarketsReadMarketsData, MarketsReadMarketsErrors, MarketsReadMarketsResponses, MarketsSearchMarketsData, MarketsSearchMarketsErrors, MarketsSearchMarketsResponses, OrganizationProfilesCreateOrganizationProfileData, OrganizationProfilesCreateOrganizationProfileErrors, OrganizationProfilesCreateOrganizationProfileResponses, OrganizationsCreateOrganizationData, OrganizationsCreateOrganizationErrors, OrganizationsCreateOrganizationResponses, OrganizationsDeleteOrganizationData, OrganizationsDeleteOrganizationErrors, OrganizationsDeleteOrganizationResponses, OrganizationsGetOrganizationData, OrganizationsGetOrganizationErrors, OrganizationsGetOrganizationResponses, OrganizationsUpdateOrganizationData, OrganizationsUpdateOrganizationErrors, OrganizationsUpdateOrganizationResponses, UsersCreateUserData, UsersCreateUserErrors, UsersCreateUserResponses, UsersDeleteUserData, UsersDeleteUserErrors, UsersDeleteUserMeData, UsersDeleteUserMeErrors, UsersDeleteUserMeResponses, UsersDeleteUserResponses, UsersReadUserByIdData, UsersReadUserByIdErrors, UsersReadUserByIdResponses, UsersReadUserMeData, UsersReadUserMeErrors, UsersReadUserMeResponses, UsersReadUsersData, UsersReadUsersErrors, UsersReadUsersResponses, UsersRegisterUserData, UsersRegisterUserErrors, UsersRegisterUserResponses, UsersUpdatePasswordMeData, UsersUpdatePasswordMeErrors, UsersUpdatePasswordMeResponses, UsersUpdateUserData, UsersUpdateUserErrors, UsersUpdateUserMeData, UsersUpdateUserMeErrors, UsersUpdateUserMeResponses, UsersUpdateUserResponses, UtilsHealthCheckData, UtilsHealthCheckErrors, UtilsHealthCheckResponses } from './types.gen';
+import type { AssetsGetAssetData, AssetsGetAssetErrors, AssetsGetAssetResponses, AssetsGetAssetUrlData, AssetsGetAssetUrlErrors, AssetsGetAssetUrlResponses, AssetsUploadAssetData, AssetsUploadAssetErrors, AssetsUploadAssetResponses, BrandsCreateBrandData, BrandsCreateBrandErrors, BrandsCreateBrandResponses, BrandsGetOrganizationBrandData, BrandsGetOrganizationBrandErrors, BrandsGetOrganizationBrandResponses, BrandsUpdateBrandData, BrandsUpdateBrandErrors, BrandsUpdateBrandResponses, CountriesLookupCountriesData, CountriesLookupCountriesErrors, CountriesLookupCountriesResponses, CountriesReadCountriesData, CountriesReadCountriesErrors, CountriesReadCountriesResponses, CountriesSearchCountriesData, CountriesSearchCountriesErrors, CountriesSearchCountriesResponses, IcpsCreateIcpData, IcpsCreateIcpErrors, IcpsCreateIcpResponses, IcpsDeleteIcpData, IcpsDeleteIcpErrors, IcpsDeleteIcpResponses, IcpsGetIcpData, IcpsGetIcpErrors, IcpsGetIcpResponses, IcpsListIcpsData, IcpsListIcpsErrors, IcpsListIcpsResponses, IcpsUpdateIcpData, IcpsUpdateIcpErrors, IcpsUpdateIcpResponses, IndustriesLookupIndustriesData, IndustriesLookupIndustriesErrors, IndustriesLookupIndustriesResponses, IndustriesReadIndustriesData, IndustriesReadIndustriesErrors, IndustriesReadIndustriesResponses, IndustriesSearchIndustriesData, IndustriesSearchIndustriesErrors, IndustriesSearchIndustriesResponses, LanguagesLookupLanguagesData, LanguagesLookupLanguagesErrors, LanguagesLookupLanguagesResponses, LanguagesReadLanguagesData, LanguagesReadLanguagesErrors, LanguagesReadLanguagesResponses, LanguagesSearchLanguagesData, LanguagesSearchLanguagesErrors, LanguagesSearchLanguagesResponses, LoginLoginAccessTokenData, LoginLoginAccessTokenErrors, LoginLoginAccessTokenResponses, LoginLogoutData, LoginLogoutErrors, LoginLogoutResponses, LoginRecoverPasswordData, LoginRecoverPasswordErrors, LoginRecoverPasswordHtmlContentData, LoginRecoverPasswordHtmlContentErrors, LoginRecoverPasswordHtmlContentResponses, LoginRecoverPasswordResponses, LoginResetPasswordData, LoginResetPasswordErrors, LoginResetPasswordResponses, LoginTestTokenData, LoginTestTokenErrors, LoginTestTokenResponses, MarketsLookupMarketsData, MarketsLookupMarketsErrors, MarketsLookupMarketsResponses, MarketsReadMarketsData, MarketsReadMarketsErrors, MarketsReadMarketsResponses, MarketsSearchMarketsData, MarketsSearchMarketsErrors, MarketsSearchMarketsResponses, OrganizationProfilesCreateOrganizationProfileData, OrganizationProfilesCreateOrganizationProfileErrors, OrganizationProfilesCreateOrganizationProfileResponses, OrganizationProfilesGetOrganizationProfileData, OrganizationProfilesGetOrganizationProfileErrors, OrganizationProfilesGetOrganizationProfileResponses, OrganizationProfilesUpdateOrganizationProfileData, OrganizationProfilesUpdateOrganizationProfileErrors, OrganizationProfilesUpdateOrganizationProfileResponses, OrganizationsCreateOrganizationData, OrganizationsCreateOrganizationErrors, OrganizationsCreateOrganizationResponses, OrganizationsDeleteOrganizationData, OrganizationsDeleteOrganizationErrors, OrganizationsDeleteOrganizationResponses, OrganizationsGetOrganizationData, OrganizationsGetOrganizationErrors, OrganizationsGetOrganizationResponses, OrganizationsListOrganizationsData, OrganizationsListOrganizationsErrors, OrganizationsListOrganizationsResponses, OrganizationsUpdateOrganizationData, OrganizationsUpdateOrganizationErrors, OrganizationsUpdateOrganizationResponses, UsersCreateUserData, UsersCreateUserErrors, UsersCreateUserResponses, UsersDeleteUserData, UsersDeleteUserErrors, UsersDeleteUserMeData, UsersDeleteUserMeErrors, UsersDeleteUserMeResponses, UsersDeleteUserResponses, UsersReadUserByIdData, UsersReadUserByIdErrors, UsersReadUserByIdResponses, UsersReadUserMeData, UsersReadUserMeErrors, UsersReadUserMeResponses, UsersReadUsersData, UsersReadUsersErrors, UsersReadUsersResponses, UsersRegisterUserData, UsersRegisterUserErrors, UsersRegisterUserResponses, UsersUpdatePasswordMeData, UsersUpdatePasswordMeErrors, UsersUpdatePasswordMeResponses, UsersUpdateUserData, UsersUpdateUserErrors, UsersUpdateUserMeData, UsersUpdateUserMeErrors, UsersUpdateUserMeResponses, UsersUpdateUserResponses, UtilsHealthCheckData, UtilsHealthCheckErrors, UtilsHealthCheckResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -73,6 +73,40 @@ export const brandsCreateBrand = <ThrowOnError extends boolean = false>(options:
             type: 'apiKey'
         }],
     url: '/api/v1/brands/',
+    ...options,
+    headers: {
+        'Content-Type': null,
+        ...options.headers
+    }
+});
+
+/**
+ * Get Organization Brand
+ */
+export const brandsGetOrganizationBrand = <ThrowOnError extends boolean = false>(options: Options<BrandsGetOrganizationBrandData, ThrowOnError>): RequestResult<BrandsGetOrganizationBrandResponses, BrandsGetOrganizationBrandErrors, ThrowOnError> => (options.client ?? client).get<BrandsGetOrganizationBrandResponses, BrandsGetOrganizationBrandErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/brands/organization/{organization_id}',
+    ...options
+});
+
+/**
+ * Update Brand
+ *
+ * Update a brand. `brand` is `BrandUpdate` JSON; files are added, and a
+ * new brand guide replaces the current one.
+ */
+export const brandsUpdateBrand = <ThrowOnError extends boolean = false>(options: Options<BrandsUpdateBrandData, ThrowOnError>): RequestResult<BrandsUpdateBrandResponses, BrandsUpdateBrandErrors, ThrowOnError> => (options.client ?? client).patch<BrandsUpdateBrandResponses, BrandsUpdateBrandErrors, ThrowOnError>({
+    ...formDataBodySerializer,
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/brands/{brand_id}',
     ...options,
     headers: {
         'Content-Type': null,
@@ -302,6 +336,13 @@ export const countriesReadCountries = <ThrowOnError extends boolean = false>(opt
 export const countriesSearchCountries = <ThrowOnError extends boolean = false>(options: Options<CountriesSearchCountriesData, ThrowOnError>): RequestResult<CountriesSearchCountriesResponses, CountriesSearchCountriesErrors, ThrowOnError> => (options.client ?? client).get<CountriesSearchCountriesResponses, CountriesSearchCountriesErrors, ThrowOnError>({ url: '/api/v1/countries/search', ...options });
 
 /**
+ * Lookup Countries
+ *
+ * Countries for the given alpha-2 codes; unknown codes are skipped.
+ */
+export const countriesLookupCountries = <ThrowOnError extends boolean = false>(options: Options<CountriesLookupCountriesData, ThrowOnError>): RequestResult<CountriesLookupCountriesResponses, CountriesLookupCountriesErrors, ThrowOnError> => (options.client ?? client).get<CountriesLookupCountriesResponses, CountriesLookupCountriesErrors, ThrowOnError>({ url: '/api/v1/countries/lookup', ...options });
+
+/**
  * Read Industries
  */
 export const industriesReadIndustries = <ThrowOnError extends boolean = false>(options?: Options<IndustriesReadIndustriesData, ThrowOnError>): RequestResult<IndustriesReadIndustriesResponses, IndustriesReadIndustriesErrors, ThrowOnError> => (options?.client ?? client).get<IndustriesReadIndustriesResponses, IndustriesReadIndustriesErrors, ThrowOnError>({ url: '/api/v1/industries/', ...options });
@@ -310,6 +351,13 @@ export const industriesReadIndustries = <ThrowOnError extends boolean = false>(o
  * Search Industries
  */
 export const industriesSearchIndustries = <ThrowOnError extends boolean = false>(options: Options<IndustriesSearchIndustriesData, ThrowOnError>): RequestResult<IndustriesSearchIndustriesResponses, IndustriesSearchIndustriesErrors, ThrowOnError> => (options.client ?? client).get<IndustriesSearchIndustriesResponses, IndustriesSearchIndustriesErrors, ThrowOnError>({ url: '/api/v1/industries/search', ...options });
+
+/**
+ * Lookup Industries
+ *
+ * Industries for the given codes, in request order; unknown codes are skipped.
+ */
+export const industriesLookupIndustries = <ThrowOnError extends boolean = false>(options: Options<IndustriesLookupIndustriesData, ThrowOnError>): RequestResult<IndustriesLookupIndustriesResponses, IndustriesLookupIndustriesErrors, ThrowOnError> => (options.client ?? client).get<IndustriesLookupIndustriesResponses, IndustriesLookupIndustriesErrors, ThrowOnError>({ url: '/api/v1/industries/lookup', ...options });
 
 /**
  * List Icps
@@ -395,6 +443,13 @@ export const languagesReadLanguages = <ThrowOnError extends boolean = false>(opt
 export const languagesSearchLanguages = <ThrowOnError extends boolean = false>(options: Options<LanguagesSearchLanguagesData, ThrowOnError>): RequestResult<LanguagesSearchLanguagesResponses, LanguagesSearchLanguagesErrors, ThrowOnError> => (options.client ?? client).get<LanguagesSearchLanguagesResponses, LanguagesSearchLanguagesErrors, ThrowOnError>({ url: '/api/v1/languages/search', ...options });
 
 /**
+ * Lookup Languages
+ *
+ * Languages for the given Glottocodes; unknown codes are skipped.
+ */
+export const languagesLookupLanguages = <ThrowOnError extends boolean = false>(options: Options<LanguagesLookupLanguagesData, ThrowOnError>): RequestResult<LanguagesLookupLanguagesResponses, LanguagesLookupLanguagesErrors, ThrowOnError> => (options.client ?? client).get<LanguagesLookupLanguagesResponses, LanguagesLookupLanguagesErrors, ThrowOnError>({ url: '/api/v1/languages/lookup', ...options });
+
+/**
  * Read Markets
  */
 export const marketsReadMarkets = <ThrowOnError extends boolean = false>(options?: Options<MarketsReadMarketsData, ThrowOnError>): RequestResult<MarketsReadMarketsResponses, MarketsReadMarketsErrors, ThrowOnError> => (options?.client ?? client).get<MarketsReadMarketsResponses, MarketsReadMarketsErrors, ThrowOnError>({ url: '/api/v1/markets/', ...options });
@@ -403,6 +458,43 @@ export const marketsReadMarkets = <ThrowOnError extends boolean = false>(options
  * Search Markets
  */
 export const marketsSearchMarkets = <ThrowOnError extends boolean = false>(options: Options<MarketsSearchMarketsData, ThrowOnError>): RequestResult<MarketsSearchMarketsResponses, MarketsSearchMarketsErrors, ThrowOnError> => (options.client ?? client).get<MarketsSearchMarketsResponses, MarketsSearchMarketsErrors, ThrowOnError>({ url: '/api/v1/markets/search', ...options });
+
+/**
+ * Lookup Markets
+ *
+ * Markets for the given ids; unknown ids are skipped.
+ */
+export const marketsLookupMarkets = <ThrowOnError extends boolean = false>(options: Options<MarketsLookupMarketsData, ThrowOnError>): RequestResult<MarketsLookupMarketsResponses, MarketsLookupMarketsErrors, ThrowOnError> => (options.client ?? client).get<MarketsLookupMarketsResponses, MarketsLookupMarketsErrors, ThrowOnError>({ url: '/api/v1/markets/lookup', ...options });
+
+/**
+ * List Organizations
+ */
+export const organizationsListOrganizations = <ThrowOnError extends boolean = false>(options?: Options<OrganizationsListOrganizationsData, ThrowOnError>): RequestResult<OrganizationsListOrganizationsResponses, OrganizationsListOrganizationsErrors, ThrowOnError> => (options?.client ?? client).get<OrganizationsListOrganizationsResponses, OrganizationsListOrganizationsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/organizations/',
+    ...options
+});
+
+/**
+ * Create Organization
+ */
+export const organizationsCreateOrganization = <ThrowOnError extends boolean = false>(options: Options<OrganizationsCreateOrganizationData, ThrowOnError>): RequestResult<OrganizationsCreateOrganizationResponses, OrganizationsCreateOrganizationErrors, ThrowOnError> => (options.client ?? client).post<OrganizationsCreateOrganizationResponses, OrganizationsCreateOrganizationErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/organizations/',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * Delete Organization
@@ -448,15 +540,28 @@ export const organizationsUpdateOrganization = <ThrowOnError extends boolean = f
 });
 
 /**
- * Create Organization
+ * Get Organization Profile
  */
-export const organizationsCreateOrganization = <ThrowOnError extends boolean = false>(options: Options<OrganizationsCreateOrganizationData, ThrowOnError>): RequestResult<OrganizationsCreateOrganizationResponses, OrganizationsCreateOrganizationErrors, ThrowOnError> => (options.client ?? client).post<OrganizationsCreateOrganizationResponses, OrganizationsCreateOrganizationErrors, ThrowOnError>({
+export const organizationProfilesGetOrganizationProfile = <ThrowOnError extends boolean = false>(options: Options<OrganizationProfilesGetOrganizationProfileData, ThrowOnError>): RequestResult<OrganizationProfilesGetOrganizationProfileResponses, OrganizationProfilesGetOrganizationProfileErrors, ThrowOnError> => (options.client ?? client).get<OrganizationProfilesGetOrganizationProfileResponses, OrganizationProfilesGetOrganizationProfileErrors, ThrowOnError>({
     security: [{
             in: 'cookie',
             name: 'outreacher_session',
             type: 'apiKey'
         }],
-    url: '/api/v1/organizations/',
+    url: '/api/v1/organizations/{organization_id}/profile',
+    ...options
+});
+
+/**
+ * Update Organization Profile
+ */
+export const organizationProfilesUpdateOrganizationProfile = <ThrowOnError extends boolean = false>(options: Options<OrganizationProfilesUpdateOrganizationProfileData, ThrowOnError>): RequestResult<OrganizationProfilesUpdateOrganizationProfileResponses, OrganizationProfilesUpdateOrganizationProfileErrors, ThrowOnError> => (options.client ?? client).patch<OrganizationProfilesUpdateOrganizationProfileResponses, OrganizationProfilesUpdateOrganizationProfileErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'outreacher_session',
+            type: 'apiKey'
+        }],
+    url: '/api/v1/organizations/{organization_id}/profile',
     ...options,
     headers: {
         'Content-Type': 'application/json',

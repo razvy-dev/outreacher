@@ -34,3 +34,9 @@ class MarketService:
             raise AppError(
                 422, "invalid_market", "One or more selected markets do not exist."
             )
+
+    def lookup(self, market_ids: list[uuid.UUID]) -> list[Market]:
+        records = {
+            market.id: market for market in self.repository.get_by_ids(market_ids)
+        }
+        return [records[item] for item in dict.fromkeys(market_ids) if item in records]

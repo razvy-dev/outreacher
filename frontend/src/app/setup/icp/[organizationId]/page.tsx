@@ -1,25 +1,38 @@
 "use client";
 
+import { useState } from "react";
 import { useParams } from "next/navigation";
+import { Plus, Users } from "lucide-react";
 import { Button } from "@/components/buttons/button";
 import { IcpForm } from "@/components/setup/icp-form";
 import { LinkButton, Notice } from "@/components/setup/setup-ui";
-import {
-  isOrganizationId,
-  useOrganizationIcp,
-  useSaveIcp,
-  useSetupOrganization,
-} from "@/hooks/use-icp-setup";
+import { StatusBanner } from "@/components/settings/settings-ui";
+import { isOrganizationId, useSetupOrganization } from "@/hooks/use-icp-setup";
+import { useIcpMutations, useOrganizationIcps } from "@/hooks/use-settings";
+import type { IcpPublic } from "@/lib/api/generated/types.gen";
+
+function icpSummary(icp: IcpPublic): string {
+  const min = icp.age_min ?? null;
+  const max = icp.age_max ?? null;
+  if (min !== null && max !== null) return `${min}–${max} years`;
+  if (min !== null) return `${min}+ years`;
+  if (max !== null) return `Up to ${max} years`;
+  return "No age range";
+}
 
 export default function IcpSetupPage() {
   const params = useParams<{ organizationId: string }>();
   const organizationId = params.organizationId;
+  const validId = isOrganizationId(organizationId);
 
   const organization = useSetupOrganization(organizationId);
-  const { query: icpList, icp: existingIcp } = useOrganizationIcp(organizationId);
-  const { saveIcp, isSaving, isSaved } = useSaveIcp();
+  const icps = useOrganizationIcps(validId ? organizationId : "");
+  const { createIcp, isSaving } = useIcpMutations();
+  // `null`: follow the default (form when there are no ICPs yet).
+  const [showForm, setShowForm] = useState<boolean | null>(null);
+  const [lastAdded, setLastAdded] = useState<string | null>(null);
 
-  if (!isOrganizationId(organizationId) || organization.isError) {
+  if (!validId || organization.isError) {
     return (
       <Notice
         tone="danger"
@@ -34,22 +47,7 @@ export default function IcpSetupPage() {
     );
   }
 
-  if (isSaved) {
-    return (
-      <Notice
-        tone="success"
-        title="ICP saved"
-      >
-        <p className="text-sm text-ink-secondary">
-          Your ideal customer profile is stored. That was the last step of the
-          setup, so you can continue to your dashboard.
-        </p>
-        <LinkButton href="/dashboard">Go to dashboard</LinkButton>
-      </Notice>
-    );
-  }
-
-  if (organization.isPending || icpList.isPending) {
+  if (organization.isPending || icps.isPending) {
     return (
       <p
         role="status"
@@ -60,44 +58,122 @@ export default function IcpSetupPage() {
     );
   }
 
-  if (icpList.isError) {
+  if (icps.isError) {
     return (
       <Notice
         tone="danger"
-        title="Unable to load your ICP"
+        title="Unable to load your ICPs"
       >
         <Button
-          onClick={() => void icpList.refetch()}
-          disabled={icpList.isFetching}
+          onClick={() => void icps.refetch()}
+          disabled={icps.isFetching}
         >
-          {icpList.isFetching ? "Retrying…" : "Try again"}
+          {icps.isFetching ? "Retrying…" : "Try again"}
         </Button>
       </Notice>
     );
   }
 
-  if (existingIcp) {
-    return (
-      <Notice
-        tone="success"
-        title="ICP already defined"
-      >
-        <p className="text-sm text-ink-secondary">
-          {organization.data.name} already has an ideal customer profile, so
-          there&apos;s nothing more to do on this step.
-        </p>
-        <LinkButton href="/dashboard">Go to dashboard</LinkButton>
-      </Notice>
-    );
-  }
+  const list = icps.data.data;
+  const formVisible = showForm ?? list.length === 0;
 
   return (
-    <IcpForm
-      organizationName={organization.data.name}
-      isSaving={isSaving}
-      onSubmit={(payload) =>
-        saveIcp({ ...payload, organization_id: organizationId })
-      }
-    />
+    <div className="space-y-6">
+      {lastAdded && !formVisible && (
+        <StatusBanner tone="success">
+          “{lastAdded}” was added. Add another group of customers, or finish
+          the setup.
+        </StatusBanner>
+      )}
+
+      {list.length > 0 && (
+        <section
+          aria-labelledby="icp-list-heading"
+          className="material-glass space-y-3 rounded-2xl border border-border-subtle p-5"
+        >
+          <h2
+            id="icp-list-heading"
+            className="flex items-center gap-2 text-base font-semibold text-ink"
+          >
+            <Users
+              size={18}
+              aria-hidden="true"
+              className="text-brand"
+            />
+            Your ICPs ({list.length})
+          </h2>
+          <ul className="divide-y divide-border-subtle">
+            {list.map((icp) => (
+              <li
+                key={icp.id}
+                className="flex items-center justify-between gap-3 py-2 text-sm"
+              >
+                <span
+                  className={`truncate font-medium ${
+                    icp.name ? "text-ink" : "italic text-ink-muted"
+                  }`}
+                >
+                  {icp.name?.trim() || "Untitled ICP"}
+                </span>
+                <span className="shrink-0 text-ink-muted">
+                  {icpSummary(icp)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-ink-muted">
+            You can edit or delete them later in Settings.
+          </p>
+        </section>
+      )}
+
+      {formVisible ? (
+        <div className="space-y-4">
+          {list.length > 0 && (
+            <h2 className="text-lg font-semibold text-ink">Add another ICP</h2>
+          )}
+          <IcpForm
+            key={list.length}
+            organizationName={organization.data.name}
+            isSaving={isSaving}
+            submitLabel={list.length > 0 ? "Add ICP" : "Save ICP"}
+            onSubmit={async (payload) => {
+              const created = await createIcp({
+                ...payload,
+                organization_id: organizationId,
+              });
+              setLastAdded(created.name?.trim() || "Untitled ICP");
+              setShowForm(false);
+            }}
+          />
+          {list.length > 0 && (
+            <Button
+              variant="ghost"
+              onClick={() => setShowForm(false)}
+              disabled={isSaving}
+            >
+              Cancel
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="secondary"
+            onClick={() => {
+              setLastAdded(null);
+              setShowForm(true);
+            }}
+          >
+            <Plus
+              size={16}
+              aria-hidden="true"
+            />
+            Add another ICP
+          </Button>
+          <LinkButton href="/dashboard">Finish setup</LinkButton>
+        </div>
+      )}
+    </div>
   );
 }

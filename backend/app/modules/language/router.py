@@ -38,3 +38,17 @@ def search_languages(
         count=count,
         attribution="Glottolog 5.4 (CC BY 4.0)",
     )
+
+
+@router.get("/lookup", response_model=LanguagesPublic)
+def lookup_languages(
+    session: SessionDep,
+    codes: Annotated[list[str], Query(max_length=200)],
+) -> LanguagesPublic:
+    """Languages for the given Glottocodes; unknown codes are skipped."""
+    languages = LanguageService(session).lookup(codes)
+    return LanguagesPublic(
+        data=[language_to_public(language) for language in languages],
+        count=len(languages),
+        attribution="Glottolog 5.4 (CC BY 4.0)",
+    )

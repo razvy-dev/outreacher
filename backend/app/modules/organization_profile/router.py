@@ -3,9 +3,11 @@ import uuid
 from fastapi import APIRouter, status
 
 from app.api.deps import CurrentUser, SessionDep
+from app.modules.organization_profile.models import OrganizationProfile
 from app.modules.organization_profile.schemas import (
     OrganizationProfileCreate,
     OrganizationProfilePublic,
+    OrganizationProfileUpdate,
 )
 from app.modules.organization_profile.service import OrganizationProfileService
 
@@ -26,6 +28,43 @@ def create_organization_profile(
     profile, market_ids = OrganizationProfileService(session).create(
         organization_id, data, current_user
     )
+    return _to_public(profile, market_ids)
+
+
+@router.get(
+    "/{organization_id}/profile",
+    response_model=OrganizationProfilePublic,
+)
+def get_organization_profile(
+    organization_id: uuid.UUID,
+    session: SessionDep,
+    current_user: CurrentUser,
+) -> OrganizationProfilePublic:
+    profile, market_ids = OrganizationProfileService(session).get(
+        organization_id, current_user
+    )
+    return _to_public(profile, market_ids)
+
+
+@router.patch(
+    "/{organization_id}/profile",
+    response_model=OrganizationProfilePublic,
+)
+def update_organization_profile(
+    organization_id: uuid.UUID,
+    session: SessionDep,
+    data: OrganizationProfileUpdate,
+    current_user: CurrentUser,
+) -> OrganizationProfilePublic:
+    profile, market_ids = OrganizationProfileService(session).update(
+        organization_id, data, current_user
+    )
+    return _to_public(profile, market_ids)
+
+
+def _to_public(
+    profile: OrganizationProfile, market_ids: list[uuid.UUID]
+) -> OrganizationProfilePublic:
     return OrganizationProfilePublic(
         id=profile.id,
         organization_id=profile.organization_id,

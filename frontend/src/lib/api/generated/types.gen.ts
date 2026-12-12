@@ -118,6 +118,28 @@ export type BodyBrandsCreateBrand = {
 };
 
 /**
+ * Body_brands-update_brand
+ */
+export type BodyBrandsUpdateBrand = {
+    /**
+     * Brand
+     */
+    brand: string;
+    /**
+     * Logo Files
+     */
+    logo_files?: Array<Blob | File>;
+    /**
+     * Font Files
+     */
+    font_files?: Array<Blob | File>;
+    /**
+     * Brand Guide File
+     */
+    brand_guide_file?: Blob | File | null;
+};
+
+/**
  * Body_login-login_access_token
  */
 export type BodyLoginLoginAccessToken = {
@@ -186,6 +208,10 @@ export type BrandPublic = {
      * Logo Asset Ids
      */
     logo_asset_ids: Array<string>;
+    /**
+     * Font Asset Ids
+     */
+    font_asset_ids?: Array<string>;
     /**
      * Brand Guide Asset Id
      */
@@ -296,6 +322,10 @@ export type GroupType = 'friends' | 'couple' | 'family' | 'solo' | 'other' | 'un
  */
 export type IcpCreate = {
     /**
+     * Name
+     */
+    name?: string | null;
+    /**
      * Age Min
      */
     age_min?: number | null;
@@ -358,6 +388,10 @@ export type IcpCreate = {
  */
 export type IcpPublic = {
     /**
+     * Name
+     */
+    name?: string | null;
+    /**
      * Age Min
      */
     age_min?: number | null;
@@ -417,6 +451,14 @@ export type IcpPublic = {
      * Organization Id
      */
     organization_id: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
 };
 
 /**
@@ -437,6 +479,10 @@ export type IcpsPublic = {
  * ICPUpdate
  */
 export type IcpUpdate = {
+    /**
+     * Name
+     */
+    name?: string | null;
     /**
      * Age Min
      */
@@ -759,6 +805,24 @@ export type OrganizationProfilePublic = {
 };
 
 /**
+ * OrganizationProfileUpdate
+ */
+export type OrganizationProfileUpdate = {
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Positioning
+     */
+    positioning?: string | null;
+    /**
+     * Market Ids
+     */
+    market_ids?: Array<string> | null;
+};
+
+/**
  * OrganizationPublic
  */
 export type OrganizationPublic = {
@@ -826,6 +890,20 @@ export type OrganizationUpdate = {
      * Primary Language Code
      */
     primary_language_code?: string | null;
+};
+
+/**
+ * OrganizationsPublic
+ */
+export type OrganizationsPublic = {
+    /**
+     * Data
+     */
+    data: Array<OrganizationPublic>;
+    /**
+     * Count
+     */
+    count: number;
 };
 
 /**
@@ -1195,6 +1273,114 @@ export type BrandsCreateBrandResponses = {
 };
 
 export type BrandsCreateBrandResponse = BrandsCreateBrandResponses[keyof BrandsCreateBrandResponses];
+
+export type BrandsGetOrganizationBrandData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/v1/brands/organization/{organization_id}';
+};
+
+export type BrandsGetOrganizationBrandErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type BrandsGetOrganizationBrandError = BrandsGetOrganizationBrandErrors[keyof BrandsGetOrganizationBrandErrors];
+
+export type BrandsGetOrganizationBrandResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandPublic;
+};
+
+export type BrandsGetOrganizationBrandResponse = BrandsGetOrganizationBrandResponses[keyof BrandsGetOrganizationBrandResponses];
+
+export type BrandsUpdateBrandData = {
+    body: BodyBrandsUpdateBrand;
+    path: {
+        /**
+         * Brand Id
+         */
+        brand_id: string;
+    };
+    query?: never;
+    url: '/api/v1/brands/{brand_id}';
+};
+
+export type BrandsUpdateBrandErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type BrandsUpdateBrandError = BrandsUpdateBrandErrors[keyof BrandsUpdateBrandErrors];
+
+export type BrandsUpdateBrandResponses = {
+    /**
+     * Successful Response
+     */
+    200: BrandPublic;
+};
+
+export type BrandsUpdateBrandResponse = BrandsUpdateBrandResponses[keyof BrandsUpdateBrandResponses];
 
 export type LoginLoginAccessTokenData = {
     body: BodyLoginLoginAccessToken;
@@ -2185,6 +2371,60 @@ export type CountriesSearchCountriesResponses = {
 
 export type CountriesSearchCountriesResponse = CountriesSearchCountriesResponses[keyof CountriesSearchCountriesResponses];
 
+export type CountriesLookupCountriesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Codes
+         */
+        codes: Array<string>;
+    };
+    url: '/api/v1/countries/lookup';
+};
+
+export type CountriesLookupCountriesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type CountriesLookupCountriesError = CountriesLookupCountriesErrors[keyof CountriesLookupCountriesErrors];
+
+export type CountriesLookupCountriesResponses = {
+    /**
+     * Successful Response
+     */
+    200: CountriesPublic;
+};
+
+export type CountriesLookupCountriesResponse = CountriesLookupCountriesResponses[keyof CountriesLookupCountriesResponses];
+
 export type IndustriesReadIndustriesData = {
     body?: never;
     path?: never;
@@ -2305,10 +2545,69 @@ export type IndustriesSearchIndustriesResponses = {
 
 export type IndustriesSearchIndustriesResponse = IndustriesSearchIndustriesResponses[keyof IndustriesSearchIndustriesResponses];
 
+export type IndustriesLookupIndustriesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Codes
+         */
+        codes: Array<string>;
+    };
+    url: '/api/v1/industries/lookup';
+};
+
+export type IndustriesLookupIndustriesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type IndustriesLookupIndustriesError = IndustriesLookupIndustriesErrors[keyof IndustriesLookupIndustriesErrors];
+
+export type IndustriesLookupIndustriesResponses = {
+    /**
+     * Successful Response
+     */
+    200: IndustriesPublic;
+};
+
+export type IndustriesLookupIndustriesResponse = IndustriesLookupIndustriesResponses[keyof IndustriesLookupIndustriesResponses];
+
 export type IcpsListIcpsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Organization Id
+         */
+        organization_id?: string | null;
+    };
     url: '/api/v1/icps/';
 };
 
@@ -2685,6 +2984,60 @@ export type LanguagesSearchLanguagesResponses = {
 
 export type LanguagesSearchLanguagesResponse = LanguagesSearchLanguagesResponses[keyof LanguagesSearchLanguagesResponses];
 
+export type LanguagesLookupLanguagesData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Codes
+         */
+        codes: Array<string>;
+    };
+    url: '/api/v1/languages/lookup';
+};
+
+export type LanguagesLookupLanguagesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type LanguagesLookupLanguagesError = LanguagesLookupLanguagesErrors[keyof LanguagesLookupLanguagesErrors];
+
+export type LanguagesLookupLanguagesResponses = {
+    /**
+     * Successful Response
+     */
+    200: LanguagesPublic;
+};
+
+export type LanguagesLookupLanguagesResponse = LanguagesLookupLanguagesResponses[keyof LanguagesLookupLanguagesResponses];
+
 export type MarketsReadMarketsData = {
     body?: never;
     path?: never;
@@ -2812,6 +3165,158 @@ export type MarketsSearchMarketsResponses = {
 };
 
 export type MarketsSearchMarketsResponse = MarketsSearchMarketsResponses[keyof MarketsSearchMarketsResponses];
+
+export type MarketsLookupMarketsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ids
+         */
+        ids: Array<string>;
+    };
+    url: '/api/v1/markets/lookup';
+};
+
+export type MarketsLookupMarketsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type MarketsLookupMarketsError = MarketsLookupMarketsErrors[keyof MarketsLookupMarketsErrors];
+
+export type MarketsLookupMarketsResponses = {
+    /**
+     * Successful Response
+     */
+    200: MarketsPublic;
+};
+
+export type MarketsLookupMarketsResponse = MarketsLookupMarketsResponses[keyof MarketsLookupMarketsResponses];
+
+export type OrganizationsListOrganizationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/organizations/';
+};
+
+export type OrganizationsListOrganizationsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type OrganizationsListOrganizationsError = OrganizationsListOrganizationsErrors[keyof OrganizationsListOrganizationsErrors];
+
+export type OrganizationsListOrganizationsResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationsPublic;
+};
+
+export type OrganizationsListOrganizationsResponse = OrganizationsListOrganizationsResponses[keyof OrganizationsListOrganizationsResponses];
+
+export type OrganizationsCreateOrganizationData = {
+    body: OrganizationCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/organizations/';
+};
+
+export type OrganizationsCreateOrganizationErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type OrganizationsCreateOrganizationError = OrganizationsCreateOrganizationErrors[keyof OrganizationsCreateOrganizationErrors];
+
+export type OrganizationsCreateOrganizationResponses = {
+    /**
+     * Successful Response
+     */
+    201: OrganizationPublic;
+};
+
+export type OrganizationsCreateOrganizationResponse = OrganizationsCreateOrganizationResponses[keyof OrganizationsCreateOrganizationResponses];
 
 export type OrganizationsDeleteOrganizationData = {
     body?: never;
@@ -2975,14 +3480,19 @@ export type OrganizationsUpdateOrganizationResponses = {
 
 export type OrganizationsUpdateOrganizationResponse = OrganizationsUpdateOrganizationResponses[keyof OrganizationsUpdateOrganizationResponses];
 
-export type OrganizationsCreateOrganizationData = {
-    body: OrganizationCreate;
-    path?: never;
+export type OrganizationProfilesGetOrganizationProfileData = {
+    body?: never;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
     query?: never;
-    url: '/api/v1/organizations/';
+    url: '/api/v1/organizations/{organization_id}/profile';
 };
 
-export type OrganizationsCreateOrganizationErrors = {
+export type OrganizationProfilesGetOrganizationProfileErrors = {
     /**
      * Bad Request
      */
@@ -3013,16 +3523,70 @@ export type OrganizationsCreateOrganizationErrors = {
     500: ErrorResponse;
 };
 
-export type OrganizationsCreateOrganizationError = OrganizationsCreateOrganizationErrors[keyof OrganizationsCreateOrganizationErrors];
+export type OrganizationProfilesGetOrganizationProfileError = OrganizationProfilesGetOrganizationProfileErrors[keyof OrganizationProfilesGetOrganizationProfileErrors];
 
-export type OrganizationsCreateOrganizationResponses = {
+export type OrganizationProfilesGetOrganizationProfileResponses = {
     /**
      * Successful Response
      */
-    201: OrganizationPublic;
+    200: OrganizationProfilePublic;
 };
 
-export type OrganizationsCreateOrganizationResponse = OrganizationsCreateOrganizationResponses[keyof OrganizationsCreateOrganizationResponses];
+export type OrganizationProfilesGetOrganizationProfileResponse = OrganizationProfilesGetOrganizationProfileResponses[keyof OrganizationProfilesGetOrganizationProfileResponses];
+
+export type OrganizationProfilesUpdateOrganizationProfileData = {
+    body: OrganizationProfileUpdate;
+    path: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    query?: never;
+    url: '/api/v1/organizations/{organization_id}/profile';
+};
+
+export type OrganizationProfilesUpdateOrganizationProfileErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+};
+
+export type OrganizationProfilesUpdateOrganizationProfileError = OrganizationProfilesUpdateOrganizationProfileErrors[keyof OrganizationProfilesUpdateOrganizationProfileErrors];
+
+export type OrganizationProfilesUpdateOrganizationProfileResponses = {
+    /**
+     * Successful Response
+     */
+    200: OrganizationProfilePublic;
+};
+
+export type OrganizationProfilesUpdateOrganizationProfileResponse = OrganizationProfilesUpdateOrganizationProfileResponses[keyof OrganizationProfilesUpdateOrganizationProfileResponses];
 
 export type OrganizationProfilesCreateOrganizationProfileData = {
     body: OrganizationProfileCreate;

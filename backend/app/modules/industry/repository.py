@@ -36,3 +36,10 @@ class IndustryRepository:
             .limit(limit)
         )
         return list(self.session.exec(statement).all()), count
+
+    def get_by_codes(self, codes: list[str]) -> list[Industry]:
+        if not codes:
+            return []
+        statement = select(Industry).where(col(Industry.code).in_(codes))
+        records = {record.code: record for record in self.session.exec(statement)}
+        return [records[code] for code in dict.fromkeys(codes) if code in records]
