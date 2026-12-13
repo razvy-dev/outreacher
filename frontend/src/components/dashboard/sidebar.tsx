@@ -1,11 +1,13 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   ChevronDown,
   LayoutDashboard,
+  LoaderCircle,
   Megaphone,
   MessageSquareText,
   Package,
@@ -15,8 +17,12 @@ import {
   // UsersRound,
   type LucideIcon,
 } from "lucide-react";
+import { useCampaignInternationalizationResults } from "@/hooks/use-campaign-internationalization";
 import { useCampaigns } from "@/hooks/use-campaigns";
 import { useProducts } from "@/hooks/use-products";
+import { client } from "@/lib/api/client";
+import { countriesLookupCountriesOptions } from "@/lib/api/generated/@tanstack/react-query.gen";
+import type { CampaignPublic } from "@/lib/api/generated/types.gen";
 
 const itemClass =
   "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand";
@@ -62,6 +68,116 @@ type CampaignsMenuProps = {
   onExpandSidebar: () => void;
 };
 
+type GeneratedCampaignMenuItemProps = {
+  campaign: CampaignPublic;
+  href: string;
+  active: boolean;
+  countryName: (code: string) => string;
+};
+
+/** Sidebar dropdown for a generated or generating campaign and its target countries. */
+function GeneratedCampaignMenuItem({
+  campaign,
+  href,
+  active,
+  countryName,
+}: GeneratedCampaignMenuItemProps) {
+  const [open, setOpen] = useState(active);
+  const results = useCampaignInternationalizationResults(campaign.id);
+  const countryResults = results.data?.data ?? [];
+  const targetCodes = campaign.target_country_codes ?? [];
+  const countryCodes =
+    targetCodes.length > 0
+      ? targetCodes
+      : countryResults.map((item) => item.country_code);
+  const isAnyGenerating = countryResults.some(
+    (item) => item.status === "pending" || item.status === "running",
+  );
+  const listId = `sidebar-campaign-${campaign.id}-countries`;
+
+  return (
+    <li>
+      <div
+        className={`flex min-h-9 w-full items-center gap-1 rounded-lg pr-1 text-sm font-medium transition-colors ${
+          active ? activeClass : idleClass
+        }`}
+      >
+        <Link
+          href={href}
+          title={campaign.name}
+          aria-current={active ? "page" : undefined}
+          className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-lg pl-3 pr-1 focus-visible:outline-2 focus-visible:outline-brand"
+        >
+          <span className="truncate">{campaign.name}</span>
+        </Link>
+        {isAnyGenerating && !open && (
+          <LoaderCircle
+            size={13}
+            aria-label="Generating"
+            className="shrink-0 animate-spin text-brand"
+          />
+        )}
+        <button
+          type="button"
+          aria-label={
+            open
+              ? `Collapse ${campaign.name} countries`
+              : `Expand ${campaign.name} countries`
+          }
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => setOpen((current) => !current)}
+          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-surface-strong/70 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
+        >
+          <ChevronDown
+            aria-hidden="true"
+            size={14}
+            className={`transition-transform ${open ? "rotate-180" : ""}`}
+          />
+        </button>
+      </div>
+      {open && countryCodes.length > 0 && (
+        <ul
+          id={listId}
+          className="ml-3 flex flex-col gap-0.5 border-l border-border-subtle py-0.5 pl-2.5"
+        >
+          {countryCodes.map((code) => {
+            const result = countryResults.find(
+              (item) => item.country_code === code,
+            );
+            const isGenerating =
+              result?.status === "pending" || result?.status === "running";
+            const label = countryName(code);
+            return (
+              <li key={code}>
+                <Link
+                  href={`${href}?country=${encodeURIComponent(code)}`}
+                  title={label}
+                  className="flex min-h-8 w-full items-center gap-2 rounded-lg px-2.5 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-strong/60 hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
+                >
+                  {isGenerating ? (
+                    <LoaderCircle
+                      size={12}
+                      aria-label="Generating"
+                      className="shrink-0 animate-spin text-brand"
+                    />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="size-1.5 shrink-0 rounded-full bg-ink-muted"
+                    />
+                  )}
+                  <span className="min-w-0 flex-1 truncate">{label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </li>
+  );
+}
+
 /** "Campaigns" dropdown listing every saved campaign by name. */
 function CampaignsMenu({
   pathname,
@@ -72,6 +188,25 @@ function CampaignsMenu({
   const [open, setOpen] = useState(inCampaigns);
   const campaigns = useCampaigns();
   const showList = open && expanded;
+  const allCountryCodes = [
+    ...new Set(
+      (campaigns.data ?? []).flatMap(
+        (campaign) => campaign.target_country_codes ?? [],
+      ),
+    ),
+  ];
+  const countryLabels = useQuery({
+    ...countriesLookupCountriesOptions({
+      client,
+      query: { codes: allCountryCodes },
+    }),
+    enabled: allCountryCodes.length > 0,
+    staleTime: Infinity,
+    retry: false,
+  });
+  const countryName = (code: string) =>
+    countryLabels.data?.data.find((item) => item.alpha2_code === code)?.name ??
+    code;
 
   function handleToggle() {
     if (!expanded) {
@@ -150,6 +285,20 @@ function CampaignsMenu({
           {campaigns.data?.map((campaign) => {
             const href = `/dashboard/campaigns/${campaign.id}`;
             const active = pathname === href;
+            const hasTargetCountries =
+              Boolean(campaign.source_campaign_id) ||
+              (campaign.target_country_codes?.length ?? 0) > 0;
+            if (hasTargetCountries) {
+              return (
+                <GeneratedCampaignMenuItem
+                  key={campaign.id}
+                  campaign={campaign}
+                  href={href}
+                  active={active}
+                  countryName={countryName}
+                />
+              );
+            }
             return (
               <li key={campaign.id}>
                 <Link

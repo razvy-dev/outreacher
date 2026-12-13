@@ -2,11 +2,34 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  campaignsCreateCampaignInternationalizationMutation,
   campaignsGetCampaignInternationalizationResultsOptions,
   campaignsGetCampaignInternationalizationResultsQueryKey,
+  campaignsListCampaignsQueryKey,
   campaignsStartCampaignInternationalizationMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
+import type { CampaignInternationalizationCreate } from "@/lib/api/generated/types.gen";
 import { client } from "@/lib/api/client";
+
+export function useCreateCampaignInternationalization() {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    ...campaignsCreateCampaignInternationalizationMutation({ client }),
+    retry: false,
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: campaignsListCampaignsQueryKey({ client }),
+      }),
+  });
+
+  return {
+    createInternationalization: (body: CampaignInternationalizationCreate) =>
+      mutation.mutateAsync({ body }),
+    isCreating: mutation.isPending,
+    error: mutation.error,
+    reset: mutation.reset,
+  };
+}
 
 export function useCampaignInternationalizationResults(campaignId: string) {
   return useQuery({

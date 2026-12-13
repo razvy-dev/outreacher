@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
@@ -40,7 +41,18 @@ export function CampaignInternationalizationResults({
 }: {
   campaignId: string;
 }) {
-  const [selectedCountryCode, setSelectedCountryCode] = useState<string | null>(null);
+  const searchParams = useSearchParams();
+  const requestedCountryCode = searchParams.get("country");
+  const [selectedCountryCode, setSelectedCountryCode] = useState<string | null>(
+    requestedCountryCode,
+  );
+  const [prevRequestedCountry, setPrevRequestedCountry] = useState<string | null>(
+    requestedCountryCode,
+  );
+  if (requestedCountryCode !== prevRequestedCountry) {
+    setPrevRequestedCountry(requestedCountryCode);
+    setSelectedCountryCode(requestedCountryCode);
+  }
   const [generationError, setGenerationError] = useState<string | null>(null);
   const campaign = useCampaign(campaignId);
   const sourceCampaign = useCampaign(campaign.data?.source_campaign_id ?? undefined);

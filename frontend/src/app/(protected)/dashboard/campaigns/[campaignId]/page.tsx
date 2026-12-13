@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import { useParams, useSearchParams } from "next/navigation";
+import { CampaignInternationalizationPanel } from "@/components/campaigns/campaign-internationalization-panel";
 import { CampaignWizard } from "@/components/campaigns/campaign-wizard";
 import { CampaignWorkflowRuns } from "@/components/campaigns/workflow/campaign-workflow-runs";
 import { isCampaignId } from "@/hooks/use-campaigns";
@@ -19,6 +20,9 @@ function EditCampaign() {
         campaignId={params.campaignId}
         initialStep={initialStep}
       />
+      {isCampaignId(params.campaignId) && (
+        <CampaignInternationalizationPanel campaignId={params.campaignId} />
+      )}
       {isCampaignId(params.campaignId) && (
         <CampaignWorkflowRuns campaignId={params.campaignId} />
       )}
