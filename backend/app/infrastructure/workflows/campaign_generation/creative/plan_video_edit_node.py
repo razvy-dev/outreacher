@@ -13,6 +13,7 @@ from app.infrastructure.workflows.campaign_generation.creative.edit_service impo
 from app.infrastructure.workflows.campaign_generation.creative.inputs import (
     artifact_id,
     output,
+    read_campaign_creative_context,
     read_placement,
     read_source_media,
     read_source_text,
@@ -94,6 +95,7 @@ def build_plan_video_edit_graph_node(
                 source_analysis=output(state, "N04").get("source_strategy") or {},
                 placement=placement,
                 target_country=generation_input.target_country_name,
+                campaign_context=read_campaign_creative_context(state),
             )
             generation = await generate_edit(
                 llm,

@@ -37,7 +37,7 @@ def find_asset_by_storage_key(
 def find_asset_by_id(deps: CampaignGraphDeps, asset_id: Any) -> Asset | None:
     try:
         parsed = uuid.UUID(str(asset_id))
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         return None
     return deps.session.exec(
         select(Asset).where(

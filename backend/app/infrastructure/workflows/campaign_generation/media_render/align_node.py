@@ -79,23 +79,41 @@ def build_align_audio_and_captions_graph_node(deps: CampaignGraphDeps) -> GraphN
             )
             fit = None
             vo_ms = n19.get("voiceover_duration_ms")
-            if voiceover is not None and isinstance(vo_ms, int) and vo_ms > 0:
-                fit = fit_voiceover(vo_ms, plan.output_duration_ms)
-                if not fit.fits:
+            if voiceover is not None:
+                if isinstance(vo_ms, int) and vo_ms > 0:
+                    fit = fit_voiceover(vo_ms, plan.output_duration_ms)
+                    if not fit.fits:
+                        extra_issues.append(
+                            AudioAlignmentIssue(
+                                code="voiceover_too_long",
+                                severity="critical",
+                                message=(
+                                    f"Localized voiceover is {vo_ms} ms but the video is "
+                                    f"{plan.output_duration_ms} ms; even "
+                                    f"{VOICEOVER_MAX_TEMPO}x speed-up would cut it. "
+                                    "This is an unresolved localization/timing failure; "
+                                    "shorten the script or revise the edit instead of "
+                                    "falling back to source-language audio."
+                                ),
+                            )
+                        )
+                        voiceover = None
+                        n19 = {**n19, "reason": "voiceover_too_long"}
+                else:
                     extra_issues.append(
                         AudioAlignmentIssue(
-                            code="voiceover_too_long",
-                            severity="warning",
+                            code="voiceover_duration_unresolved",
+                            severity="critical",
                             message=(
-                                f"Voiceover is {vo_ms} ms but the video is "
-                                f"{plan.output_duration_ms} ms; even "
-                                f"{VOICEOVER_MAX_TEMPO}x speed-up would cut it. "
-                                "Shorten the script; source audio is kept instead."
+                                "Localized voiceover duration could not be measured, "
+                                "so fit cannot be verified. This is an unresolved "
+                                "localization/timing failure; re-render or shorten "
+                                "the script instead of falling back to source audio."
                             ),
                         )
                     )
                     voiceover = None
-                    n19 = {**n19, "reason": "voiceover_too_long"}
+                    n19 = {**n19, "reason": "voiceover_duration_unresolved"}
             decisions = decide_scene_audio(
                 edl, voiceover_available=voiceover is not None
             )

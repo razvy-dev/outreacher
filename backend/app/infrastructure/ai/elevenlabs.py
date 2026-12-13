@@ -29,7 +29,7 @@ def _error_status(response: httpx.Response) -> str | None:
     """The `detail.status` code from an ElevenLabs error body, if present (never the message)."""
     try:
         detail: Any = response.json().get("detail")
-    except ValueError, AttributeError:
+    except (ValueError, AttributeError):
         return None
     if isinstance(detail, dict):
         status = detail.get("status")

@@ -109,26 +109,14 @@ def load_prompt(
 
 
 # Per-capability overrides; a prompt change always ships as a new version file.
-# evaluate_draft 1.1: first-party product facts count as evidence.
-# draft_localized_copy / revise_draft_once 1.1: voiceover duration budget and a
-# bounded voiceover-shortening mode.
-# plan_video_edit 1.1: caption reading speed / display time, target output length,
-# covering burned-in source text, and flagging source text that contradicts the
-# approved strategy.
-# draft_localized_copy / revise_draft_once 1.2: voiceover_text only when
-# audio_plan.voiceover_required (direct-address speech), never lyrics.
-# plan_video_edit 1.2: minimal-change localization - the source video is kept
-# whole; the model only localizes the on-screen text items code marked CHANGE
-# (TextLocalizationResponse); no forced change beyond translation, no end card.
-# evaluate_draft / plan_video_edit 1.3: in-place replacements are faithful
-# translations with the same tone (no neutralizing source wording or names).
-# evaluate_draft 1.4: first-party source-copy / approved-offer claims are
-# approved; only what the draft says is judged.
+# Combined versions preserve minimal-change localization and voiceover gating
+# while adding immutable campaign facts, claim qualifiers and visual evidence.
 _PROMPT_VERSIONS: dict[str, str] = {
-    "evaluate_draft": "1.4",
-    "draft_localized_copy": "1.2",
-    "revise_draft_once": "1.2",
-    "plan_video_edit": "1.3",
+    "analyze_source_strategy": "1.1",
+    "evaluate_draft": "1.5",
+    "draft_localized_copy": "1.3",
+    "revise_draft_once": "1.3",
+    "plan_video_edit": "1.4",
 }
 
 

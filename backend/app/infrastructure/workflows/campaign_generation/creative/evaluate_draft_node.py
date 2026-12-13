@@ -11,12 +11,15 @@ from app.infrastructure.workflows.campaign_generation.creative.evaluation_servic
     evaluation_payload,
     run_evaluation,
     video_context,
+    visual_evidence_records,
 )
 from app.infrastructure.workflows.campaign_generation.creative.inputs import (
     latest_copy_payload,
     latest_edit_payload,
     output,
+    read_campaign_creative_context,
     read_placement,
+    read_source_text,
     read_strategy,
 )
 from app.infrastructure.workflows.campaign_generation.creative.llm import (
@@ -89,6 +92,8 @@ def build_evaluate_draft_graph_node(
                     "localized_copy_unavailable", "N14 localized copy is unavailable."
                 )
             generation_input = state["generation_input"]
+            text = read_source_text(state)
+            visual_evidence = visual_evidence_records(text)
             draft_input = build_evaluation_input(
                 objective=generation_input.objective,
                 product_facts=list(generation_input.product_context),
@@ -107,6 +112,8 @@ def build_evaluate_draft_graph_node(
                 source_text=generation_input.original_text,
                 research_payload=output(state, "N10"),
                 source_media={"N02": output(state, "N02"), "N03": output(state, "N03")},
+                campaign_context=read_campaign_creative_context(state),
+                visual_scene_evidence=visual_evidence,
             )
             outcome = await run_evaluation(
                 llm, draft_input=draft_input, video=video_context(edit, preflight)

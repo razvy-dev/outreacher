@@ -80,6 +80,20 @@ def build_analyze_source_strategy_graph_node(
                 warnings.append(
                     "N02 scene analysis unavailable; no scene evidence was cited."
                 )
+            visual_missing = sum(
+                item.status == "missing" for item in text.visual_coverage
+            )
+            visual_low = sum(
+                item.status == "low_confidence" for item in text.visual_coverage
+            )
+            if visual_missing:
+                warnings.append(
+                    f"Visual scene evidence is missing for {visual_missing} source scene(s); those scenes were not described."
+                )
+            if visual_low:
+                warnings.append(
+                    f"Visual scene evidence is low-confidence for {visual_low} source scene(s)."
+                )
             payload: dict[str, Any] = {
                 "status": "ready",
                 "source_strategy": analysis.model_dump(mode="json"),
@@ -89,6 +103,9 @@ def build_analyze_source_strategy_graph_node(
                     "transcript_segments": len(text.speech),
                     "on_screen_text_items": len(text.on_screen),
                     "scenes": len(media.scenes) if media else 0,
+                    "visual_scene_observations": len(text.visual_observations),
+                    "visual_scene_missing": visual_missing,
+                    "visual_scene_low_confidence": visual_low,
                 },
                 "source_language_code": generation_input.source_language_code,
                 "detected_spoken_language": text.detected_language,

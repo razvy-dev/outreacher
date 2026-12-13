@@ -24,7 +24,7 @@ class SourceEvidenceSpan(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     evidence_id: str = Field(min_length=1, max_length=128)
-    source: Literal["copy", "transcript", "on_screen_text", "scene"]
+    source: Literal["copy", "transcript", "on_screen_text", "scene", "visual_scene"]
     quote: str | None = Field(default=None, max_length=2000)
     start_ms: int | None = Field(default=None, ge=0)
     end_ms: int | None = Field(default=None, gt=0)

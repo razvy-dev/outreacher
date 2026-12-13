@@ -1,9 +1,10 @@
-"""N03 graph node: one Gemini multimodal pass -> timestamped speech + on-screen text.
+"""N03 graph node: one Gemini multimodal pass -> speech, OCR and visual evidence.
 
 Alex's ``transcribe_and_ocr()`` is built around separate audio-STT and per-frame
 OCR ports; a single video-understanding call does not fit those ports, so this
 node uses ``GeminiMediaAnalysisService`` and persists Alex's
-``TranscriptOcrResult`` model as the payload core.
+``TranscriptOcrResult`` model as the payload core. Scene observations are an
+additive, observable-only evidence contract; interpretation stays in N04.
 """
 
 from __future__ import annotations
@@ -19,7 +20,9 @@ from app.infrastructure.workflows.campaign_generation.media_analysis.contracts i
     LOW_CONFIDENCE_THRESHOLD,
     OCR_BOX_FORMAT,
     WireTranscriptOcr,
+    indexed_scene_candidates,
     normalize_transcript_ocr,
+    normalize_visual_scene_observations,
 )
 from app.infrastructure.workflows.campaign_generation.media_analysis.gemini_media_service import (
     SERVICE_VERSION as GEMINI_SERVICE_VERSION,
@@ -52,7 +55,7 @@ logger = logging.getLogger(__name__)
 
 NODE_ID = "N03"
 PROMPT_ID = "campaign_generation.transcribe_and_ocr"
-PROMPT_VERSION = "1.1"
+PROMPT_VERSION = "1.2"
 SERVICE_VERSION = f"media_analysis.transcribe_ocr.2+gemini.{GEMINI_SERVICE_VERSION}"
 
 
@@ -102,6 +105,10 @@ def build_transcribe_and_ocr_graph_node(
         try:
             path = await ensure_local_source(deps, short)
             duration_ms = inspection.get("duration_ms") if inspected else None
+            scene_candidates = indexed_scene_candidates(
+                inspection.get("scene_candidates") if inspected else None,
+                duration_ms=duration_ms,
+            )
             context = {
                 "duration_ms": duration_ms,
                 "width": inspection.get("width") if inspected else None,
@@ -115,6 +122,14 @@ def build_transcribe_and_ocr_graph_node(
                     if inspected
                     else []
                 ),
+                "scene_candidates": [
+                    {
+                        "scene_id": str(scene["scene_id"]),
+                        "start_ms": int(scene["start_ms"]),
+                        "end_ms": int(scene["end_ms"]),
+                    }
+                    for scene in scene_candidates[:60]
+                ],
             }
             result = await analyzer.analyze_video(
                 video_path=path,
@@ -125,7 +140,27 @@ def build_transcribe_and_ocr_graph_node(
             normalized = normalize_transcript_ocr(
                 result.output, duration_ms=duration_ms
             )
+            visual = normalize_visual_scene_observations(
+                result.output.visual_scene_observations,
+                scene_candidates=scene_candidates,
+                duration_ms=duration_ms,
+            )
             core = normalized.core
+            visual_warnings: list[str] = []
+            missing_count = sum(item.status == "missing" for item in visual.coverage)
+            low_count = sum(item.status == "low_confidence" for item in visual.coverage)
+            if missing_count:
+                visual_warnings.append(
+                    f"Visual evidence missing for {missing_count} source scene(s)."
+                )
+            if low_count:
+                visual_warnings.append(
+                    f"Visual evidence is low-confidence for {low_count} source scene(s)."
+                )
+            if visual.dropped_items:
+                visual_warnings.append(
+                    f"Dropped {visual.dropped_items} invalid or unmappable visual observation(s)."
+                )
             payload: dict[str, Any] = {
                 "status": "completed",
                 **source,
@@ -139,6 +174,21 @@ def build_transcribe_and_ocr_graph_node(
                 "lyrics_present": normalized.lyrics_present,
                 "ocr_box_format": OCR_BOX_FORMAT,
                 "low_confidence_threshold": LOW_CONFIDENCE_THRESHOLD,
+                "visual_scene_observations": [
+                    item.model_dump(mode="json") for item in visual.observations
+                ],
+                "visual_scene_coverage": [
+                    item.model_dump(mode="json") for item in visual.coverage
+                ],
+                "visual_evidence_summary": {
+                    "scene_count": len(scene_candidates),
+                    "observed": sum(
+                        item.status == "observed" for item in visual.coverage
+                    ),
+                    "low_confidence": low_count,
+                    "missing": missing_count,
+                    "dropped_items": visual.dropped_items,
+                },
                 "provider": result.provider,
                 "model_version": result.model_version,
                 "prompt_id": prompt.prompt_id,
@@ -149,7 +199,7 @@ def build_transcribe_and_ocr_graph_node(
                 attempt,
                 NODE_ID,
                 payload,
-                warnings=list(core.warnings),
+                warnings=[*core.warnings, *visual_warnings],
                 provider=result.provider,
                 model_version=result.model_version,
                 prompt_id=f"{prompt.prompt_id}@v{prompt.version}",

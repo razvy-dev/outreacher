@@ -21,8 +21,11 @@ from app.infrastructure.workflows.campaign_generation.creative.fact_checks impor
 )
 from app.infrastructure.workflows.campaign_generation.creative.inputs import (
     ApprovedStrategy,
+    CampaignCreativeContext,
+    SourceText,
     as_dict,
     as_list,
+    offer_text,
 )
 from app.infrastructure.workflows.campaign_generation.creative.llm import (
     CreativeLLM,
@@ -164,6 +167,27 @@ class LLMDraftEvaluator:
         return self.raw
 
 
+def visual_evidence_records(text: SourceText) -> list[dict[str, Any]]:
+    """Observation details plus explicit coverage rows for missing scenes."""
+    coverage = {item.scene_id: item for item in text.visual_coverage}
+    records: list[dict[str, Any]] = []
+    for observation in text.visual_observations:
+        item = observation.model_dump(mode="json")
+        item["status"] = (
+            coverage[observation.scene_id].status
+            if observation.scene_id in coverage
+            else "observed"
+        )
+        records.append(item)
+    observed = {item.scene_id for item in text.visual_observations}
+    records.extend(
+        item.model_dump(mode="json")
+        for item in text.visual_coverage
+        if item.scene_id not in observed
+    )
+    return records[:120]
+
+
 def build_evaluation_input(
     *,
     objective: str,
@@ -181,6 +205,8 @@ def build_evaluation_input(
     source_text: str | None = None,
     research_payload: dict[str, Any] | None = None,
     source_media: dict[str, Any] | None = None,
+    campaign_context: CampaignCreativeContext | None = None,
+    visual_scene_evidence: list[dict[str, Any]] | None = None,
 ) -> EvaluationDraftInput:
     """Build the N17 input. ``source_text`` (original copy), ``research_payload``
     (N10) and ``source_media`` (``{"N02": ..., "N03": ...}``) only feed the
@@ -206,6 +232,67 @@ def build_evaluation_input(
         status = "verified"
     elif placement_status == "unverified":
         status = "unverified"
+    immutable_offer = campaign_context.offer if campaign_context is not None else None
+    immutable_offer_text = (
+        offer_text(immutable_offer)[:2000]
+        if immutable_offer not in (None, "", [], {})
+        else None
+    )
+    approved_offer = immutable_offer_text or result.approved_offer_cta
+    offer_boundaries: list[str] = []
+    if immutable_offer_text:
+        offer_boundaries.append(immutable_offer_text)
+    elif approved_offer and not approved_offer.casefold().startswith("unknown"):
+        offer_boundaries.append(approved_offer[:2000])
+    visual_ids = [
+        str(item.get("evidence_id"))
+        for item in (visual_scene_evidence or [])
+        if isinstance(item, dict) and item.get("evidence_id")
+    ]
+    copy_evidence = [str(item) for item in copy.get("evidence_ids") or []]
+    evidence_ids = list(
+        dict.fromkeys([*result.evidence_ids, *copy_evidence, *visual_ids])
+    )[:100]
+    voiceover_budget = copy.get("voiceover_budget")
+    budget_ms = None
+    within_budget = None
+    if isinstance(voiceover_budget, dict):
+        budget_ms = voiceover_budget.get("budget_ms")
+        within_budget = voiceover_budget.get("within_budget")
+    approved_claim_ids = (
+        campaign_context.claim_ids if campaign_context is not None else []
+    )
+    copy_draft = as_dict(copy.get("copy"))
+    disclaimer_texts = [
+        str(item)[:500]
+        for item in as_list(
+            copy_draft.get("disclaimer_texts") or copy.get("disclaimer_texts")
+        )
+        if item
+    ][:30]
+    proof_items = list(result.proof)
+    if campaign_context is not None:
+        for item in campaign_context.proof[:30]:
+            if isinstance(item, dict):
+                proof_text = (
+                    item.get("summary")
+                    or item.get("text")
+                    or item.get("statement")
+                    or item.get("id")
+                )
+            else:
+                proof_text = item
+            if proof_text:
+                proof_items.append(str(proof_text)[:500])
+    brand_example_texts: list[str] = []
+    if campaign_context is not None:
+        for item in campaign_context.brand_examples[:50]:
+            if isinstance(item, dict):
+                example_text = item.get("text") or item.get("summary") or item.get("id")
+            else:
+                example_text = item
+            if example_text:
+                brand_example_texts.append(str(example_text)[:1000])
     draft = _FactCheckedDraftInput(
         objective=(objective or "unspecified")[:500],
         audience=result.audience[:2000],
@@ -213,12 +300,37 @@ def build_evaluation_input(
         headline=str(copy.get("headline") or "")[:1000],
         body=str(copy.get("primary_text") or "")[:10000],
         call_to_action=str(copy.get("call_to_action") or "")[:1000],
+        on_screen_hook=str(copy.get("on_screen_hook") or "")[:500],
+        caption_lines=[
+            str(item)[:200] for item in as_list(copy.get("caption_lines")) if item
+        ][:30],
+        disclaimer_texts=disclaimer_texts,
         positioning=result.positioning[:2000],
-        offer=result.approved_offer_cta[:2000],
-        proof=result.proof[:30],
+        offer=approved_offer[:2000],
+        proof=proof_items[:30],
         brand_constraints=result.brand_constraints[:50],
+        brand_examples=brand_example_texts[:50],
         referenced_claim_ids=list(copy.get("claim_refs") or [])[:100],
-        evidence_ids=result.evidence_ids[:100],
+        copy_evidence_ids=copy_evidence[:100],
+        approved_claim_ids=approved_claim_ids[:100],
+        claim_qualifiers=(
+            campaign_context.claim_qualifiers if campaign_context is not None else {}
+        ),
+        offer_boundaries=offer_boundaries[:100],
+        unresolved_claims=result.unresolved_claims[:100],
+        visual_scene_evidence=(visual_scene_evidence or [])[:120],
+        voiceover_text=str(copy.get("voiceover_text") or "")[:4000],
+        voiceover_required=copy.get("voiceover_required") is True,
+        voiceover_estimated_ms=(
+            copy.get("voiceover_estimated_ms")
+            if isinstance(copy.get("voiceover_estimated_ms"), int)
+            else None
+        ),
+        voiceover_budget_ms=budget_ms if isinstance(budget_ms, int) else None,
+        voiceover_within_budget=(
+            within_budget if isinstance(within_budget, bool) else None
+        ),
+        evidence_ids=evidence_ids,
         placement_status=status,
         placement_checks=[c[:500] for c in placement_checks][:50],
         critical_issues=[c[:2000] for c in critical_issues][:100],
@@ -280,6 +392,7 @@ def video_context(edit: dict[str, Any], preflight: dict[str, Any]) -> dict[str, 
             if isinstance(s, dict)
         ],
         "non_translation_changes": edit.get("non_translation_changes"),
+        "warnings": edit.get("warnings") or [],
         "source_text_handling": _source_text_handling(edit),
         "preflight_status": preflight.get("status"),
     }

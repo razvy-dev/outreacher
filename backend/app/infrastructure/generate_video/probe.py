@@ -16,7 +16,7 @@ def _parse_duration_ms(raw: Any) -> int | None:
         return None
     try:
         seconds = float(raw)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         return None
     if seconds < 0:
         return None
@@ -28,7 +28,7 @@ def _parse_int(raw: Any) -> int | None:
         return None
     try:
         return int(raw)
-    except TypeError, ValueError:
+    except (TypeError, ValueError):
         return None
 
 

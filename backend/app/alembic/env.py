@@ -20,6 +20,15 @@ fileConfig(config.config_file_name)
 from sqlmodel import SQLModel  # noqa: E402
 
 from app.core.config import settings  # noqa: E402
+from app.infrastructure.workflows.campaign_generation.models import (  # noqa: E402, F401
+    CampaignWorkflowApproval,
+    CampaignWorkflowArtifact,
+    CampaignWorkflowArtifactEvidence,
+    CampaignWorkflowAttempt,
+    CampaignWorkflowBudgetEntry,
+    CampaignWorkflowOutbox,
+    CampaignWorkflowRun,
+)
 from app.modules.assets.enums import AssetKind, AssetProcessingStatus  # noqa: E402, F401
 from app.modules.assets.models import Asset  # noqa: E402, F401
 from app.modules.brand.enums import SlangLevel  # noqa: E402, F401
@@ -75,17 +84,9 @@ from app.modules.organization_profile.models import (  # noqa: E402, F401
     OrganizationProfileMarket,
 )
 from app.modules.product.models import Product, ProductPriceTier  # noqa: E402, F401
+from app.modules.research.enums import SourceStatus, SourceType  # noqa: E402, F401
 from app.modules.research.models import RawPayload, SourceRecord  # noqa: E402, F401
 from app.modules.short.models import Short  # noqa: E402, F401
-from app.infrastructure.workflows.campaign_generation.models import (  # noqa: E402, F401
-    CampaignWorkflowApproval,
-    CampaignWorkflowArtifact,
-    CampaignWorkflowArtifactEvidence,
-    CampaignWorkflowAttempt,
-    CampaignWorkflowBudgetEntry,
-    CampaignWorkflowOutbox,
-    CampaignWorkflowRun,
-)
 from app.modules.users.models import User  # noqa: E402, F401
 
 target_metadata = SQLModel.metadata

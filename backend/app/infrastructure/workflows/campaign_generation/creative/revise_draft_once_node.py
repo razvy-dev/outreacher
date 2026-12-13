@@ -40,10 +40,12 @@ from app.infrastructure.workflows.campaign_generation.creative.evaluation_servic
     critical_upstream_issues,
     run_evaluation,
     video_context,
+    visual_evidence_records,
 )
 from app.infrastructure.workflows.campaign_generation.creative.inputs import (
     artifact_id,
     output,
+    read_campaign_creative_context,
     read_placement,
     read_source_media,
     read_source_text,
@@ -178,6 +180,7 @@ def build_revise_draft_once_graph_node(
             short = focus_short(state)
             text = read_source_text(state)
             audio = classify_audio(text, language_code)
+            campaign_context = read_campaign_creative_context(state)
             budget = (
                 voiceover_budget_for(state, language_code)
                 if short is not None and audio.voiceover_required
@@ -191,6 +194,10 @@ def build_revise_draft_once_graph_node(
                 source_speech=text.speech,
                 source_on_screen=text.on_screen,
                 audio_plan=audio.report(),
+                source_visual_observations=[
+                    item.model_dump(mode="json") for item in text.visual_observations
+                ],
+                campaign_context=campaign_context,
                 previous_draft={
                     key: copy.get(key)
                     for key in (
@@ -212,6 +219,7 @@ def build_revise_draft_once_graph_node(
                     allowed_evidence_ids=allowed_evidence_ids(
                         state, strategy.result.evidence_ids
                     ),
+                    campaign_context=campaign_context,
                 ),
                 language_name=language_name,
                 extra_context=extra,
@@ -226,6 +234,7 @@ def build_revise_draft_once_graph_node(
                 language_name=language_name,
                 revision=1,
                 previous_copy_artifact_id=copy_id,
+                campaign_context=campaign_context,
             )
             dropped_offer = missing_offer_numbers(
                 strategy.result.approved_offer_cta, revised_copy, copy
@@ -289,6 +298,7 @@ def build_revise_draft_once_graph_node(
                         or {},
                         placement=placement,
                         target_country=generation_input.target_country_name,
+                        campaign_context=campaign_context,
                         revision_issues=issues_to_fix,
                     ),
                 )
@@ -337,6 +347,8 @@ def build_revise_draft_once_graph_node(
                     ),
                     copy_artifact_id=copy_artifact.id,
                     edit_artifact_id=edit_artifact_id or edit_id,
+                    campaign_context=campaign_context,
+                    visual_scene_evidence=visual_evidence_records(text),
                 ),
                 video=video_context(edit_for_eval, {}),
                 prior_issue_codes=[

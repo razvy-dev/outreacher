@@ -26,14 +26,53 @@ def build_source_input(
     media: SourceMedia | None,
     text: SourceText,
 ) -> SourceStrategyInput:
-    scenes = [
-        {
-            "evidence_id": scene.scene_id,
-            "start_ms": scene.source_start_ms,
-            "end_ms": scene.source_end_ms,
+    observations = {item.scene_id: item for item in text.visual_observations}
+    coverage = {item.scene_id: item for item in text.visual_coverage}
+    scenes: list[dict[str, object]] = []
+    for scene in media.scenes if media else []:
+        observation = observations.get(scene.scene_id)
+        scene_coverage = coverage.get(scene.scene_id)
+        status = (
+            scene_coverage.status
+            if scene_coverage is not None
+            else ("observed" if observation is not None else "missing")
+        )
+        visual: dict[str, object] = {
+            "status": status,
+            "evidence_id": (
+                scene_coverage.evidence_id
+                if scene_coverage is not None
+                else observation.evidence_id if observation is not None else None
+            ),
+            "confidence": observation.confidence if observation is not None else None,
+            "missing_reason": (
+                scene_coverage.reason
+                if scene_coverage is not None and scene_coverage.reason
+                else observation.missing_reason if observation is not None else None
+            ),
         }
-        for scene in (media.scenes if media else [])
-    ]
+        if observation is not None:
+            visual.update(
+                {
+                    "observable_actions": list(observation.observable_actions),
+                    "visible_products": [
+                        item.model_dump(mode="json")
+                        for item in observation.visible_products
+                    ],
+                    "demonstrations": list(observation.demonstrations),
+                    "salient_visual_context": list(
+                        observation.salient_visual_context
+                    ),
+                }
+            )
+        scenes.append(
+            {
+                "evidence_id": scene.scene_id,
+                "start_ms": scene.source_start_ms,
+                "end_ms": scene.source_end_ms,
+                "visual": visual,
+            }
+        )
     return SourceStrategyInput(
         original_copy=generation_input.original_text[:20000],
         supplied_objective=(generation_input.objective or "unspecified")[:128],
@@ -52,7 +91,6 @@ def evidence_catalog(source: SourceStrategyInput) -> list[dict[str, Any]]:
     for kind, items in (
         ("transcript", source.transcript),
         ("on_screen_text", source.on_screen_text),
-        ("scene", source.scene_candidates),
     ):
         catalog.extend(
             {
@@ -63,6 +101,27 @@ def evidence_catalog(source: SourceStrategyInput) -> list[dict[str, Any]]:
             }
             for item in items
         )
+    for item in source.scene_candidates:
+        catalog.append(
+            {
+                "evidence_id": item["evidence_id"],
+                "source": "scene",
+                "start_ms": item["start_ms"],
+                "end_ms": item["end_ms"],
+            }
+        )
+        visual = item.get("visual")
+        if isinstance(visual, dict) and visual.get("evidence_id"):
+            catalog.append(
+                {
+                    "evidence_id": visual["evidence_id"],
+                    "source": "visual_scene",
+                    "start_ms": item["start_ms"],
+                    "end_ms": item["end_ms"],
+                    "confidence": visual.get("confidence"),
+                    "status": visual.get("status"),
+                }
+            )
     return catalog
 
 

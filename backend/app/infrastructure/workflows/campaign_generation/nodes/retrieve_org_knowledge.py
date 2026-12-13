@@ -69,7 +69,7 @@ def build_retrieve_org_knowledge_node(
         for item in n01.get("products", []) if isinstance(n01, dict) else []:
             try:
                 product_ids.append(UUID(str(item["product_id"])))
-            except KeyError, TypeError, ValueError:
+            except (KeyError, TypeError, ValueError):
                 continue
         available_calls = min(
             len(_QUESTIONS),

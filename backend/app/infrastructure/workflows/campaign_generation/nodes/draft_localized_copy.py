@@ -15,6 +15,8 @@ class ApprovedCopyContext(BaseModel):
     strategy_hash: str = Field(min_length=64, max_length=64)
     target_language_code: str = Field(min_length=2, max_length=8)
     approved_claim_ids: list[str] = Field(default_factory=list, max_length=100)
+    claim_qualifiers: dict[str, str] = Field(default_factory=dict, max_length=100)
+    offer_boundaries: list[str] = Field(default_factory=list, max_length=100)
     mandatory_disclaimers: list[str] = Field(default_factory=list, max_length=30)
     prohibited_content: list[str] = Field(default_factory=list, max_length=100)
     approved_offer: str = Field(min_length=1, max_length=2000)
@@ -62,6 +64,39 @@ class ValidatedLocalizedCopy(BaseModel):
     status: Literal["valid", "blocked", "review_required"]
 
 
+def meaning_preserved(required: str, copy_text: str) -> bool:
+    """Bounded qualifier/boundary heuristic tolerant of translation.
+
+    Exact source-language substring matching is impossible after localization.
+    Numeric values, URLs and currencies must survive exactly; for the remaining
+    words a modest token overlap is enough for the deterministic gate, while the
+    semantic evaluator still reviews meaning.
+    """
+    import re
+
+    required_text = " ".join(required.split()).casefold()
+    haystack = copy_text.casefold()
+    if not required_text:
+        return True
+    if required_text in haystack:
+        return True
+    numbers = re.findall(r"\d+(?:[.,]\d+)?", required_text)
+    if numbers and not all(number in haystack for number in numbers):
+        return False
+    urls = re.findall(r"(?:https?://)?(?:www\.)?[a-z0-9.-]+\.[a-z]{2,}", required_text)
+    if urls and not all(url.rstrip(".,;!") in haystack for url in urls):
+        return False
+    words = [
+        word
+        for word in re.findall(r"[\w-]+", required_text)
+        if len(word) > 3 and not word.isdigit()
+    ]
+    if not words:
+        return bool(numbers or urls)
+    overlap = sum(1 for word in words if word in haystack) / len(words)
+    return overlap >= 0.34 or bool(numbers and all(n in haystack for n in numbers))
+
+
 class CopyValidationError(ValueError):
     """The provider returned copy that violates an invariant or approved context."""
 
@@ -96,7 +131,33 @@ def validate_localized_copy(
             )
         )
 
-    copy_text = "\n".join((draft.headline, draft.body, draft.call_to_action)).casefold()
+    copy_text = "\n".join(
+        (
+            draft.headline,
+            draft.body,
+            draft.call_to_action,
+            *draft.disclaimer_texts,
+        )
+    ).casefold()
+    for claim_id in draft.approved_claim_ids:
+        qualifier = context.claim_qualifiers.get(claim_id)
+        if qualifier and not meaning_preserved(qualifier, copy_text):
+            issues.append(
+                CopyValidationIssue(
+                    code="claim_qualifier_missing",
+                    severity="critical",
+                    message=f"Approved claim {claim_id} is used without preserving its qualifier.",
+                )
+            )
+    for boundary in context.offer_boundaries:
+        if boundary and not meaning_preserved(boundary, copy_text):
+            issues.append(
+                CopyValidationIssue(
+                    code="offer_boundary_missing",
+                    severity="critical",
+                    message=f"Approved offer boundary is missing or altered: {boundary[:300]}.",
+                )
+            )
     for disclaimer in context.mandatory_disclaimers:
         if disclaimer.casefold() not in copy_text:
             issues.append(

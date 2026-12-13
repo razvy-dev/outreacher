@@ -36,7 +36,7 @@ class AuthService:
                 token, settings.SECRET_KEY, algorithms=[security.ALGORITHM]
             )
             token_data = TokenPayload(**payload)
-        except InvalidTokenError, ValidationError:
+        except (InvalidTokenError, ValidationError):
             raise AppError(
                 401, "invalid_session", "Could not validate credentials"
             ) from None

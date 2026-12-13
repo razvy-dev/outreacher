@@ -63,7 +63,7 @@ async def fetch_rendered_page(url: str) -> PublicPage:
                     await route.abort()  # type: ignore[attr-defined]
                     return
                 await route.continue_()  # type: ignore[attr-defined]
-            except OSError, ValueError:
+            except (OSError, ValueError):
                 await route.abort()  # type: ignore[attr-defined]
 
         await page.route("**/*", guard)
