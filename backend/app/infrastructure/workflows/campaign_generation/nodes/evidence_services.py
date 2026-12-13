@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import re
+import hashlib
 from typing import Literal
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from sqlmodel import Session
@@ -12,7 +13,10 @@ from app.core.config import settings
 from app.core.exceptions import AppError
 from app.infrastructure.ai.messages import ChatConfig, Message, build_client
 from app.infrastructure.ai.prompts.document import PromptDocument
-from app.infrastructure.research import openai_web_search
+from app.infrastructure.research.public_web import (
+    PublicWebError,
+    PublicWebResearchClient,
+)
 from app.infrastructure.workflows.campaign_generation.nodes.evidence_contracts import (
     REQUIRED_RESEARCH_AREAS,
     EvidenceExecutionMetadata,
@@ -29,81 +33,36 @@ from app.infrastructure.workflows.campaign_generation.nodes.evidence_contracts i
     ResearchPlanResult,
     RetrievedSource,
 )
-from app.modules.country.models import Country
 from app.modules.organization.enums import DeletionState
 from app.modules.organization.models import Organization
 from app.modules.organization_knowledge.schemas import OrganizationKnowledgeQuestion
 from app.modules.organization_knowledge.service import OrganizationKnowledgeService
-from app.modules.research.enums import SourceStatus
 from app.modules.research.service import ResearchService
 from app.modules.users.models import User
 
-_WIKIPEDIA_UNSUITABLE_AREAS: frozenset[ResearchArea] = frozenset(
-    {"competitors", "creative_conventions", "platform_policy"}
+_AD_LIBRARY_HOSTS = frozenset({"facebook.com", "www.facebook.com", "ads.tiktok.com"})
+_REVIEW_HOSTS = frozenset(
+    {"trustpilot.com", "www.trustpilot.com", "reddit.com", "www.reddit.com"}
 )
-# Web search can cite public pages for these areas. It cannot see paid ad
-# creatives, so creative_conventions is never researched here, and platform
-# policy belongs to N11's official placement dataset.
-_WEB_SEARCH_AREAS: tuple[ResearchArea, ...] = (
-    "offer_fit",
-    "competitors",
-    "audience",
-    "consumer_psychology",
-    "interests",
+_PLATFORM_POLICY_HOSTS = frozenset(
+    {
+        "help.instagram.com",
+        "transparency.meta.com",
+        "www.facebook.com",
+        "ads.tiktok.com",
+        "support.tiktok.com",
+    }
 )
-# Price/market facts must be dated in the current year to count.
-_WEB_RECENCY_AREAS: frozenset[ResearchArea] = frozenset({"offer_fit", "competitors"})
-_STOPWORDS = frozenset(
-    "about after among and are audience best for from how into market most "
-    "near over price prices the their this ticket tickets what when where which "
-    "who with year young adults people popular local consumer consumers".split()
-)
-
-
-def _category_terms(queries: list[str], excluded: set[str]) -> tuple[str, ...]:
-    """Terms shared by at least two planned queries: the product category."""
-    counts: dict[str, int] = {}
-    for query in queries:
-        seen = {
-            token
-            for token in re.findall(r"[a-z][a-z\-]{3,}", query.lower())
-            if token not in _STOPWORDS
-            and not any(token[:5] == item[:5] for item in excluded)
-        }
-        for token in seen:
-            counts[token] = counts.get(token, 0) + 1
-    ranked = sorted(
-        (token for token, count in counts.items() if count >= 2),
-        key=lambda token: (-counts[token], token),
-    )
-    return tuple(ranked[:6])
 
 
 class CampaignEvidenceServiceAdapter:
     """Adapts organization RAG, the configured LLM, and permitted Wikipedia research."""
 
-    def __init__(
-        self,
-        session: Session,
-        *,
-        web_search: openai_web_search.OpenAIWebSearchClient | None = None,
-        enable_web_search: bool = True,
-    ) -> None:
+    def __init__(self, session: Session) -> None:
         self.session = session
         self.knowledge = OrganizationKnowledgeService(session)
         self.research = ResearchService(session)
-        self._web_search = web_search
-        self._enable_web_search = enable_web_search
-
-    def _web_client(self) -> openai_web_search.OpenAIWebSearchClient | None:
-        if not self._enable_web_search:
-            return None
-        if self._web_search is None:
-            try:
-                self._web_search = openai_web_search.OpenAIWebSearchClient()
-            except AppError:
-                return None
-        return self._web_search
+        self.public_web = PublicWebResearchClient()
 
     def _active_owner(self, organization_id: UUID) -> tuple[Organization, User]:
         organization = self.session.get(Organization, organization_id)
@@ -161,6 +120,10 @@ class CampaignEvidenceServiceAdapter:
                             score=max(0.0, min(1.0, citation.score)),
                         )
                         for citation in result.citations[: requested.top_k]
+                        if not request.selected_product_ids
+                        or citation.source_kind != "product"
+                        or citation.source_id
+                        in {str(value) for value in request.selected_product_ids}
                     ],
                 )
             )
@@ -246,8 +209,9 @@ class CampaignEvidenceServiceAdapter:
     async def research_market_evidence(
         self, request: MarketResearchInput
     ) -> MarketEvidenceResult:
-        _organization, owner = self._active_owner(request.organization_id)
+        _organization, _owner = self._active_owner(request.organization_id)
         warnings: list[str] = []
+        evidence_gaps: list[str] = []
         if request.target_language_code is None:
             return MarketEvidenceResult(
                 areas=[
@@ -258,9 +222,12 @@ class CampaignEvidenceServiceAdapter:
                     )
                     for area in REQUIRED_RESEARCH_AREAS
                 ],
-                warnings=warnings,
+                warnings=[
+                    "Target language is unset; target-language research was skipped."
+                ],
+                evidence_gaps=["language_selection_missing"],
                 metadata=EvidenceExecutionMetadata(
-                    service_version="wikipedia-research-v1", provider="wikipedia"
+                    service_version="commercial-research-v1", provider="public_web"
                 ),
             )
 
@@ -272,264 +239,168 @@ class CampaignEvidenceServiceAdapter:
         unavailable_areas: set[ResearchArea] = set()
         query_count = 0
         fetch_count = 0
-        plan_queries: list[tuple[ResearchArea, str]] = [
+        plan_queries = [
             (item.area, item.query)
             for item in request.plan.required_areas
             if item.query is not None
-        ]
-        plan_queries.extend(
-            (item.area, item.query) for item in request.plan.gap_followups
-        )
-        web_input_tokens = 0
-        web_output_tokens = 0
-        web_calls = 0
-        web_model: str | None = None
-        web_client = self._web_client()
-        web_areas: set[ResearchArea] = set()
-        if web_client is None:
-            warnings.append(
-                "Web-search research provider is not configured; only Wikipedia was used."
-            )
-        else:
-            country = self.session.get(Country, request.target_country_code)
-            country_name = country.name if country else request.target_country_code
-            excluded = set(re.findall(r"[a-z][a-z\-]{3,}", country_name.lower()))
-            terms = _category_terms([query for _, query in plan_queries], excluded)
-            area_query = {
-                item.area: item.query
-                for item in request.plan.required_areas
-                if item.query is not None
-            }
-            budget = min(request.remaining_queries, openai_web_search.MAX_CALLS_PER_RUN)
-            web_plan = [
-                (
-                    area,
-                    openai_web_search.WebSearchRequest(
-                        area=area,
-                        query=area_query[area],
-                        country_code=request.target_country_code,
-                        country_name=country_name,
-                        language_code=request.target_language_code,
-                        category_terms=terms,
-                        require_current_year=area in _WEB_RECENCY_AREAS,
-                    ),
-                )
-                for area in _WEB_SEARCH_AREAS
-                if area in area_query
-            ][:budget]
-            outcomes = await web_client.search_many([item for _, item in web_plan])
-            for (area, web_request), outcome in zip(web_plan, outcomes, strict=False):
-                query_count += 1
-                web_calls += 1
-                web_areas.add(area)
-                if isinstance(outcome, AppError):
-                    unavailable_areas.add(area)
-                    failures.append(
-                        ResearchAccessFailure(
-                            area=area,
-                            query=web_request.query,
-                            code=outcome.code,
-                            message="The web-search research provider failed.",
-                        )
-                    )
-                    continue
-                web_model = outcome.model
-                web_input_tokens += outcome.input_tokens
-                web_output_tokens += outcome.output_tokens
-                if outcome.dropped:
-                    warnings.append(
-                        f"Web search ({area}) dropped citations: "
-                        + ", ".join(
-                            f"{reason}={count}"
-                            for reason, count in sorted(outcome.dropped.items())
-                        )
-                    )
-                room = request.remaining_fetches - len(sources_by_id)
-                if room <= 0:
-                    break
-                trimmed = openai_web_search.WebSearchResult(
-                    **{**outcome.__dict__, "citations": outcome.citations[:room]}
-                )
-                records = self.research.record_web_citations(
-                    current_user=owner,
-                    organization_id=request.organization_id,
-                    result=trimmed,
-                )
-                for record, citation in zip(records, trimmed.citations, strict=True):
-                    area_ids[area].append(record.id)
-                    if record.id in sources_by_id:
-                        continue
-                    sources_by_id[record.id] = RetrievedSource(
-                        source_record_id=record.id,
-                        area=area,
-                        url=record.url,
-                        title=record.title,
-                        publisher=record.publisher,
-                        language_tag=record.language_tag,
-                        country_code=request.target_country_code,
-                        published_at=None,
-                        retrieved_at=outcome.retrieved_at.isoformat(),
-                        content_hash=citation.content_hash,
-                        status="fetched",
-                        excerpt=citation.excerpt,
-                        dedupe_key=citation.content_hash,
-                    )
-        # Persisted web citations count against the run's fetch budget.
-        fetch_count = len(sources_by_id)
-        wiki_budget = request.remaining_queries - query_count
-        wiki_queries = [
-            (area, query)
-            for area, query in plan_queries
-            if area not in _WIKIPEDIA_UNSUITABLE_AREAS
-            and not (
-                area in web_areas
-                and any(
-                    item.area == area and item.query == query
-                    for item in request.plan.required_areas
-                )
-            )
-        ]
-        for area, query in wiki_queries[: max(wiki_budget, 0)]:
+        ] + [(item.area, item.query) for item in request.plan.gap_followups]
+        if len(plan_queries) > request.remaining_queries:
+            plan_queries = plan_queries[: request.remaining_queries]
+            warnings.append("Research was truncated to the remaining query budget.")
+        seen_urls: set[str] = set()
+        seen_hashes: set[str] = set()
+        for area, query in plan_queries:
             if fetch_count >= request.remaining_fetches:
                 break
             query_count += 1
             try:
-                found = await self.research.search_wikipedia(
-                    current_user=owner,
-                    organization_id=request.organization_id,
-                    query=query,
-                    language_tag=request.target_language_code,
-                    limit=min(3, request.remaining_fetches - fetch_count),
+                candidate_urls = await self.public_web.discover(
+                    query,
+                    request.target_language_code,
+                    limit=min(2, request.remaining_fetches - fetch_count),
                 )
-            except AppError as exc:
-                if exc.code in {"organization_not_found", "organization_not_active"}:
-                    raise
+            except PublicWebError as exc:
                 unavailable_areas.add(area)
                 failures.append(
                     ResearchAccessFailure(
                         area=area,
-                        query=query,
-                        code=exc.code,
-                        message="The configured research source could not be reached.",
+                        query=query[:500],
+                        code=str(exc)[:64],
+                        message="Public source discovery was unavailable or blocked.",
                     )
                 )
+                evidence_gaps.append(f"{area}_research_unavailable:{str(exc)[:48]}")
                 continue
-            for found_source in found.data:
-                if (
-                    found_source.status != SourceStatus.FETCHED
-                    and fetch_count >= request.remaining_fetches
-                ):
+            for candidate_url in candidate_urls:
+                if fetch_count >= request.remaining_fetches:
                     break
-                if found_source.id in sources_by_id:
-                    area_ids[area].append(found_source.id)
+                if candidate_url in seen_urls:
                     continue
+                seen_urls.add(candidate_url)
                 try:
-                    if found_source.status == SourceStatus.FETCHED:
-                        fetched = self.research.get_source(
-                            current_user=owner,
-                            organization_id=request.organization_id,
-                            source_id=found_source.id,
-                        )
-                    else:
-                        fetch_count += 1
-                        fetched = await self.research.fetch_source(
-                            current_user=owner,
-                            organization_id=request.organization_id,
-                            source_id=found_source.id,
-                        )
-                except AppError as exc:
-                    if exc.code in {
-                        "organization_not_found",
-                        "organization_not_active",
-                    }:
-                        raise
+                    page = self.research.get_fresh_public_page(
+                        organization=_organization,
+                        url=candidate_url,
+                        country_code=request.target_country_code,
+                        ttl_hours=settings.CAMPAIGN_RESEARCH_SOURCE_TTL_HOURS,
+                    )
+                    if page is None:
+                        page = await self.public_web.fetch(candidate_url)
+                except PublicWebError as exc:
                     unavailable_areas.add(area)
                     failures.append(
                         ResearchAccessFailure(
                             area=area,
-                            query=query,
-                            source_record_id=found_source.id,
-                            code=exc.code,
-                            message="The discovered source could not be fetched.",
+                            query=query[:500],
+                            code=str(exc)[:64],
+                            message="The public source could not be fetched or extracted.",
                         )
                     )
-                    sources_by_id[found_source.id] = RetrievedSource(
-                        source_record_id=found_source.id,
-                        area=area,
-                        url=found_source.url,
-                        title=found_source.title,
-                        publisher=found_source.publisher,
-                        language_tag=found_source.language_tag,
-                        country_code=found_source.country_code,
-                        published_at=(
-                            found_source.published_at.isoformat()
-                            if found_source.published_at is not None
-                            else None
-                        ),
-                        status="unavailable",
-                        dedupe_key=str(found_source.id),
-                    )
-                    area_ids[area].append(found_source.id)
+                    evidence_gaps.append(f"{area}_source_unavailable:{str(exc)[:48]}")
                     continue
-                latest = fetched.latest_payload
-                source = RetrievedSource(
-                    source_record_id=fetched.id,
-                    area=area,
-                    url=fetched.url,
-                    title=fetched.title,
-                    publisher=fetched.publisher,
-                    language_tag=fetched.language_tag,
-                    country_code=fetched.country_code,
-                    published_at=(
-                        fetched.published_at.isoformat()
-                        if fetched.published_at is not None
-                        else None
-                    ),
-                    retrieved_at=(
-                        fetched.retrieved_at.isoformat()
-                        if fetched.retrieved_at is not None
-                        else None
-                    ),
-                    content_hash=fetched.content_hash,
-                    status="fetched"
-                    if fetched.status == SourceStatus.FETCHED
-                    else "unavailable",
-                    excerpt=latest.excerpt if latest else None,
-                    dedupe_key=fetched.content_hash or str(fetched.id),
+                host = (urlsplit(page.url).hostname or "").lower()
+                path = urlsplit(page.url).path.lower()
+                if area == "platform_policy" and host not in _PLATFORM_POLICY_HOSTS:
+                    evidence_gaps.append("platform_policy_source_not_official")
+                    continue
+                query_values = dict(
+                    item.split("=", 1)
+                    for item in urlsplit(page.url).query.split("&")
+                    if "=" in item
                 )
-                sources_by_id[fetched.id] = source
-                area_ids[area].append(fetched.id)
+                is_ad_library = (
+                    host in _AD_LIBRARY_HOSTS
+                    and "/ads/library" in path
+                    and bool(query_values.get("id"))
+                )
+                is_review_source = host in _REVIEW_HOSTS or "review" in path
+                role: Literal[
+                    "general",
+                    "competitor_creative",
+                    "customer_review",
+                    "product_documentation",
+                    "audience_research",
+                ] = (
+                    "competitor_creative"
+                    if area in {"competitors", "creative_conventions"} and is_ad_library
+                    else "customer_review"
+                    if area == "consumer_psychology" and is_review_source
+                    else "audience_research"
+                    if area in {"audience", "interests", "consumer_psychology"}
+                    else "general"
+                )
+                verified = is_ad_library
+                paid_organic: Literal["paid", "organic", "unknown"] = (
+                    "paid" if is_ad_library else "unknown"
+                )
+                try:
+                    source_record = self.research.persist_public_page(
+                        organization=_organization,
+                        page=page,
+                        category=area,
+                        country_code=request.target_country_code,
+                        source_role=role,
+                        paid_organic=paid_organic,
+                        publisher_verified=verified,
+                        request_metadata={
+                            "query_sha256": hashlib.sha256(query.encode()).hexdigest()
+                        },
+                        ttl_hours=settings.CAMPAIGN_RESEARCH_SOURCE_TTL_HOURS,
+                    )
+                except Exception:
+                    self.session.rollback()
+                    raise
+                digest = source_record.content_hash or ""
+                if not digest or digest in seen_hashes:
+                    continue
+                seen_hashes.add(digest)
+                source = RetrievedSource(
+                    source_record_id=source_record.id,
+                    evidence_role=role,
+                    paid_organic=paid_organic,
+                    publisher_verified=verified,
+                    source_type="public_web",
+                    area=area,
+                    url=source_record.url,
+                    title=source_record.title,
+                    publisher=source_record.publisher,
+                    language_tag=source_record.language_tag,
+                    country_code=None,
+                    research_target_country_code=request.target_country_code,
+                    published_at=(
+                        source_record.published_at.isoformat()
+                        if source_record.published_at
+                        else None
+                    ),
+                    retrieved_at=source_record.retrieved_at.isoformat()
+                    if source_record.retrieved_at
+                    else None,
+                    content_hash=digest,
+                    status="fetched",
+                    excerpt=page.excerpt[:4000],
+                    dedupe_key=digest,
+                )
+                sources_by_id[source_record.id] = source
+                area_ids[area].append(source_record.id)
+                fetch_count += 1
+                if role == "competitor_creative":
+                    evidence_gaps = [
+                        gap
+                        for gap in evidence_gaps
+                        if gap != "competitor_creative_examples_fewer_than_two_verified"
+                    ]
 
         area_results: list[MarketResearchAreaResult] = []
         for area in REQUIRED_RESEARCH_AREAS:
-            status: Literal["available", "unknown", "unavailable"]
             ids = list(dict.fromkeys(area_ids[area]))
             fetched_ids = [
                 source_id
                 for source_id in ids
                 if sources_by_id[source_id].status == "fetched"
             ]
-            web_ids = [
-                source_id
-                for source_id in fetched_ids
-                if sources_by_id[source_id].country_code == request.target_country_code
-            ]
-            if web_ids:
-                status = "available"
-                reason = (
-                    "Cited, country-scoped web sources were retrieved and persisted."
-                )
-            elif area == "creative_conventions":
-                status = "unknown"
-                reason = "Web search cannot see paid ad creatives; no accessible creative was cited, so creative conventions are unknown."
-            elif area in _WIKIPEDIA_UNSUITABLE_AREAS and area not in web_areas:
-                status = "unknown"
-                reason = "No permitted provider covers this area; official placement policy is verified by N11."
-            elif fetched_ids:
-                # Wikipedia source records are language-scoped and deliberately
-                # carry no country_code. They are context, not country measures.
-                status = "unknown"
-                reason = "Retrieved Wikipedia pages are language proxies with no country scope; they are not target-country measurements."
+            if fetched_ids:
+                status: Literal["available", "unknown", "unavailable"] = "available"
+                reason = "Public sources were retrieved for this area; source and target-country applicability must be checked against the cited record."
             elif area in unavailable_areas:
                 status = "unavailable"
                 reason = "The configured source was unavailable for this research area."
@@ -549,31 +420,31 @@ class CampaignEvidenceServiceAdapter:
                     reason=reason,
                 )
             )
-        if not query_count:
-            warnings.append("No research requests were made.")
+        if (
+            len(
+                [
+                    src
+                    for src in sources_by_id.values()
+                    if src.evidence_role == "competitor_creative"
+                    and src.publisher_verified
+                ]
+            )
+            < 2
+        ):
+            evidence_gaps.append("competitor_creative_examples_fewer_than_two_verified")
         if fetch_count >= request.remaining_fetches:
             warnings.append("Research stopped at the remaining fetch budget.")
         return MarketEvidenceResult(
             areas=area_results,
             sources=list(sources_by_id.values()),
+            evidence_gaps=evidence_gaps,
             access_failures=failures,
             warnings=warnings,
             metadata=EvidenceExecutionMetadata(
-                service_version=(
-                    f"{openai_web_search.ADAPTER_VERSION}+wikipedia-research-v1"
-                    if web_calls
-                    else "wikipedia-research-v1"
-                ),
-                provider="openai+wikipedia" if web_calls else "wikipedia",
-                model_version=(
-                    f"{web_model or settings.AI_MODEL}+wikipedia-rest-v1"
-                    if web_calls
-                    else "wikipedia-rest-v1"
-                ),
-                input_tokens=web_input_tokens,
-                output_tokens=web_output_tokens,
+                service_version="commercial-research-v2",
+                provider="public_web",
+                model_version="duckduckgo-html+public-web-v1",
                 queries=query_count,
                 fetches=fetch_count,
-                model_calls=web_calls,
             ),
         )

@@ -34,7 +34,7 @@ REQUIRED_RESEARCH_AREAS: tuple[ResearchArea, ...] = (
     "platform_policy",
 )
 N06_PROMPT_ID = "campaign_generation.plan_research"
-N06_PROMPT_VERSION = "1.0"
+N06_PROMPT_VERSION = "1.1"
 MAX_RESEARCH_QUERIES = 20
 MAX_RESEARCH_FETCHES = 40
 
@@ -67,6 +67,7 @@ class KnowledgeRetrievalInput(BaseModel):
     target_country_code: str = Field(pattern=r"^[A-Z]{2}$")
     questions: list[KnowledgeQuestion] = Field(min_length=1, max_length=5)
     remaining_model_calls: int = Field(default=0, ge=0)
+    selected_product_ids: list[UUID] = Field(default_factory=list, max_length=20)
 
 
 class KnowledgeCitation(BaseModel):
@@ -220,12 +221,25 @@ class RetrievedSource(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     source_record_id: UUID
+    evidence_role: Literal[
+        "general",
+        "competitor_creative",
+        "customer_review",
+        "product_documentation",
+        "audience_research",
+    ] = "general"
+    paid_organic: Literal["paid", "organic", "unknown"] = "unknown"
+    publisher_verified: bool = False
+    source_type: Literal["wikipedia", "public_web", "user_supplied"] = "public_web"
     area: ResearchArea
     url: str = Field(min_length=1, max_length=2048)
     title: str = Field(min_length=1, max_length=512)
     publisher: str = Field(min_length=1, max_length=255)
     language_tag: str = Field(min_length=2, max_length=8)
     country_code: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
+    research_target_country_code: str | None = Field(
+        default=None, pattern=r"^[A-Z]{2}$"
+    )
     published_at: str | None = Field(default=None, max_length=64)
     retrieved_at: str | None = Field(default=None, max_length=64)
     content_hash: str | None = Field(default=None, min_length=64, max_length=128)
@@ -280,6 +294,7 @@ class MarketResearchAreaResult(BaseModel):
 class MarketEvidenceResult(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    evidence_gaps: list[str] = Field(default_factory=list, max_length=40)
     areas: list[MarketResearchAreaResult] = Field(min_length=7, max_length=7)
     sources: list[RetrievedSource] = Field(default_factory=list, max_length=40)
     access_failures: list[ResearchAccessFailure] = Field(

@@ -302,26 +302,31 @@ async def _run(args: argparse.Namespace) -> None:
 
         session = Session(engine)
         try:
-            generation_input = _load_generation_input(
+            live_generation_input = _load_generation_input(
                 session, UUID(args.campaign_id), args.target_country_code
             )
-            if generation_input is None:
+            if live_generation_input is None:
                 raise SystemExit(
                     "No campaign generation input exists for that campaign and country."
                 )
-            if generation_input.organization_id != UUID(
+            if live_generation_input.organization_id != UUID(
                 args.organization_id
-            ) or generation_input.generation_id != UUID(args.generation_id):
+            ) or live_generation_input.generation_id != UUID(args.generation_id):
                 raise SystemExit(
                     "Selected organization or generation does not match the campaign snapshot."
                 )
             concrete_persistence = WorkflowPersistence(session)
-            run = concrete_persistence.create_or_get_run(generation_input)
+            run = concrete_persistence.create_or_get_run(live_generation_input)
             persistence = concrete_persistence
             services = CampaignEvidenceServiceAdapter(session)
             prompts = FileCampaignGenerationPromptService()
             await _execute(
-                args.node, generation_input, run, persistence, services, prompts
+                args.node,
+                live_generation_input,
+                run,
+                persistence,
+                services,
+                prompts,
             )
         finally:
             session.close()
@@ -409,9 +414,9 @@ async def _execute(
         )
         print(f"{node_id}: preview={preview}")
         if node_id == "N06":
-            prompt = prompts.load("campaign_generation.plan_research", "1.0")
+            prompt = prompts.load("campaign_generation.plan_research", "1.1")
             print(
-                f"{node_id}: prompt=campaign_generation.plan_research@1.0 hash={prompt.content_hash}"
+                f"{node_id}: prompt=campaign_generation.plan_research@1.1 hash={prompt.content_hash}"
             )
         if output.get("warnings"):
             print(f"{node_id}: warnings={str(output['warnings'])[:240]}")
