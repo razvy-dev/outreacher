@@ -142,13 +142,14 @@
 - [ ] **M5.5 [P0]** Check language consistency, claim support, text overflow, missing assets, and obvious cultural risks.
 - [ ] **M5.6 [P1]** Package rendered video, subtitles, and copy in a downloadable archive.
 
-### M6 — Influencer discovery and outreach (Remains P0 to P1)
+### M6 — Source creator analogs and outreach (Bonus/P2)
 
-- [ ] **M6.1 [P0]** Find publicly listed local creators using relevant topics, audience, language, and country signals.
-- [ ] **M6.2 [P0]** Score creator fit using topical alignment, content style, audience relevance, brand safety, and evidence quality; avoid inventing follower demographics.
-- [ ] **M6.3 [P1]** Display creator profiles with URLs, supporting evidence, and available public business-contact information.
-- [ ] **M6.4 [P0]** Draft personalized outreach emails that explain why the creator fits the campaign.
-- [ ] **M6.5 [P0]** Allow human review before sending; respect platform rules, privacy law, and anti-spam requirements.
+- [ ] **M6.1 [P2]** Identify creators used or referenced in the source campaign and summarize their campaign role from supplied campaign materials or cited public evidence. Let the user correct or confirm the role before searching.
+- [ ] **M6.2 [P2]** Find target-market analogs grouped into distinct categories: singers/musicians, YouTubers, and other locally well-known people (such as presenters, athletes, or public personalities). Compare the role and audience context rather than claiming an exact equivalent.
+- [ ] **M6.3 [P2]** Include only candidates with a public work email that is easy to find on their profile or linked public business page. Rank candidates using follower count and evidenced popularity in the target country; show unknown when local popularity cannot be verified.
+- [ ] **M6.4 [P2]** Display profile URLs and supporting evidence for the source role, candidate fit, follower count, local popularity, and public work email. Do not invent audience demographics.
+- [ ] **M6.5 [P2]** Draft personalized outreach emails explaining the role match and campaign fit.
+- [ ] **M6.6 [P2]** Require human review; respect platform rules, privacy law, and anti-spam requirements. No sending capability is included in the bonus implementation.
 
 ### M8 — Strategic reconstruction and local market intelligence
 
@@ -207,7 +208,7 @@ Proposed MVP boundary (not yet approved): one short video, one target country/la
 - [ ] **M10.7 [P1]** Generate alternative hooks or creative angles for a future controlled A/B test, with a stated hypothesis and suggested KPI.
 - [ ] **M10.8 [P1]** Analyze user-provided historical CTR, CPA, CVR and ROAS with definitions, time window and attribution context; use them to inform adaptation without claiming causal impact.
 
-**Bonus creator scope:** Discover creators for paid UGC production, sponsored creative or authorized partnership ads; assess audience fit, creative style, brand safety and usage-rights needs. Outreach drafts should ask about deliverables and paid usage rights, not presume permission to run creator content as ads.
+**Bonus creator scope:** Find target-market analogs to creators used in the source campaign for paid UGC production, sponsored creative or authorized partnership ads. Group candidates as singers/musicians, YouTubers, and other locally well-known people. Require an easily discoverable public work email; use public search results and profile/business pages, with no login-gated or access-bypassing scraping. Assess campaign-role fit, follower count, evidenced local popularity and brand safety; leave unsupported signals unknown. Outreach drafts should ask about deliverables and paid usage rights, not presume permission to run creator content as ads.
 
 **Candidate research sources (access not yet validated):** [Meta Ad Library](https://www.facebook.com/ads/library/), [TikTok Creative Center](https://ads.tiktok.com/business/creativecenter/), [Google Trends](https://trends.google.com/), national statistics, local reviews, and official platform targeting, placement and advertising-policy documentation. Prefer permitted retrieval methods; no dependence on unrestricted scraping.
 

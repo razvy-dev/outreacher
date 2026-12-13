@@ -41,6 +41,9 @@ BLACK_DETECT_MIN_DURATION_S = 2.0
 BLACK_DETECT_PIXEL_THRESHOLD = 0.1
 FREEZE_DETECT_MIN_DURATION_S = 2.0
 FREEZE_DETECT_NOISE_DB = -50
+# Product rule: localized text keeps the source's own font/outline/colour, so a
+# cover-box fallback is a quality finding. Flip to True to make it block export.
+TEXT_EDIT_FALLBACK_BLOCKS = False
 
 
 def render_asset_id(payload: object) -> str | None:
@@ -62,6 +65,49 @@ def _box_inside(box: NormalizedBox, safe_zone: NormalizedBox) -> bool:
         and box.y >= safe_zone.y
         and box.x + box.width <= safe_zone.x + safe_zone.width
         and box.y + box.height <= safe_zone.y + safe_zone.height
+    )
+
+
+def text_edit_style_check(
+    summary: object,
+) -> tuple[ValidationCheck | None, str | None]:
+    """N22 check on how the render localized on-screen text.
+
+    Returns (check, finding_message). No check for payloads without a summary
+    (older runs) or without replacements. The finding is a non-blocking
+    warning unless TEXT_EDIT_FALLBACK_BLOCKS is set.
+    """
+    if not isinstance(summary, dict):
+        return None, None
+    total = int(summary.get("replacements_total") or 0)
+    if total <= 0:
+        return None, None
+    aleph = int(summary.get("aleph_erase_plate") or 0)
+    boxes = int(summary.get("cover_box") or 0)
+    if boxes <= 0:
+        return (
+            ValidationCheck(
+                key="text_edit_style",
+                status="passed",
+                message=f"All {total} text replacement(s) kept the source's own "
+                "lettering (aleph_erase_plate).",
+            ),
+            None,
+        )
+    codes = [str(c) for c in summary.get("skipped_reason_codes") or []]
+    why = (
+        "reasons: " + ", ".join(codes)
+        if codes
+        else "the Aleph text edit was not used or reported no failure"
+    )
+    code = "text_edit_mixed_methods" if aleph > 0 else "text_replacement_cover_box"
+    message = (
+        f"{code}: {boxes} of {total} text replacement(s) fell back to an opaque "
+        f"cover box in a fixed font ({why})."
+    )[:500]
+    return (
+        ValidationCheck(key="text_edit_style", status="warning", message=message),
+        message,
     )
 
 
@@ -854,6 +900,20 @@ class CampaignMediaValidationService:
                     message="Audio or video endpoint duration is unavailable.",
                 )
             )
+        text_edit_summary = next(
+            (
+                (outputs.get(node) or {}).get("render", {}).get("text_edit_summary")
+                for node in ("N24", "N21")
+                if (outputs.get(node) or {}).get("video_asset_id") == str(asset_id)
+                and isinstance((outputs.get(node) or {}).get("render"), dict)
+            ),
+            None,
+        )
+        style_check, style_finding = text_edit_style_check(text_edit_summary)
+        if style_check is not None:
+            checks.append(style_check)
+        if style_finding is not None and TEXT_EDIT_FALLBACK_BLOCKS:
+            critical.append(style_finding)
         return TechnicalRenderQAResult(
             status="failed" if critical else "passed",
             video_asset_id=asset.id,
@@ -869,6 +929,7 @@ class CampaignMediaValidationService:
             critical_issues=critical,
             warnings=[
                 *placement_warnings,
+                *([style_finding] if style_finding else []),
                 *(
                     [
                         "Selected placement requirements are unverified; aspect and "

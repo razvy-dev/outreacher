@@ -49,12 +49,12 @@ Allocation: **24 owned tasks** — 4 implemented, 20 pending. Supporting contrib
 | [ ] | T26 P1 — M3.5, M3.6 | T17 | D/A/H: independent-source corroboration, contradiction groups and nuanced cultural/translation review; copied sources not counted independently |
 | [ ] | T29 P1 architecture enhancement — historical interest scoring | T18 | N/D: raw→normalize→score→publish pipeline, optional historical/audience connectors, formulas from §6, calibration/holdout fixtures and versioned profiles; P0 remains functional without it |
 
-## M6 — Influencer discovery and outreach (P0/P1)
+## M6 — Source creator analogs and outreach (Bonus/P2)
 
 | Done | Task / priority / product IDs | Depends | Implementation and acceptance |
 |---|---|---|---|
-| [ ] | T45 P0/P1 — M6.1 [P0], M6.3 [P1] | T17, T24 | N/D: public creator search/profiles/business contacts, URLs and paid-UGC suitability; at least three evidenced candidates; profile display/business-contact presentation is P1 |
-| [ ] | T46 P0 — M6.2 | T45 | D/A: fixed component rubric for topic/style/audience evidence/brand safety; missing demographics stay unknown and score reasons visible |
+| [ ] | T45 P2 — M6.1–M6.4 | T17, T24 | N/D: extract/confirm source creator role; find target-market analogs in singer, YouTuber and other locally well-known categories; require an easy-to-find public work email; evidence follower counts and local popularity |
+| [ ] | T46 P2 — M6.2–M6.4 | T45 | D/A: score role/style/follower count/local-popularity evidence/brand safety; preserve unknowns and show evidence; do not claim exact equivalence |
 
 ## M8 — Strategic reconstruction and local market intelligence
 

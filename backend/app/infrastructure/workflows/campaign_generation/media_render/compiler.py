@@ -26,6 +26,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.config import settings
 from app.infrastructure.generate_video.probe import probe_media
 from app.infrastructure.generate_video.runway_aleph import VideoTextEditor
 from app.infrastructure.generate_video.text_plate import TextPlateMaker
@@ -33,6 +34,10 @@ from app.infrastructure.generate_video.types import MediaProbe
 from app.infrastructure.workflows.campaign_generation.artifacts import (
     EditDecisionList,
     EditScene,
+)
+from app.infrastructure.workflows.campaign_generation.media_render.aleph_budget import (
+    AlephCostEstimate,
+    estimate_aleph_cost,
 )
 from app.infrastructure.workflows.campaign_generation.media_render.aleph_text_edit import (
     apply_aleph_text_edits,
@@ -70,9 +75,10 @@ DURATION_TOLERANCE_MS = 150
 # Voiceover fitting: speed up at most this much; longer narration is reported, never cut.
 VOICEOVER_MAX_TEMPO = 1.15
 VOICEOVER_TAIL_MARGIN_MS = 100
-# "mix_approved" treatment: the source bed sits at SOURCE_BED_VOLUME and is
-# sidechain-compressed by the narration, landing around 0.15-0.25x under speech.
-SOURCE_BED_VOLUME = 0.5
+# "mix_approved" treatment: the source bed sits at SOURCE_BED_VOLUME (setting
+# VOICEOVER_SOURCE_BED_VOLUME, default 0.5) and is sidechain-compressed by the
+# narration, landing around 0.15-0.25x under speech. At 0 the bed is dropped.
+SOURCE_BED_VOLUME = settings.VOICEOVER_SOURCE_BED_VOLUME
 DUCK_THRESHOLD = 0.02
 DUCK_RATIO = 10
 DUCK_ATTACK_MS = 15
@@ -80,6 +86,8 @@ DUCK_RELEASE_MS = 400
 DUCKING_DESCRIPTION = (
     f"source audio at {SOURCE_BED_VOLUME}x, sidechain-compressed by the narration "
     f"(ratio {DUCK_RATIO}:1, attack {DUCK_ATTACK_MS} ms, release {DUCK_RELEASE_MS} ms)"
+    if SOURCE_BED_VOLUME > 0
+    else "source audio dropped under the narration (source bed volume 0)"
 )
 # Passthrough / audio stream copy only for containers and codecs MP4 can carry.
 PASSTHROUGH_VIDEO_CODECS = frozenset({"h264"})
@@ -285,11 +293,26 @@ class FfmpegEdlCompiler:
         text_editor: VideoTextEditor | None = None,
         text_plates: TextPlateMaker | None = None,
         text_edit_max_seconds: int = 60,
+        text_edit_max_credits: int | None = None,
+        budget_policy: Literal["all_or_nothing", "partial"] | None = None,
+        source_bed_volume: float | None = None,
     ) -> None:
         self.options = options or CompileOptions()
         self.text_editor = text_editor
         self.text_plates = text_plates
         self.text_edit_max_seconds = text_edit_max_seconds
+        # Not passed by older callers: fall back to the app settings.
+        self.text_edit_max_credits = (
+            text_edit_max_credits
+            if text_edit_max_credits is not None
+            else settings.RUNWAY_MAX_CREDITS_PER_RENDER
+        )
+        self.budget_policy = budget_policy or settings.RUNWAY_BUDGET_POLICY
+        self.source_bed_volume = (
+            source_bed_volume
+            if source_bed_volume is not None
+            else settings.VOICEOVER_SOURCE_BED_VOLUME
+        )
 
     async def compile(
         self,
@@ -317,9 +340,12 @@ class FfmpegEdlCompiler:
         ordered = ordered_scenes(edl)
         aleph_dir = work_dir / f"aleph-{uuid.uuid4().hex}"
         aleph_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
+        preflight_warnings, skip_aleph = await self._aleph_preflight(
+            ordered=ordered, source_path=source_path, work_dir=work_dir
+        )
         try:
             aleph = await apply_aleph_text_edits(
-                editor=self.text_editor,
+                editor=None if skip_aleph else self.text_editor,
                 plates=self.text_plates,
                 ordered=ordered,
                 source_path=source_path,
@@ -339,6 +365,7 @@ class FfmpegEdlCompiler:
             )
         finally:
             shutil.rmtree(aleph_dir, ignore_errors=True)
+        aleph.warnings[:0] = preflight_warnings
         if not aleph.records and not aleph.warnings:
             return rendered
         out_start: dict[int, int] = {}
@@ -365,6 +392,66 @@ class FfmpegEdlCompiler:
                 "text_edit_warnings": aleph.warnings,
                 "text_edit_billed_seconds": aleph.billed_seconds,
             }
+        )
+
+    async def _aleph_preflight(
+        self,
+        *,
+        ordered: list[tuple[int, EditScene]],
+        source_path: Path,
+        work_dir: Path,
+    ) -> tuple[list[str], bool]:
+        """Estimate Aleph credits before spending; (warnings, skip Aleph entirely).
+
+        Under ``all_or_nothing`` an over-cap estimate skips Aleph for the whole
+        render so the video never mixes Aleph-erased and cover-box captions. A
+        failing estimate never fails the render.
+        """
+        if self.text_editor is None or self.text_plates is None:
+            return [], False
+        try:
+            estimate = await estimate_aleph_cost(
+                ordered=ordered,
+                source_path=source_path,
+                cache_dir=work_dir / "aleph-cache",
+                editor_model=self.text_editor.model,
+                credits_per_second=settings.RUNWAY_CREDITS_PER_SECOND,
+                min_credits=settings.RUNWAY_MIN_CREDITS_PER_TASK,
+            )
+        except Exception as exc:  # noqa: BLE001 - estimate must never fail a render
+            logger.warning("aleph_budget_preflight estimate failed: %s", exc)
+            return [
+                f"aleph_budget_preflight: estimate failed ({exc}); continuing."
+            ], False
+        if not estimate.chunks:
+            return [], False
+        warnings = [self._estimate_summary(estimate)]
+        logger.info(warnings[0])
+        over_seconds = estimate.uncached_seconds > self.text_edit_max_seconds
+        over_credits = (
+            self.text_edit_max_credits is not None
+            and estimate.uncached_credits > self.text_edit_max_credits
+        )
+        if self.budget_policy == "all_or_nothing" and (over_seconds or over_credits):
+            cap = f"{self.text_edit_max_seconds} s"
+            if self.text_edit_max_credits is not None:
+                cap += f" / {self.text_edit_max_credits} credits"
+            warnings.append(
+                f"aleph_budget_preflight: needs {estimate.uncached_seconds} s / "
+                f"{estimate.uncached_credits} credits uncached, cap is {cap}; "
+                "text edit skipped for the whole render"
+            )
+            return warnings, True
+        return warnings, False
+
+    @staticmethod
+    def _estimate_summary(estimate: AlephCostEstimate) -> str:
+        return (
+            f"aleph_budget_preflight: {len(estimate.chunks)} chunks, "
+            f"{estimate.uncached_seconds}/{estimate.total_seconds} s uncached, "
+            f"{estimate.uncached_credits} credits "
+            f"(worst case {estimate.worst_case_credits}), "
+            f"{estimate.cached_share:.0%} cached"
         )
 
     async def _compile(
@@ -484,6 +571,7 @@ class FfmpegEdlCompiler:
                     voiceover_input=vo_in,
                     dur_s=dur_s,
                     label=f"a{position}",
+                    source_bed_volume=self.source_bed_volume,
                 )
             )
             concat_inputs.append(f"[v{position}][a{position}]")
@@ -964,6 +1052,7 @@ class FfmpegEdlCompiler:
         voiceover_input: int | None,
         dur_s: str,
         label: str,
+        source_bed_volume: float = SOURCE_BED_VOLUME,
     ) -> str:
         norm = (
             f"asetpts=PTS-STARTPTS,aresample={AUDIO_RATE},"
@@ -978,13 +1067,13 @@ class FfmpegEdlCompiler:
             return f"[{voiceover_input}:a]atrim=duration={dur_s},{norm}[{label}]"
         if effective == "mix" and voiceover_input is not None:
             voice = f"[{voiceover_input}:a]atrim=duration={dur_s},{norm}"
-            if source_input is None:
+            if source_input is None or source_bed_volume <= 0:
                 return f"{voice}[{label}]"
             # Narration keys a sidechain compressor on the source bed so the source
             # speech/music duck under it and recover in the pauses.
             return (
                 f"[{source_input}:a]atrim=duration={dur_s},{norm},"
-                f"volume={SOURCE_BED_VOLUME}[{label}s];"
+                f"volume={source_bed_volume}[{label}s];"
                 f"{voice},asplit=2[{label}k][{label}v];"
                 f"[{label}s][{label}k]sidechaincompress=threshold={DUCK_THRESHOLD}:"
                 f"ratio={DUCK_RATIO}:attack={DUCK_ATTACK_MS}:release={DUCK_RELEASE_MS}:"

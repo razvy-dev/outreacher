@@ -1,0 +1,2315 @@
+diff --git a/backend/app/infrastructure/workflows/campaign_generation/media_analysis/contracts.py b/backend/app/infrastructure/workflows/campaign_generation/media_analysis/contracts.py
+index 4c16bdf..9ec1c16 100644
+--- a/backend/app/infrastructure/workflows/campaign_generation/media_analysis/contracts.py
++++ b/backend/app/infrastructure/workflows/campaign_generation/media_analysis/contracts.py
+@@ -227,7 +227,21 @@ class WireRenderReview(BaseModel):
+     issues: list[WireRenderIssue]
+ 
+ 
++# N24 consumes persisted N23 issues with ``RenderReviewIssue`` (the single shared
++# model) and maps the reviewer severity onto its finding severity: only
++# ``critical`` blocks the final gate when unresolved; ``major`` is kept as a
++# non-blocking unresolved warning for the human gate; ``minor`` is advisory.
++FindingSeverity = Literal["critical", "warning", "info"]
++REVIEW_TO_FINDING_SEVERITY: dict[str, FindingSeverity] = {
++    "critical": "critical",
++    "major": "warning",
++    "minor": "info",
++}
++
++
+ class RenderReviewIssue(BaseModel):
++    """Persisted N23 issue; also the schema N24 validates N23 issues against."""
++
+     model_config = ConfigDict(frozen=True, extra="forbid")
+ 
+     time_ms: int | None = Field(default=None, ge=0)
+diff --git a/backend/app/infrastructure/workflows/campaign_generation/media_render/captions.py b/backend/app/infrastructure/workflows/campaign_generation/media_render/captions.py
+index fb9205a..a92dcb7 100644
+--- a/backend/app/infrastructure/workflows/campaign_generation/media_render/captions.py
++++ b/backend/app/infrastructure/workflows/campaign_generation/media_render/captions.py
+@@ -2,14 +2,24 @@
+ 
+ Pure functions: no I/O. The same plan is produced by N20 and consumed by the
+ N21/N24 compiler, so layout (font size, wrapped lines, box) is decided once and
+-burned exactly as planned. Text width is estimated conservatively from the
+-pinned DejaVu Sans Bold metrics because no font-measurement library is
+-installed in the backend image.
++burned exactly as planned. Text width is measured with the real advance widths
++of the pinned DejaVu Sans Bold font (``font_metrics``) because no
++font-measurement library is installed in the backend image.
++
++Auto-fit (``fit_text``): wrap to the box's inner width (box minus padding and
++outline); if the wrapped block does not fit, grow the box height around its
++centre (shifted to stay inside the safe zone, capped at ``max_box_height``)
++before shrinking the font in 2 px steps down to ``min_font_px``. A cue is only
++flagged ``overflow`` when it cannot fit at the minimum size in the largest box.
++
++Every cue is burned on an opaque-enough dark backing plate covering its whole
++box, so a caption placed over burned-in source text hides it and stays legible.
+ """
+ 
+ from __future__ import annotations
+ 
+ import math
++from collections.abc import Iterable
+ from typing import Literal
+ 
+ from pydantic import BaseModel, ConfigDict, Field
+@@ -19,27 +29,34 @@ from app.infrastructure.workflows.campaign_generation.artifacts import (
+     EditScene,
+     NormalizedBox,
+ )
++from app.infrastructure.workflows.campaign_generation.media_render.font_metrics import (
++    text_width_px,
++)
+ from app.infrastructure.workflows.campaign_generation.nodes.align_audio_and_captions import (
+     AudioAlignmentIssue,
+ )
++from app.infrastructure.workflows.campaign_generation.nodes.transcribe_and_ocr import (
++    TextBox,
++)
+ 
+-CAPTION_LAYOUT_VERSION = "caption-layout-v1"
++CAPTION_LAYOUT_VERSION = "caption-layout-v2"
+ FONT_FILE = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+ FONT_FAMILY = "DejaVu Sans Bold"
+ CANVAS_WIDTH = 1080
+ CANVAS_HEIGHT = 1920
+-# Average advance of DejaVu Sans Bold glyphs is ~0.58-0.66 em for mixed-case
+-# Latin/Cyrillic text; 0.64 keeps the estimate on the safe (wider) side.
+-CHAR_WIDTH_EM = 0.64
+ LINE_SPACING = 1.22
+-MIN_FONT_PX = 34
++# Smallest legible caption size on a 1080 px wide canvas.
++MIN_FONT_PX = 30
+ # Keeps text clear of short-form platform UI (top bar, right rail, bottom caption).
+ DEFAULT_SAFE_ZONE = NormalizedBox(x=0.06, y=0.08, width=0.86, height=0.74)
+ MAX_READING_SPEED_CPS = 20.0
++# Kerning/shaping in drawtext only narrows text; keep a small safety margin anyway.
++_WIDTH_SAFETY = 1.03
+ 
+ CueKind = Literal["caption", "overlay", "end_card"]
+ 
+ _BASE_FONT_PX: dict[CueKind, int] = {"caption": 62, "overlay": 66, "end_card": 84}
++_MAX_LINES: dict[CueKind, int] = {"caption": 4, "overlay": 4, "end_card": 5}
+ _DEFAULT_BOX: dict[CueKind, NormalizedBox] = {
+     "caption": NormalizedBox(x=0.08, y=0.62, width=0.84, height=0.16),
+     "overlay": NormalizedBox(x=0.08, y=0.12, width=0.84, height=0.16),
+@@ -48,11 +65,40 @@ _DEFAULT_BOX: dict[CueKind, NormalizedBox] = {
+ 
+ 
+ class CaptionStyle(BaseModel):
++    """Brand-neutral burned-text style; persisted as N21/N24 ``caption_style``."""
++
+     model_config = ConfigDict(frozen=True, extra="forbid")
+ 
+     font_scale: float = Field(default=1.0, gt=0.3, le=1.5)
+     safe_zone_inset: float = Field(default=0.0, ge=0.0, le=0.1)
+     max_reading_speed_cps: float = Field(default=MAX_READING_SPEED_CPS, gt=0)
++    text_color: Literal["white"] = "white"
++    outline_px: int = Field(default=3, ge=0, le=8)
++    # Dark plate behind every cue's whole box: hides burned-in source text.
++    backing_color: Literal["black"] = "black"
++    backing_alpha: float = Field(default=0.88, ge=0.5, le=1.0)
++    padding_x_px: int = Field(default=32, ge=8, le=120)
++    padding_y_px: int = Field(default=22, ge=6, le=120)
++    min_font_px: int = Field(default=MIN_FONT_PX, ge=24, le=60)
++    # A box may grow (normalized canvas height) up to this before the font shrinks.
++    max_box_height: float = Field(default=0.30, gt=0.0, le=0.6)
++    # Opacity of N24 cover boxes over leaking source text.
++    cover_alpha: float = Field(default=0.96, ge=0.8, le=1.0)
++    # Gaussian blur of the footage under plates/covers (0 disables) so source
++    # text under a translucent plate is unreadable, not a faint ghost.
++    underlay_blur_sigma: float = Field(default=18.0, ge=0.0, le=60.0)
++
++
++class TextCover(BaseModel):
++    """Opaque blank box over burned-in source text (no new copy)."""
++
++    model_config = ConfigDict(frozen=True, extra="forbid")
++
++    start_ms: int = Field(ge=0)
++    end_ms: int = Field(gt=0)
++    box: NormalizedBox
++    reason: str = Field(min_length=1, max_length=200)
++    source_text: str | None = Field(default=None, max_length=2000)
+ 
+ 
+ class CaptionCue(BaseModel):
+@@ -81,6 +127,7 @@ class CaptionPlan(BaseModel):
+     safe_zone: NormalizedBox
+     output_duration_ms: int = Field(gt=0)
+     cues: list[CaptionCue] = Field(default_factory=list, max_length=200)
++    covers: list[TextCover] = Field(default_factory=list, max_length=200)
+     issues: list[AudioAlignmentIssue] = Field(default_factory=list, max_length=500)
+     warnings: list[str] = Field(default_factory=list, max_length=200)
+ 
+@@ -138,50 +185,151 @@ def clamp_box(box: NormalizedBox, zone: NormalizedBox) -> NormalizedBox:
+     )
+ 
+ 
+-def wrap_text(text: str, max_chars: int) -> list[str]:
+-    """Greedy word wrap; words longer than a line are hard-split."""
+-    max_chars = max(1, max_chars)
++def _fits(text: str, font_px: int, max_width_px: float) -> bool:
++    return text_width_px(text, font_px) * _WIDTH_SAFETY <= max_width_px
++
++
++def wrap_text(text: str, font_px: int, max_width_px: float) -> list[str]:
++    """Greedy word wrap by measured width; over-long words are hard-split."""
+     lines: list[str] = []
+     for paragraph in text.replace("\r", "").split("\n"):
+         current = ""
+         for word in paragraph.split():
+-            while len(word) > max_chars:
++            while not _fits(word, font_px, max_width_px) and len(word) > 1:
++                cut = len(word) - 1
++                while cut > 1 and not _fits(word[:cut], font_px, max_width_px):
++                    cut -= 1
+                 if current:
+                     lines.append(current)
+                     current = ""
+-                lines.append(word[:max_chars])
+-                word = word[max_chars:]
+-            if not current:
+-                current = word
+-            elif len(current) + 1 + len(word) <= max_chars:
+-                current = f"{current} {word}"
++                lines.append(word[:cut])
++                word = word[cut:]
++            candidate = f"{current} {word}" if current else word
++            if not current or _fits(candidate, font_px, max_width_px):
++                current = candidate
+             else:
+                 lines.append(current)
+                 current = word
+         if current:
+             lines.append(current)
+-    return lines or [text.strip()[:max_chars]]
++    return lines or [text.strip()]
++
++
++def _grow_box(box: NormalizedBox, height: float, zone: NormalizedBox) -> NormalizedBox:
++    """Grow ``box`` to ``height`` around its centre, shifted to stay in ``zone``."""
++    if height <= box.height:
++        return box
++    centre = box.y + box.height / 2
++    return clamp_box(
++        NormalizedBox(
++            x=box.x,
++            y=max(0.0, centre - height / 2),
++            width=box.width,
++            height=min(1.0, height),
++        ),
++        zone,
++    )
+ 
+ 
+ def fit_text(
+-    text: str, box: NormalizedBox, base_px: int
+-) -> tuple[list[str], int, int, bool]:
+-    """Largest font size (<= base) whose wrapped lines fit the box.
++    text: str,
++    box: NormalizedBox,
++    base_px: int,
++    *,
++    style: CaptionStyle,
++    zone: NormalizedBox,
++    max_lines: int = 4,
++) -> tuple[list[str], int, int, NormalizedBox, bool]:
++    """Largest font (<= base) whose wrapped block fits a box grown up to the cap.
+ 
+-    Returns ``(lines, font_px, line_height_px, overflow)``.
++    The inner text area is the box minus padding and outline on each side. At
++    each size the box may grow vertically (inside the safe zone, up to
++    ``style.max_box_height``) before the next smaller size is tried.
++
++    Returns ``(lines, font_px, line_height_px, box, overflow)``.
+     """
+-    box_w = box.width * CANVAS_WIDTH * 0.94
+-    box_h = box.height * CANVAS_HEIGHT
+-    size = max(base_px, MIN_FONT_PX)
++    inner_w = box.width * CANVAS_WIDTH - 2 * (style.padding_x_px + style.outline_px)
++    max_h = min(zone.height, max(box.height, style.max_box_height))
++    min_px = min(style.min_font_px, max(base_px, 1))
++    size = max(base_px, min_px)
+     while True:
+-        max_chars = max(1, math.floor(box_w / (size * CHAR_WIDTH_EM)))
+-        lines = wrap_text(text, max_chars)
++        lines = wrap_text(text, size, inner_w)
+         line_height = math.ceil(size * LINE_SPACING)
+-        if len(lines) * line_height <= box_h:
+-            return lines, size, line_height, False
+-        if size <= MIN_FONT_PX:
+-            return lines, size, line_height, True
+-        size = max(MIN_FONT_PX, size - 2)
++        need_px = len(lines) * line_height + 2 * style.padding_y_px
++        need = need_px / CANVAS_HEIGHT
++        if len(lines) <= max_lines and need <= max_h + 1e-9:
++            return lines, size, line_height, _grow_box(box, need, zone), False
++        if size <= min_px:
++            return lines, size, line_height, _grow_box(box, max_h, zone), True
++        size = max(min_px, size - 2)
++
++
++def map_source_text_covers(
++    edl: EditDecisionList,
++    boxes: Iterable[TextBox],
++    *,
++    source_asset_id: str,
++    source_width: int,
++    source_height: int,
++    window_ms: tuple[int, int] | None,
++    reason: str,
++    pad: float = 0.02,
++) -> list[TextCover]:
++    """Map source-frame OCR boxes (N03) onto output-canvas cover boxes.
++
++    Times go source -> output through each EDL scene of the same source asset;
++    coordinates follow the compiler's scale-down + centred pad transform. A box
++    is kept when its output span overlaps ``window_ms`` (any time if ``None``);
++    the cover spans the box's whole visible interval in that scene.
++    """
++    if source_width <= 0 or source_height <= 0:
++        return []
++    scale = min(CANVAS_WIDTH / source_width, CANVAS_HEIGHT / source_height)
++    shown_w = source_width * scale
++    shown_h = source_height * scale
++    off_x = (CANVAS_WIDTH - shown_w) / 2
++    off_y = (CANVAS_HEIGHT - shown_h) / 2
++    covers: list[TextCover] = []
++    box_list = list(boxes)
++    for _, scene in ordered_scenes(edl):
++        if str(scene.source_asset_id) != source_asset_id:
++            continue
++        for item in box_list:
++            src_start = max(item.start_ms, scene.source_in_ms)
++            src_end = min(item.end_ms, scene.source_out_ms)
++            if src_end <= src_start:
++                continue
++            out_start = scene.output_start_ms + (src_start - scene.source_in_ms)
++            out_end = scene.output_start_ms + (src_end - scene.source_in_ms)
++            if window_ms is not None and (
++                out_end <= window_ms[0] or out_start >= window_ms[1]
++            ):
++                continue
++            left = max(0.0, (off_x + item.x * shown_w) / CANVAS_WIDTH - pad)
++            top = max(0.0, (off_y + item.y * shown_h) / CANVAS_HEIGHT - pad)
++            right = min(
++                1.0, (off_x + (item.x + item.width) * shown_w) / CANVAS_WIDTH + pad
++            )
++            bottom = min(
++                1.0, (off_y + (item.y + item.height) * shown_h) / CANVAS_HEIGHT + pad
++            )
++            if right <= left or bottom <= top:
++                continue
++            covers.append(
++                TextCover(
++                    start_ms=out_start,
++                    end_ms=out_end,
++                    box=NormalizedBox(
++                        x=round(left, 4),
++                        y=round(top, 4),
++                        width=round(right - left, 4),
++                        height=round(bottom - top, 4),
++                    ),
++                    reason=reason[:200],
++                    source_text=item.text[:2000],
++                )
++            )
++    return covers
+ 
+ 
+ def _cue_kind(scene: EditScene) -> CueKind | None:
+@@ -202,6 +350,7 @@ def build_caption_plan(
+     *,
+     style: CaptionStyle | None = None,
+     safe_zone: NormalizedBox | None = None,
++    covers: list[TextCover] | None = None,
+ ) -> CaptionPlan:
+     """Place every scene's caption/overlay/end-card text on the output timeline."""
+     style = style or CaptionStyle()
+@@ -243,7 +392,9 @@ def build_caption_plan(
+                 f"Scene {scene_index} text box was moved inside the safe zone."
+             )
+         base_px = round(_BASE_FONT_PX[kind] * style.font_scale)
+-        lines, font_px, line_height, overflow = fit_text(text, box, base_px)
++        lines, font_px, line_height, box, overflow = fit_text(
++            text, box, base_px, style=style, zone=zone, max_lines=_MAX_LINES[kind]
++        )
+         start = scene.output_start_ms
+         end = start + scene_duration_ms(scene)
+         seconds = (end - start) / 1000
+@@ -254,8 +405,9 @@ def build_caption_plan(
+                     code="caption_overflow",
+                     severity="warning",
+                     message=(
+-                        f"Scene {scene_index} text does not fit its box at "
+-                        f"{MIN_FONT_PX}px; {len(lines)} lines exceed the box height."
++                        f"Scene {scene_index} text does not fit its box even at "
++                        f"{font_px}px with the box grown to the safe-zone cap; "
++                        f"{len(lines)} lines."
+                     ),
+                 )
+             )
+@@ -310,6 +462,7 @@ def build_caption_plan(
+         safe_zone=zone,
+         output_duration_ms=total_ms,
+         cues=cues,
++        covers=list(covers or [])[:200],
+         issues=issues,
+         warnings=warnings,
+     )
+diff --git a/backend/app/infrastructure/workflows/campaign_generation/media_render/common.py b/backend/app/infrastructure/workflows/campaign_generation/media_render/common.py
+index 18169e9..d40bb27 100644
+--- a/backend/app/infrastructure/workflows/campaign_generation/media_render/common.py
++++ b/backend/app/infrastructure/workflows/campaign_generation/media_render/common.py
+@@ -39,7 +39,7 @@ from app.modules.assets.models import Asset
+ 
+ logger = logging.getLogger(__name__)
+ 
+-MEDIA_RENDER_SERVICE_VERSION = "campaign-media-render-v1"
++MEDIA_RENDER_SERVICE_VERSION = "campaign-media-render-v2"
+ SCHEMA_VERSION = "1.0"
+ 
+ GraphNode = Callable[[CampaignGenerationState], Awaitable[dict[str, Any]]]
+diff --git a/backend/app/infrastructure/workflows/campaign_generation/media_render/compiler.py b/backend/app/infrastructure/workflows/campaign_generation/media_render/compiler.py
+index 337a508..72a7433 100644
+--- a/backend/app/infrastructure/workflows/campaign_generation/media_render/compiler.py
++++ b/backend/app/infrastructure/workflows/campaign_generation/media_render/compiler.py
+@@ -29,12 +29,15 @@ from app.infrastructure.generate_video.probe import probe_media
+ from app.infrastructure.workflows.campaign_generation.artifacts import (
+     EditDecisionList,
+     EditScene,
++    NormalizedBox,
+ )
+ from app.infrastructure.workflows.campaign_generation.media_render.captions import (
+     CANVAS_HEIGHT,
+     CANVAS_WIDTH,
+     FONT_FILE,
+     CaptionCue,
++    CaptionStyle,
++    TextCover,
+     ordered_scenes,
+     scene_duration_ms,
+     timeline_problems,
+@@ -45,7 +48,7 @@ from app.infrastructure.workflows.campaign_generation.nodes.compile_video import
+ 
+ logger = logging.getLogger(__name__)
+ 
+-COMPILER_VERSION = "edl-ffmpeg-compiler-v1"
++COMPILER_VERSION = "edl-ffmpeg-compiler-v2"
+ SUPPORTED_OPERATIONS = frozenset(
+     {"keep", "trim", "reorder", "overlay", "caption", "end_card"}
+ )
+@@ -110,6 +113,9 @@ class CompiledRender(BaseModel):
+     options: CompileOptions
+     scene_order: list[int]
+     cues_burned: int = Field(ge=0)
++    covers_burned: int = Field(default=0, ge=0)
++    # Exact burned-text style (backing plate, padding, outline, font).
++    caption_render: dict[str, object] = Field(default_factory=dict)
+ 
+ 
+ def unsupported_scene_problems(edl: EditDecisionList) -> list[str]:
+@@ -227,7 +233,11 @@ class FfmpegEdlCompiler:
+         audio: list[SceneAudioDecision],
+         work_dir: Path,
+         voiceover_path: Path | None = None,
++        style: CaptionStyle | None = None,
++        covers: list[TextCover] | None = None,
+     ) -> CompiledRender:
++        style = style or CaptionStyle()
++        covers = list(covers or [])
+         problems = unsupported_scene_problems(edl)
+         if problems:
+             raise MediaCompileError("unsupported_edit_operation", "; ".join(problems))
+@@ -301,11 +311,15 @@ class FfmpegEdlCompiler:
+         filters.append(
+             "".join(concat_inputs) + f"concat=n={len(ordered)}:v=1:a=1[vcat][acat]"
+         )
+-        text_filters = self._text_filters(cues, job_dir)
++        blur_filters, text_in = self._underlay_blur(cues, covers, style, "vcat")
++        filters += blur_filters
++        text_filters = self._cover_filters(covers, style) + self._text_filters(
++            cues, job_dir, style
++        )
+         if text_filters:
+-            filters.append("[vcat]" + ",".join(text_filters) + "[vout]")
++            filters.append(f"[{text_in}]" + ",".join(text_filters) + "[vout]")
+         else:
+-            filters.append("[vcat]null[vout]")
++            filters.append(f"[{text_in}]null[vout]")
+         total_s = _seconds(total_ms)
+         filters.append(
+             f"[acat]apad=whole_dur={total_s},atrim=duration={total_s},"
+@@ -384,6 +398,20 @@ class FfmpegEdlCompiler:
+             options=self.options,
+             scene_order=[index for index, _ in ordered],
+             cues_burned=len(cues),
++            covers_burned=len(covers),
++            caption_render={
++                "font_family": "DejaVu Sans Bold",
++                "text_color": style.text_color,
++                "outline_px": style.outline_px,
++                "backing": "drawbox_fill_per_cue_box",
++                "backing_color": style.backing_color,
++                "backing_alpha": style.backing_alpha,
++                "padding_x_px": style.padding_x_px,
++                "padding_y_px": style.padding_y_px,
++                "min_font_px": style.min_font_px,
++                "cover_alpha": style.cover_alpha,
++                "underlay_blur_sigma": style.underlay_blur_sigma,
++            },
+         )
+ 
+     async def _fit_voiceover(
+@@ -506,39 +534,120 @@ class FfmpegEdlCompiler:
+         return f"[{source_input}:a]atrim=duration={dur_s},{norm}[{label}]"
+ 
+     @staticmethod
+-    def _text_filters(cues: list[CaptionCue], job_dir: Path) -> list[str]:
++    def _px_box(box: NormalizedBox) -> tuple[int, int, int, int]:
++        x = max(0, min(CANVAS_WIDTH - 2, round(box.x * CANVAS_WIDTH)))
++        y = max(0, min(CANVAS_HEIGHT - 2, round(box.y * CANVAS_HEIGHT)))
++        w = max(2, min(CANVAS_WIDTH - x, round(box.width * CANVAS_WIDTH)))
++        h = max(2, min(CANVAS_HEIGHT - y, round(box.height * CANVAS_HEIGHT)))
++        return x, y, w, h
++
++    @staticmethod
++    def _plate_rect(
++        cue: CaptionCue, style: CaptionStyle
++    ) -> tuple[int, int, int, int, int]:
++        """(x, plate_y, w, plate_h, text_top) of a cue's backing plate in pixels."""
++        box_x, box_y, box_w, box_h = FfmpegEdlCompiler._px_box(cue.box)
++        block_h = cue.line_height_px * len(cue.lines)
++        # The fitted plate already includes padding; centre the block in it.
++        top = box_y + (box_h - block_h) // 2
++        # Overflowing blocks stay on canvas (bottom-anchored inside 1920 px).
++        top = max(0, min(top, CANVAS_HEIGHT - block_h - 8))
++        plate_y = min(box_y, max(0, top - style.padding_y_px))
++        plate_bottom = max(
++            box_y + box_h, min(CANVAS_HEIGHT, top + block_h + style.padding_y_px)
++        )
++        return box_x, plate_y, box_w, plate_bottom - plate_y, top
++
++    @staticmethod
++    def _underlay_blur(
++        cues: list[CaptionCue],
++        covers: list[TextCover],
++        style: CaptionStyle,
++        in_label: str,
++    ) -> tuple[list[str], str]:
++        """Blur the footage under every plate/cover while it is shown.
++
++        Burned-in source text under a translucent plate would otherwise remain
++        readable as a faint ghost (white text on dark footage); blurred first,
++        it becomes an unreadable smear while the plate keeps its ~0.85 alpha.
++        """
++        if style.underlay_blur_sigma <= 0:
++            return [], in_label
++        regions: list[tuple[int, int, int, int, int, int]] = []
++        for cover in covers:
++            x, y, w, h = FfmpegEdlCompiler._px_box(cover.box)
++            regions.append((x, y, w, h, cover.start_ms, cover.end_ms))
++        for cue in cues:
++            x, y, w, h, _ = FfmpegEdlCompiler._plate_rect(cue, style)
++            regions.append((x, y, w, h, cue.start_ms, cue.end_ms))
++        filters: list[str] = []
++        current = in_label
++        sigma = f"{style.underlay_blur_sigma:g}"
++        for i, (x, y, w, h, start_ms, end_ms) in enumerate(regions):
++            # Even sizes/offsets keep yuv420p chroma planes aligned.
++            x, y = x - x % 2, y - y % 2
++            w, h = max(2, w - w % 2), max(2, h - h % 2)
++            enable = f"enable='between(t,{_seconds(start_ms)},{_seconds(end_ms)})'"
++            filters.append(
++                f"[{current}]split[ub{i}][us{i}];"
++                f"[us{i}]crop={w}:{h}:{x}:{y},gblur=sigma={sigma}[ug{i}];"
++                f"[ub{i}][ug{i}]overlay={x}:{y}:{enable}[uo{i}]"
++            )
++            current = f"uo{i}"
++        return filters, current
++
++    @staticmethod
++    def _cover_filters(covers: list[TextCover], style: CaptionStyle) -> list[str]:
++        """Blank opaque boxes over leaking source text, drawn under captions."""
++        filters: list[str] = []
++        for cover in covers:
++            x, y, w, h = FfmpegEdlCompiler._px_box(cover.box)
++            filters.append(
++                f"drawbox=x={x}:y={y}:w={w}:h={h}:"
++                f"color={style.backing_color}@{style.cover_alpha:.2f}:t=fill:"
++                f"enable='between(t,{_seconds(cover.start_ms)},{_seconds(cover.end_ms)})'"
++            )
++        return filters
++
++    @staticmethod
++    def _text_filters(
++        cues: list[CaptionCue], job_dir: Path, style: CaptionStyle
++    ) -> list[str]:
++        """One backing plate per cue box, then the wrapped lines centred on it."""
+         filters: list[str] = []
+         font = _checked(Path(FONT_FILE))
+         for cue in cues:
+-            box_x = round(cue.box.x * CANVAS_WIDTH)
+-            box_w = round(cue.box.width * CANVAS_WIDTH)
+-            box_y = round(cue.box.y * CANVAS_HEIGHT)
+-            box_h = round(cue.box.height * CANVAS_HEIGHT)
+-            block_h = cue.line_height_px * len(cue.lines)
+-            top = box_y + max(0, (box_h - block_h) // 2)
+-            # Overflowing blocks stay on canvas (bottom-anchored inside 1920 px).
+-            top = max(0, min(top, CANVAS_HEIGHT - block_h - 8))
++            box_x, plate_y, box_w, plate_h, top = FfmpegEdlCompiler._plate_rect(
++                cue, style
++            )
+             start = _seconds(cue.start_ms)
+             end = _seconds(cue.end_ms)
+-            caption_box = cue.kind != "end_card"
++            enable = f"enable='between(t,{start},{end})'"
++            filters.append(
++                f"drawbox=x={box_x}:y={plate_y}:w={box_w}:h={plate_h}:"
++                f"color={style.backing_color}@{style.backing_alpha:.2f}:t=fill:{enable}"
++            )
++            # y_align=font anchors every line at the font ascent (stable baselines
++            # with or without diacritics); centre the ascent+descent cell
++            # (DejaVu: 1.164 em) inside its line slot.
++            lead = max(0, (cue.line_height_px - round(cue.font_size_px * 1.164)) // 2)
+             for line_no, line in enumerate(cue.lines):
+                 text_file = job_dir / f"cue-{cue.index:03d}-{line_no:02d}.txt"
+                 text_file.write_text(line, encoding="utf-8")
+-                y = top + line_no * cue.line_height_px
++                y = top + line_no * cue.line_height_px + lead
+                 parts = [
+                     f"drawtext=fontfile={font}",
+                     f"textfile={_checked(text_file)}",
+                     "expansion=none",
+                     f"fontsize={cue.font_size_px}",
+-                    "fontcolor=white",
+-                    "borderw=4",
+-                    "bordercolor=black@0.85",
++                    f"fontcolor={style.text_color}",
++                    f"borderw={style.outline_px}",
++                    "bordercolor=black@0.9",
+                     f"x={box_x}+({box_w}-text_w)/2",
+                     f"y={y}",
+-                    f"enable='between(t,{start},{end})'",
++                    "y_align=font",
++                    enable,
+                 ]
+-                if caption_box:
+-                    parts += ["box=1", "boxcolor=black@0.35", "boxborderw=10"]
+                 filters.append(":".join(parts))
+         return filters
+ 
+diff --git a/backend/app/infrastructure/workflows/campaign_generation/media_render/render_service.py b/backend/app/infrastructure/workflows/campaign_generation/media_render/render_service.py
+index 2a1d8cd..fa29bb6 100644
+--- a/backend/app/infrastructure/workflows/campaign_generation/media_render/render_service.py
++++ b/backend/app/infrastructure/workflows/campaign_generation/media_render/render_service.py
+@@ -9,8 +9,10 @@ from uuid import UUID
+ 
+ from app.infrastructure.workflows.campaign_generation.artifacts import EditDecisionList
+ from app.infrastructure.workflows.campaign_generation.media_render.captions import (
++    CAPTION_LAYOUT_VERSION,
+     CaptionPlan,
+     CaptionStyle,
++    TextCover,
+     build_caption_plan,
+ )
+ from app.infrastructure.workflows.campaign_generation.media_render.common import (
+@@ -61,19 +63,32 @@ def caption_plan_for(
+     state: CampaignGenerationState,
+     edl: EditDecisionList,
+     style: CaptionStyle | None,
++    covers: list[TextCover] | None = None,
+ ) -> tuple[CaptionPlan, list[str]]:
+-    """Use N20's persisted plan unless a style override (N24 fix) is requested."""
++    """Use N20's persisted plan unless an N24 override (style/covers) is requested.
++
++    A plan from an older layout version is recomputed so stale (unfitted)
++    layouts are never burned.
++    """
+     warnings: list[str] = []
+     n20 = state.get("node_outputs", {}).get("N20") or {}
+-    if style is None and n20.get("caption_plan"):
+-        try:
+-            return CaptionPlan.model_validate(n20["caption_plan"]), warnings
+-        except ValueError:
+-            warnings.append("N20 caption plan was unreadable; layout recomputed.")
+-    elif style is None:
++    raw_plan = n20.get("caption_plan")
++    if style is None and not covers and raw_plan:
++        if raw_plan.get("layout_version") != CAPTION_LAYOUT_VERSION:
++            warnings.append(
++                "N20 caption plan uses an older layout version; layout recomputed."
++            )
++        else:
++            try:
++                return CaptionPlan.model_validate(raw_plan), warnings
++            except ValueError:
++                warnings.append("N20 caption plan was unreadable; layout recomputed.")
++    elif style is None and not covers:
+         warnings.append("N20 caption plan missing; layout computed by the compiler.")
+     return (
+-        build_caption_plan(edl, style=style, safe_zone=placement_safe_zone(state)),
++        build_caption_plan(
++            edl, style=style, safe_zone=placement_safe_zone(state), covers=covers
++        ),
+         warnings,
+     )
+ 
+@@ -85,6 +100,7 @@ async def render_edl(
+     edl: EditDecisionList,
+     node_id: str,
+     style: CaptionStyle | None = None,
++    covers: list[TextCover] | None = None,
+     options: CompileOptions | None = None,
+ ) -> tuple[RenderOutcome, list[str]]:
+     generation_input = state.get("generation_input")
+@@ -97,7 +113,7 @@ async def render_edl(
+             "The EDL uses operations the compiler does not implement.",
+             problems=problems[:50],
+         )
+-    plan, warnings = caption_plan_for(state, edl, style)
++    plan, warnings = caption_plan_for(state, edl, style, covers)
+     critical = [issue for issue in plan.issues if issue.severity == "critical"]
+     if critical:
+         raise NodeUnavailable(
+@@ -126,6 +142,8 @@ async def render_edl(
+         audio=decisions,
+         work_dir=deps.work_dir,
+         voiceover_path=vo_path,
++        style=plan.style,
++        covers=plan.covers,
+     )
+     try:
+         data = await read_file_bytes(render.output_path)
+@@ -187,9 +205,12 @@ def render_payload(outcome: RenderOutcome, *, status: str) -> dict[str, Any]:
+             "audio_video_drift_ms": render.audio_video_drift_ms,
+             "scene_order": render.scene_order,
+             "cues_burned": render.cues_burned,
++            "covers_burned": render.covers_burned,
++            "caption_render": render.caption_render,
+         },
+         "caption_style": plan.style.model_dump(mode="json"),
+         "caption_layout_version": plan.layout_version,
++        "text_covers": [cover.model_dump(mode="json") for cover in plan.covers],
+         "audio_decisions": outcome.audio_decisions,
+         "layout_warnings": [
+             {
+diff --git a/backend/app/infrastructure/workflows/campaign_generation/media_render/resolve_node.py b/backend/app/infrastructure/workflows/campaign_generation/media_render/resolve_node.py
+index cd8c357..9935dcd 100644
+--- a/backend/app/infrastructure/workflows/campaign_generation/media_render/resolve_node.py
++++ b/backend/app/infrastructure/workflows/campaign_generation/media_render/resolve_node.py
+@@ -1,4 +1,18 @@
+-"""N24 graph node: bounded deterministic fixes with at most one recompile."""
++"""N24 graph node: bounded deterministic fixes with at most one recompile.
++
++N23 issues are read with the shared ``RenderReviewIssue`` model (the persisted
++N23 schema) and mapped via ``REVIEW_TO_FINDING_SEVERITY``. Actionable N23 issues
++(confidence >= ``MIN_ACTION_CONFIDENCE``, located in time):
++
++* ``caption_text_collision`` (category ``visual``/``caption_error`` about text,
++  overlapping a burned cue): stronger, more padded backing plates plus opaque
++  covers over N03 OCR boxes that intersect the cue box in that range.
++* ``source_language_leakage``: opaque covers over the N03 OCR boxes visible in
++  that range (mapped source -> output through the EDL). Without N03 boxes for
++  the range the issue is reported unresolved.
++
++N24 never writes new copy: covers are blank boxes and captions are unchanged.
++"""
+ 
+ from __future__ import annotations
+ 
+@@ -7,13 +21,26 @@ from typing import Any
+ from pydantic import ValidationError
+ 
+ from app.core.config import settings
++from app.infrastructure.workflows.campaign_generation.artifacts import (
++    EditDecisionList,
++    NormalizedBox,
++)
++from app.infrastructure.workflows.campaign_generation.media_analysis.contracts import (
++    REVIEW_TO_FINDING_SEVERITY,
++    RenderReviewIssue,
++)
+ from app.infrastructure.workflows.campaign_generation.media_render.captions import (
++    CaptionPlan,
+     CaptionStyle,
++    TextCover,
++    build_caption_plan,
++    map_source_text_covers,
+ )
+ from app.infrastructure.workflows.campaign_generation.media_render.common import (
+     GraphNode,
+     NodeResult,
+     NodeUnavailable,
++    placement_safe_zone,
+     read_edit_decision_list,
+     run_media_node,
+ )
+@@ -28,8 +55,8 @@ from app.infrastructure.workflows.campaign_generation.nodes.resolve_render_issue
+     SAFE_FIX_CODES,
+     RenderIssueFix,
+ )
+-from app.infrastructure.workflows.campaign_generation.nodes.review_render_semantically import (
+-    SemanticReviewIssue,
++from app.infrastructure.workflows.campaign_generation.nodes.transcribe_and_ocr import (
++    TextBox,
+ )
+ from app.infrastructure.workflows.campaign_generation.runtime import CampaignGraphDeps
+ from app.infrastructure.workflows.campaign_generation.state import (
+@@ -38,6 +65,12 @@ from app.infrastructure.workflows.campaign_generation.state import (
+ 
+ NODE_ID = "N24"
+ MAX_RECOMPILES = 1
++MIN_ACTION_CONFIDENCE = 0.5
++# Slack around a reviewer time range when matching cues / OCR boxes.
++_WINDOW_SLACK_MS = 500
++_MAX_COVERS = 60
++COLLISION_CODE = "caption_text_collision"
++LEAKAGE_CODE = "source_language_leakage"
+ LAYOUT_FIX_CODES = frozenset(
+     {
+         "caption_overflow",
+@@ -47,28 +80,81 @@ LAYOUT_FIX_CODES = frozenset(
+         "caption_timing_overlap",
+     }
+ )
+-FIXABLE_CODES = SAFE_FIX_CODES | LAYOUT_FIX_CODES
++COVER_FIX_CODES = frozenset({COLLISION_CODE, LEAKAGE_CODE})
++FIXABLE_CODES = SAFE_FIX_CODES | LAYOUT_FIX_CODES | COVER_FIX_CODES
+ # N22 reports free-text critical issues; only these map to deterministic fixes.
+ _N22_FIXABLE_PREFIXES = {
+     "Audio/video endpoint drift exceeds": "deterministic_audio_trim",
+     "Audio/video endpoint timing could not be measured": "deterministic_audio_trim",
+ }
++# Secondary guard: a visual/caption issue is a text collision only if it is
++# about on-screen text (category + time overlap with a cue are the primary test).
++_TEXT_TERMS = (
++    "text",
++    "caption",
++    "subtitle",
++    "overlay",
++    "legib",
++    "overlap",
++    "collision",
++    "burned",
++    "word",
++)
+ 
+ 
+-def _finding(code: str, severity: str, message: str, source: str) -> dict[str, Any]:
++def _finding(
++    code: str, severity: str, message: str, source: str, **extra: Any
++) -> dict[str, Any]:
+     return {
+         "code": code,
+         "severity": severity,
+         "message": message[:1000],
+         "source": source,
++        **extra,
+     }
+ 
+ 
++def _issue_window(issue: RenderReviewIssue) -> tuple[int, int] | None:
++    if issue.time_ms is None:
++        return None
++    end = issue.end_ms if issue.end_ms is not None else issue.time_ms + 1000
++    return (
++        max(0, issue.time_ms - _WINDOW_SLACK_MS),
++        max(end, issue.time_ms) + _WINDOW_SLACK_MS,
++    )
++
++
++def _overlaps(a: tuple[int, int], b: tuple[int, int]) -> bool:
++    return a[0] < b[1] and b[0] < a[1]
++
++
++def _classify_n23(
++    issue: RenderReviewIssue, cue_windows: list[tuple[int, int]]
++) -> str | None:
++    """Deterministic N24 fix code for an actionable N23 issue, else ``None``."""
++    window = _issue_window(issue)
++    if window is None or issue.confidence < MIN_ACTION_CONFIDENCE:
++        return None
++    if issue.category == "source_language_leakage":
++        return LEAKAGE_CODE
++    if issue.category in {"visual", "caption_error"}:
++        about_text = " ".join(
++            filter(None, (issue.description, issue.evidence, issue.recommended_action))
++        ).lower()
++        if any(term in about_text for term in _TEXT_TERMS) and any(
++            _overlaps(window, cue) for cue in cue_windows
++        ):
++            return COLLISION_CODE
++    return None
++
++
+ def collect_findings(
+     state: CampaignGenerationState,
++    cue_windows: list[tuple[int, int]] | None = None,
+ ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+     """Split N21/N22/N23 findings into (fixable, unresolved, warnings)."""
+     outputs = state.get("node_outputs", {})
++    cue_windows = cue_windows or []
+     fixable: list[dict[str, Any]] = []
+     unresolved: list[dict[str, Any]] = []
+     warnings: list[str] = []
+@@ -102,17 +188,33 @@ def collect_findings(
+         )
+     for raw in n23.get("issues") or []:
+         try:
+-            issue = SemanticReviewIssue.model_validate(raw)
++            issue = RenderReviewIssue.model_validate(raw)
+         except ValidationError:
+             warnings.append("An N23 issue did not match the review schema; ignored.")
+             continue
+-        finding = _finding(issue.code, issue.severity, issue.description, "N23")
+-        if issue.code in FIXABLE_CODES:
++        severity = REVIEW_TO_FINDING_SEVERITY[issue.severity]
++        code = _classify_n23(issue, cue_windows)
++        finding = _finding(
++            code or f"semantic_{issue.category}",
++            severity,
++            issue.description,
++            "N23",
++            category=issue.category,
++            review_severity=issue.severity,
++            time_ms=issue.time_ms,
++            end_ms=issue.end_ms,
++            confidence=issue.confidence,
++            evidence=issue.evidence,
++        )
++        if code is not None:
+             fixable.append(finding)
+-        elif issue.severity == "critical":
++        elif severity in {"critical", "warning"}:
++            # critical blocks the gate; major stays visible but non-blocking.
+             unresolved.append(finding)
+         else:
+-            warnings.append(f"Advisory N23 issue kept for human review: {issue.code}.")
++            warnings.append(
++                f"Advisory N23 issue kept for human review: {issue.category}."
++            )
+ 
+     for item in (outputs.get("N21") or {}).get("layout_warnings") or []:
+         fixable.append(
+@@ -126,11 +228,130 @@ def collect_findings(
+     return fixable, unresolved, warnings
+ 
+ 
++def _current_plan(state: CampaignGenerationState, edl: EditDecisionList) -> CaptionPlan:
++    """Caption layout N21 burned (N20's plan, else recomputed with N21's style)."""
++    n20 = state.get("node_outputs", {}).get("N20") or {}
++    raw = n20.get("caption_plan")
++    if raw:
++        try:
++            return CaptionPlan.model_validate(raw)
++        except ValueError:
++            pass
++    n21 = state.get("node_outputs", {}).get("N21") or {}
++    style = CaptionStyle.model_validate(n21.get("caption_style") or {})
++    return build_caption_plan(edl, style=style, safe_zone=placement_safe_zone(state))
++
++
++def _ocr_source(
++    state: CampaignGenerationState,
++) -> tuple[list[TextBox], str | None, int, int]:
++    """N03 OCR boxes, their source asset id and the source frame size (N02)."""
++    outputs = state.get("node_outputs", {})
++    n03 = outputs.get("N03") or {}
++    n02 = outputs.get("N02") or {}
++    boxes: list[TextBox] = []
++    for raw in n03.get("on_screen_text") or []:
++        try:
++            boxes.append(TextBox.model_validate(raw))
++        except ValidationError:
++            continue
++    asset_id = n03.get("source_asset_id") or n02.get("source_asset_id")
++    width = int(n03.get("width") or n02.get("width") or 0)
++    height = int(n03.get("height") or n02.get("height") or 0)
++    return boxes, (str(asset_id) if asset_id else None), width, height
++
++
++def _intersects(a: NormalizedBox, b: NormalizedBox) -> bool:
++    return (
++        a.x < b.x + b.width
++        and b.x < a.x + a.width
++        and a.y < b.y + b.height
++        and b.y < a.y + a.height
++    )
++
++
++def _covers_for(
++    finding: dict[str, Any],
++    *,
++    edl: EditDecisionList,
++    plan: CaptionPlan,
++    ocr: tuple[list[TextBox], str | None, int, int],
++) -> list[TextCover]:
++    boxes, asset_id, width, height = ocr
++    if not boxes or asset_id is None or finding.get("time_ms") is None:
++        return []
++    time_ms = int(finding["time_ms"])
++    end_ms = int(finding.get("end_ms") or time_ms + 1000)
++    window = (
++        max(0, time_ms - _WINDOW_SLACK_MS),
++        max(end_ms, time_ms) + _WINDOW_SLACK_MS,
++    )
++    # Prefer boxes whose text the reviewer quoted; otherwise every box in range.
++    quoted = " ".join(
++        str(finding.get(k) or "") for k in ("message", "evidence")
++    ).casefold()
++    named = [b for b in boxes if len(b.text) >= 3 and b.text.casefold() in quoted]
++    covers = map_source_text_covers(
++        edl,
++        named or boxes,
++        source_asset_id=asset_id,
++        source_width=width,
++        source_height=height,
++        window_ms=window,
++        reason=f"N24 {finding['code']} cover",
++    )
++    if named and not covers:
++        covers = map_source_text_covers(
++            edl,
++            boxes,
++            source_asset_id=asset_id,
++            source_width=width,
++            source_height=height,
++            window_ms=window,
++            reason=f"N24 {finding['code']} cover",
++        )
++    if finding["code"] == COLLISION_CODE:
++        # Only source text touching a cue plate shown in that range.
++        cue_boxes = [
++            cue.box
++            for cue in plan.cues
++            if _overlaps((cue.start_ms, cue.end_ms), window)
++        ]
++        covers = [c for c in covers if any(_intersects(c.box, b) for b in cue_boxes)]
++    return covers
++
++
+ def _prior_recompiles(state: CampaignGenerationState) -> int:
+     prior = state.get("node_outputs", {}).get(NODE_ID) or {}
+     return int((prior.get("attempts") or {}).get("recompile_count", 0))
+ 
+ 
++def _fixed_style(previous: CaptionStyle, codes: set[str]) -> CaptionStyle:
++    update: dict[str, Any] = {}
++    if codes & {"caption_overflow", "text_overflow"}:
++        update["font_scale"] = max(0.31, round(previous.font_scale * 0.9, 3))
++        update["max_box_height"] = min(0.45, round(previous.max_box_height + 0.1, 3))
++    if "known_overlay_safe_zone_violation" in codes:
++        update["safe_zone_inset"] = min(0.1, previous.safe_zone_inset + 0.02)
++    if COLLISION_CODE in codes:
++        update["backing_alpha"] = max(previous.backing_alpha, 0.95)
++        update["padding_x_px"] = min(120, previous.padding_x_px + 8)
++        update["padding_y_px"] = min(120, previous.padding_y_px + 6)
++    return previous.model_copy(update=update) if update else previous
++
++
++_RATIONALE = {
++    COLLISION_CODE: (
++        "Recompiled with near-opaque, wider-padded caption plates and blank covers "
++        "over colliding source text; pending confirmation by the N22/N23 re-check."
++    ),
++    LEAKAGE_CODE: (
++        "Recompiled with blank opaque covers over N03 OCR source-text boxes in the "
++        "flagged range; pending confirmation by the N22/N23 re-check."
++    ),
++}
++
++
+ def build_resolve_render_issues_graph_node(deps: CampaignGraphDeps) -> GraphNode:
+     async def resolve_render_issues_node(
+         state: CampaignGenerationState,
+@@ -142,7 +363,29 @@ def build_resolve_render_issues_graph_node(deps: CampaignGraphDeps) -> GraphNode
+                 raise NodeUnavailable(
+                     "no_render_to_resolve", "N21 produced no rendered video."
+                 )
+-            fixable, unresolved, warnings = collect_findings(state)
++            edl = read_edit_decision_list(state)
++            plan = _current_plan(state, edl)
++            cue_windows = [(cue.start_ms, cue.end_ms) for cue in plan.cues]
++            fixable, unresolved, warnings = collect_findings(state, cue_windows)
++
++            # Cover-based fixes need N03 OCR boxes for the flagged range.
++            ocr = _ocr_source(state)
++            cover_map: dict[int, list[TextCover]] = {}
++            actionable: list[dict[str, Any]] = []
++            for f in fixable:
++                if f["code"] in COVER_FIX_CODES:
++                    covers = _covers_for(f, edl=edl, plan=plan, ocr=ocr)
++                    if f["code"] == LEAKAGE_CODE and not covers:
++                        warnings.append(
++                            "Source-language leakage has no N03 OCR boxes for its "
++                            "time range; left unresolved (no cover possible)."
++                        )
++                        unresolved.append(f)
++                        continue
++                    cover_map[len(actionable)] = covers
++                actionable.append(f)
++            fixable = actionable
++
+             recompiles = _prior_recompiles(state)
+             attempts = {"recompile_count": recompiles, "max_recompiles": MAX_RECOMPILES}
+             critical_unresolved = [f for f in unresolved if f["severity"] == "critical"]
+@@ -186,52 +429,79 @@ def build_resolve_render_issues_graph_node(deps: CampaignGraphDeps) -> GraphNode
+                     warnings=warnings,
+                 )
+ 
+-            edl = read_edit_decision_list(state)
+-            layout_fix = any(f["code"] in LAYOUT_FIX_CODES for f in fixable)
++            codes = {f["code"] for f in fixable}
+             previous_style = CaptionStyle.model_validate(n21.get("caption_style") or {})
+-            style = (
+-                CaptionStyle(
+-                    font_scale=round(previous_style.font_scale * 0.85, 3),
+-                    safe_zone_inset=min(0.1, previous_style.safe_zone_inset + 0.02),
+-                    max_reading_speed_cps=previous_style.max_reading_speed_cps,
+-                )
+-                if layout_fix
+-                else previous_style
+-            )
++            style = _fixed_style(previous_style, codes)
++            all_covers: list[TextCover] = []
++            for covers in cover_map.values():
++                for cover in covers:
++                    if cover not in all_covers and len(all_covers) < _MAX_COVERS:
++                        all_covers.append(cover)
+             outcome, render_warnings = await render_edl(
+-                deps=deps, state=state, edl=edl, node_id=NODE_ID, style=style
++                deps=deps,
++                state=state,
++                edl=edl,
++                node_id=NODE_ID,
++                style=style,
++                covers=all_covers,
+             )
+             warnings += render_warnings
+-            still_overflowing = any(cue.overflow for cue in outcome.caption_plan.cues)
++            new_plan = outcome.caption_plan
++            still_overflowing = any(cue.overflow for cue in new_plan.cues)
+             drift = outcome.render.audio_video_drift_ms
+             drift_ok = (
+                 drift is not None and drift <= settings.CAMPAIGN_AV_DRIFT_TOLERANCE_MS
+             )
++            burned = {
++                (c.start_ms, c.end_ms, c.box.x, c.box.y)
++                for c in new_plan.covers[: outcome.render.covers_burned]
++            }
+ 
+-            def verified(code: str) -> bool:
+-                if code == "caption_overflow":
++            def verified(position: int, code: str) -> bool:
++                if code in {"caption_overflow", "text_overflow"}:
+                     return not still_overflowing
+                 if code == "deterministic_audio_trim":
+                     return drift_ok
+-                return True
++                if code == COLLISION_CODE:
++                    return new_plan.style.backing_alpha >= 0.95 and bool(new_plan.cues)
++                if code == LEAKAGE_CODE:
++                    wanted = cover_map.get(position) or []
++                    return bool(wanted) and all(
++                        (c.start_ms, c.end_ms, c.box.x, c.box.y) in burned
++                        for c in wanted
++                    )
++                # Never claim an unverified fix.
++                return False
+ 
+             fixes = []
+-            for f in fixable:
+-                ok = verified(f["code"])
++            for position, f in enumerate(fixable):
++                ok = verified(position, f["code"])
++                if f["code"] in COVER_FIX_CODES:
++                    covers_used = len(cover_map.get(position) or [])
++                    rationale = f"{_RATIONALE[f['code']]} Covers: {covers_used}."
++                elif f["code"] in LAYOUT_FIX_CODES:
++                    rationale = (
++                        "Recompiled with auto-fitted captions (grown box, smaller "
++                        "base font)."
++                    )
++                else:
++                    rationale = (
++                        f"Recompiled with exact audio pad/trim; drift {drift} ms."
++                    )
+                 fixes.append(
+                     RenderIssueFix(
+                         issue_code=f["code"],
+                         disposition="fixed_deterministically" if ok else "unresolved",
+-                        rationale=(
+-                            "Recompiled with smaller captions inside a tighter safe zone."
+-                            if f["code"] in LAYOUT_FIX_CODES
+-                            else f"Recompiled with exact audio pad/trim; drift {drift} ms."
+-                        ),
++                        rationale=rationale[:2000],
+                     ).model_dump(mode="json")
+                 )
+                 if not ok:
+-                    unresolved.append({**f, "severity": "critical"})
+-                    critical_unresolved.append(f)
++                    blocking = f["severity"] == "critical" or f["source"] != "N23"
++                    unresolved.append(
++                        {**f, "severity": "critical" if blocking else f["severity"]}
++                    )
++                    if blocking:
++                        critical_unresolved.append(f)
+             attempts["recompile_count"] = recompiles + 1
+             payload = render_payload(outcome, status="rerendered")
+             if critical_unresolved:
+@@ -259,7 +529,7 @@ def build_resolve_render_issues_graph_node(deps: CampaignGraphDeps) -> GraphNode
+             deps=deps,
+             state=state,
+             node_id=NODE_ID,
+-            input_node_ids=("N15", "N20", "N21", "N22", "N23"),
++            input_node_ids=("N02", "N03", "N15", "N20", "N21", "N22", "N23"),
+             body=body,
+         )
+ 
+diff --git a/backend/scripts/smoke_media_render.py b/backend/scripts/smoke_media_render.py
+index f5d7646..ec559e6 100644
+--- a/backend/scripts/smoke_media_render.py
++++ b/backend/scripts/smoke_media_render.py
+@@ -14,6 +14,19 @@ Run from backend/ inside the backend container:
+            real S3 storage, real FFmpeg; runs the real nodes plus N22 technical QA
+            (``CampaignMediaValidationService``). Rendered Asset rows and S3
+            objects are deleted afterwards unless ``--keep-assets``.
++
++Caption backing / auto-fit / N24 cover scenario (Reel 01, EN source -> RO):
++
++    uv run python -m scripts.smoke_media_render --live \
++        --short-id 6a405fdf-bb60-4209-bf09-dcaf016fdd7d --scenario reel01-collision \
++        --n23 synthetic --n23-final-live --frames-dir /tmp/smoke-frames
++
++``reel01-collision`` places 2-3 line Romanian captions (N15-sized 0.67w x 0.06h
++boxes) over the source's burned-in English text, injects N02/N03 payloads with
++the measured OCR box of that text, and (``--n23 synthetic``) N23 issues in the
++real Reel 01 shape (``visual``/critical collision, ``source_language_leakage``/
++major) so N24 exercises backing + cover fixes. ``--n23-final-live`` runs the
++real Gemini N23 once on the final render; N22 runs on N21 and on the final.
+ """
+ 
+ from __future__ import annotations
+@@ -32,13 +45,18 @@ from typing import Any, cast
+ 
+ from sqlmodel import Session, col, select
+ 
++from app.core.config import settings
+ from app.core.database import engine
++from app.infrastructure.ai.prompts.loader import FileCampaignGenerationPromptService
+ from app.infrastructure.storage import get_storage_service
+ from app.infrastructure.workflows.campaign_generation.artifacts import (
+     EditDecisionList,
+     EditScene,
+     NormalizedBox,
+ )
++from app.infrastructure.workflows.campaign_generation.media_analysis.review_render_semantically_node import (
++    build_review_render_semantically_graph_node,
++)
+ from app.infrastructure.workflows.campaign_generation.media_render import (
+     build_align_audio_and_captions_graph_node,
+     build_compile_video_graph_node,
+@@ -165,6 +183,149 @@ def smoke_edl(asset_id: uuid.UUID) -> EditDecisionList:
+     )
+ 
+ 
++REEL01_VOICEOVER_TEXT = (
++    "E iulie 2027 și Ken Carson face show pe scena Beach, Please! "
++    "Ia-ți biletul acum și vino la cel mai mare festival de pe plajă."
++)
++# Measured on Reel 01 (720x1280): burned-in English line "POV: it's July 2027 ...".
++REEL01_SOURCE_TEXT_BOX = {"x": 0.2, "y": 0.153, "width": 0.6, "height": 0.038}
++REEL01_SOURCE_TEXT = (
++    "POV: it's July 2027 and Ken Carson is going crazy on the Beach, Please! stage"
++)
++
++
++def collision_edl(asset_id: uuid.UUID) -> EditDecisionList:
++    """Captions over the burned-in source text; one uncaptioned (leaking) cut."""
++    over_text = NormalizedBox(x=0.165, y=0.14, width=0.67, height=0.06)
++    return EditDecisionList(
++        strategy_id=uuid.uuid4(),
++        placement_rule_version="smoke-v1",
++        approved_cta="Ia-ți biletul acum · Beach, Please! 2027",
++        scenes=[
++            EditScene(
++                source_asset_id=asset_id,
++                source_in_ms=1000,
++                source_out_ms=5000,
++                output_start_ms=0,
++                operation="caption",
++                overlay_text="POV: e iulie 2027 și Ken Carson face show pe scena Beach, Please!",
++                overlay_box=over_text,
++                audio_action="keep",
++                rationale="Localized hook over the original English burned-in line.",
++            ),
++            EditScene(
++                source_asset_id=asset_id,
++                source_in_ms=5000,
++                source_out_ms=10000,
++                output_start_ms=4000,
++                operation="keep",
++                overlay_text=(
++                    "Mii de fani, lumini și energie pe plajă — "
++                    "așa arată cea mai tare noapte a verii în România"
++                ),
++                overlay_box=over_text,
++                audio_action="keep",
++                rationale="Long localized caption to force wrap/grow/shrink auto-fit.",
++            ),
++            EditScene(
++                source_asset_id=asset_id,
++                source_in_ms=10000,
++                source_out_ms=13000,
++                output_start_ms=9000,
++                operation="trim",
++                audio_action="keep",
++                rationale="Uncaptioned crowd cut; the English source line leaks here.",
++            ),
++            EditScene(
++                source_asset_id=asset_id,
++                source_in_ms=13000,
++                source_out_ms=16000,
++                output_start_ms=12000,
++                operation="end_card",
++                audio_action="mute",
++                rationale="Local end card with approved CTA over blurred footage.",
++            ),
++        ],
++    )
++
++
++def reel01_media_outputs(asset_id: uuid.UUID) -> dict[str, Any]:
++    """N02/N03 payloads in the persisted shape (OCR box measured on the source)."""
++    return {
++        "N02": {
++            "status": "completed",
++            "source_asset_id": str(asset_id),
++            "width": 720,
++            "height": 1280,
++            "duration_ms": 42533,
++        },
++        "N03": {
++            "status": "completed",
++            "source_asset_id": str(asset_id),
++            "on_screen_text": [
++                {
++                    "start_ms": 0,
++                    "end_ms": 42500,
++                    "text": REEL01_SOURCE_TEXT,
++                    **REEL01_SOURCE_TEXT_BOX,
++                    "confidence": 0.9,
++                }
++            ],
++            "detected_language": "en",
++        },
++    }
++
++
++def synthetic_n23() -> dict[str, Any]:
++    """N23 issues in the exact shape the real Reel 01 run produced."""
++    return {
++        "status": "issues_found",
++        "observed_language": "ro",
++        "summary": "Synthetic smoke review.",
++        "issues": [
++            {
++                "time_ms": 500,
++                "end_ms": 3500,
++                "severity": "critical",
++                "category": "visual",
++                "description": (
++                    "Localized Romanian captions are rendered on top of the original "
++                    "source English burned-in text without a solid backing, causing "
++                    "text collision and illegibility."
++                ),
++                "evidence": "Two text layers overlap at the top of the frame.",
++                "recommended_action": "Add an opaque backing box behind captions.",
++                "confidence": 0.95,
++            },
++            {
++                "time_ms": 9500,
++                "end_ms": 11500,
++                "severity": "major",
++                "category": "source_language_leakage",
++                "description": "English burned-in source text remains visible.",
++                "evidence": f"'{REEL01_SOURCE_TEXT}' is readable at the top.",
++                "recommended_action": "Cover or remove the English text.",
++                "confidence": 0.85,
++            },
++        ],
++        "warnings": [],
++        "advisory_only": True,
++    }
++
++
++def extract_frames(video: Path, times_s: list[float], out_dir: Path, tag: str) -> None:
++    out_dir.mkdir(parents=True, exist_ok=True)
++    for t in times_s:
++        target = out_dir / f"{tag}-t{t:05.2f}s.png"
++        subprocess.run(
++            ["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", str(video),
++             "-frames:v", "1", str(target)],
++            check=True,
++            timeout=60,
++        )  # fmt: skip
++        print(f"frame: {target}")
++
++
+ def placement_n11() -> dict[str, Any]:
+     return {
+         "status": "verified",
+@@ -221,6 +382,7 @@ async def dry_run(out: Path) -> None:
+             cues=plan.cues,
+             audio=decide_scene_audio(edl, voiceover_available=False),
+             work_dir=work,
++            style=plan.style,
+         )
+         print(render.model_dump_json(indent=2))
+         out.parent.mkdir(parents=True, exist_ok=True)
+@@ -242,18 +404,28 @@ def _summary(node_id: str, update: dict[str, Any], started: float) -> dict[str,
+ async def live_run(args: argparse.Namespace) -> None:
+     storage = get_storage_service()
+     created_assets: list[uuid.UUID] = []
++    reel01 = args.scenario == "reel01-collision"
+     with Session(engine) as session:
+-        campaign = session.get(Campaign, uuid.UUID(args.campaign_id))
++        found: Short | None
++        if args.short_id:
++            found = session.get(Short, uuid.UUID(args.short_id))
++            assert found is not None, "short not found"
++            campaign = session.get(Campaign, found.campaign_id)
++        else:
++            campaign = session.get(Campaign, uuid.UUID(args.campaign_id))
+         assert campaign is not None, "campaign not found"
+         org = session.get(Organization, campaign.organization_id)
+         assert org is not None
+-        short = next(
+-            s
+-            for s in session.exec(
+-                select(Short).where(col(Short.campaign_id) == campaign.id)
+-            ).all()
+-            if s.name.startswith(args.short_name)
+-        )
++        if not args.short_id:
++            found = next(
++                s
++                for s in session.exec(
++                    select(Short).where(col(Short.campaign_id) == campaign.id)
++                ).all()
++                if s.name.startswith(args.short_name)
++            )
++        assert found is not None
++        short: Short = found
+         source_asset = session.get(Asset, short.asset_id)
+         assert source_asset is not None
+         print(
+@@ -264,16 +436,16 @@ async def live_run(args: argparse.Namespace) -> None:
+             organization_id=org.id,
+             organization_owner_id=org.user_id,
+             original_text="smoke",
+-            source_country_name="Romania",
+-            source_country_code="RO",
+-            source_language_name="Romanian",
+-            source_language_code="ro",
++            source_country_name="United States" if reel01 else "Romania",
++            source_country_code="US" if reel01 else "RO",
++            source_language_name="English" if reel01 else "Romanian",
++            source_language_code="en" if reel01 else "ro",
+             objective="awareness",
+             product_context=[],
+-            target_country_code="BG",
+-            target_country_name="Bulgaria",
+-            target_language_code="bg",
+-            target_language_name="Bulgarian",
++            target_country_code="RO" if reel01 else "BG",
++            target_country_name="Romania" if reel01 else "Bulgaria",
++            target_language_code="ro" if reel01 else "bg",
++            target_language_name="Romanian" if reel01 else "Bulgarian",
+             shorts=[
+                 CountryShortInput(
+                     source_short_id=short.id,
+@@ -293,6 +465,7 @@ async def live_run(args: argparse.Namespace) -> None:
+             generation_id=uuid.uuid4(),
+             focus_short_id=short.id,
+         )
++        edl = (collision_edl if reel01 else smoke_edl)(source_asset.id)
+         state: CampaignGenerationState = {
+             "generation_input": generation_input,
+             "workflow_run_id": uuid.uuid4(),
+@@ -300,13 +473,12 @@ async def live_run(args: argparse.Namespace) -> None:
+             "node_outputs": {
+                 "N14": {"voiceover_text": args.voiceover_text},
+                 "N11": placement_n11(),
+-                "N15": {
+-                    "edit_decision_list": smoke_edl(source_asset.id).model_dump(
+-                        mode="json"
+-                    )
+-                },
++                "N15": {"edit_decision_list": edl.model_dump(mode="json")},
++                **(reel01_media_outputs(source_asset.id) if reel01 else {}),
+             },
+         }
++        frames_dir = Path(args.frames_dir) if args.frames_dir else None
++        frame_times = [2.0, 6.5, 10.5, 13.5] if reel01 else [1.5, 5.0, 16.0]
+         persistence = MemoryPersistence()
+         with tempfile.TemporaryDirectory(prefix="smoke-media-run-") as tmp:
+             deps = CampaignGraphDeps(
+@@ -316,9 +488,13 @@ async def live_run(args: argparse.Namespace) -> None:
+                 ai=cast(Any, None),
+                 ai_provider="none",
+                 ai_model="none",
+-                gemini_api_key=None,
++                gemini_api_key=(
++                    settings.GEMINI_API_KEY.get_secret_value()
++                    if settings.GEMINI_API_KEY is not None
++                    else None
++                ),
+                 storage=storage,
+-                prompts=cast(Any, None),
++                prompts=FileCampaignGenerationPromptService(),
+                 work_dir=Path(tmp),
+             )
+ 
+@@ -365,21 +541,47 @@ async def live_run(args: argparse.Namespace) -> None:
+                 print(
+                     f"  N21 video: {n21['video']} drift={n21['render']['audio_video_drift_ms']}ms"
+                 )
++                print(f"  N21 caption_render: {n21['render'].get('caption_render')}")
++                print(f"  N21 layout_warnings: {n21.get('layout_warnings')}")
++                for cue in (n20.get("caption_plan") or {}).get("cues") or []:
++                    print(
++                        f"  fitted cue {cue['index']} {cue['font_size_px']}px lines={cue['lines']} box={cue['box']} overflow={cue['overflow']}"
++                    )
++                if frames_dir is not None:
++                    n21_asset = session.get(Asset, uuid.UUID(n21["video_asset_id"]))
++                    assert n21_asset is not None
++                    n21_path = Path(tmp) / "n21.mp4"
++                    n21_path.write_bytes(
++                        await storage.download_bytes(key=n21_asset.storage_key)
++                    )
++                    extract_frames(n21_path, frame_times, frames_dir, "n21")
+ 
+-                started = time.monotonic()
+-                qa = await CampaignMediaValidationService(
+-                    session
+-                ).validate_render_technically(state)
+-                qa_payload = qa.model_dump(mode="json")
+-                state["node_outputs"] = {**state["node_outputs"], "N22": qa_payload}
+-                print(
+-                    f"[N22] {time.monotonic() - started:6.1f}s status={qa.status} critical={qa.critical_issues} warnings={qa.warnings}"
+-                )
+-                for check in qa.checks:
+-                    print(f"  check {check.key:28} {check.status:8} {check.message}")
++                async def run_n22(label: str) -> None:
++                    started = time.monotonic()
++                    qa = await CampaignMediaValidationService(
++                        session
++                    ).validate_render_technically(state)
++                    qa_payload = qa.model_dump(mode="json")
++                    state["node_outputs"] = {
++                        **state["node_outputs"],
++                        "N22": qa_payload,
++                    }
++                    print(
++                        f"[N22 {label}] {time.monotonic() - started:6.1f}s status={qa.status} critical={qa.critical_issues} warnings={qa.warnings}"
++                    )
++                    for check in qa.checks:
++                        print(
++                            f"  check {check.key:28} {check.status:8} {check.message}"
++                        )
++
++                await run_n22("on N21")
+                 state["node_outputs"] = {
+                     **state["node_outputs"],
+-                    "N23": {"status": "unavailable", "reason": "smoke_not_run"},
++                    "N23": (
++                        synthetic_n23()
++                        if args.n23 == "synthetic"
++                        else {"status": "unavailable", "reason": "smoke_not_run"}
++                    ),
+                 }
+ 
+                 started = time.monotonic()
+@@ -387,8 +589,14 @@ async def live_run(args: argparse.Namespace) -> None:
+                 merge(update)
+                 n24 = _summary("N24", update, started)
+                 print(
+-                    f"  N24 attempts={n24.get('attempts')} fixes={n24.get('fixes')} warnings={n24.get('warnings')}"
++                    f"  N24 status={n24.get('status')} attempts={n24.get('attempts')}"
+                 )
++                for fix in n24.get("fixes") or []:
++                    print(f"  N24 fix {fix}")
++                print(f"  N24 unresolved={n24.get('unresolved')}")
++                print(f"  N24 warnings={n24.get('warnings')}")
++                print(f"  N24 text_covers={n24.get('text_covers')}")
++                print(f"  N24 caption_style={n24.get('caption_style')}")
+                 if (
+                     n24.get("video_asset_id")
+                     and n24["video_asset_id"] != n21["video_asset_id"]
+@@ -404,6 +612,25 @@ async def live_run(args: argparse.Namespace) -> None:
+                 out.write_bytes(data)
+                 print(f"saved {out} ({len(data)} bytes)")
+                 print(json.dumps(ffprobe_summary(out), indent=2))
++                if n24.get("video_asset_id") and n24["video_asset_id"] != n21.get(
++                    "video_asset_id"
++                ):
++                    if frames_dir is not None:
++                        extract_frames(out, frame_times, frames_dir, "n24")
++                    await run_n22("on N24")
++                if args.n23_final_live:
++                    started = time.monotonic()
++                    update = await build_review_render_semantically_graph_node(deps)(
++                        state
++                    )
++                    merge(update)
++                    n23 = _summary("N23", update, started)
++                    print(
++                        f"  N23 render_ref={n23.get('render_ref')} usage={n23.get('usage')}"
++                    )
++                    for issue in n23.get("issues") or []:
++                        print(f"  N23 issue {json.dumps(issue, ensure_ascii=False)}")
++                    print(f"  N23 summary={n23.get('summary')}")
+                 print(
+                     f"attempts: {[(a.node_id, a.status) for a in persistence.attempts]}"
+                 )
+@@ -434,12 +661,27 @@ def main() -> None:
+         help="Localized (Bulgarian) narration fed to N19 as N14's voiceover_text.",
+     )
+     parser.add_argument("--stop-after", choices=["N19", "N20"], default=None)
++    parser.add_argument("--short-id", help="Select the source Short by id.")
++    parser.add_argument(
++        "--scenario", choices=["default", "reel01-collision"], default="default"
++    )
++    parser.add_argument("--n23", choices=["off", "synthetic"], default="off")
++    parser.add_argument(
++        "--n23-final-live",
++        action="store_true",
++        help="Run the real Gemini N23 once on the final render.",
++    )
++    parser.add_argument("--frames-dir", help="Write representative PNG frames here.")
+     args = parser.parse_args()
++    if args.scenario == "reel01-collision" and args.voiceover_text == (
++        DEFAULT_VOICEOVER_TEXT
++    ):
++        args.voiceover_text = REEL01_VOICEOVER_TEXT
+     if args.dry_run:
+         asyncio.run(dry_run(Path(args.out)))
+         return
+-    if not args.campaign_id:
+-        parser.error("--live requires --campaign-id")
++    if not args.campaign_id and not args.short_id:
++        parser.error("--live requires --campaign-id or --short-id")
+     asyncio.run(live_run(args))
+ 
+ 
+diff --git a/backend/app/infrastructure/workflows/campaign_generation/media_render/font_metrics.py b/backend/app/infrastructure/workflows/campaign_generation/media_render/font_metrics.py
+new file mode 100644
+index 0000000..aeadfbd
+--- /dev/null
++++ b/backend/app/infrastructure/workflows/campaign_generation/media_render/font_metrics.py
+@@ -0,0 +1,698 @@
++"""Glyph advance widths of the pinned caption font (DejaVu Sans Bold).
++
++Generated once from ``/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf``
++(``hmtx`` advances via ``cmap``, 2048 units/em) because no font-measurement
++library is installed in the backend image. Covers ASCII, Latin-1, Latin
++Extended-A/B (incl. Romanian ă â î ș ț), Cyrillic, quotes/dashes/ellipsis and
++the euro sign; any other code point uses a conservative wide fallback.
++Kerning is ignored, which only over-estimates width (safe for fitting).
++"""
++
++from __future__ import annotations
++
++UNITS_PER_EM = 2048
++# One em: wider than any common glyph; used for code points outside the table.
++FALLBACK_ADVANCE = 2048
++
++# (first code point, advances...) — 0 marks a code point the font lacks.
++_BLOCKS: tuple[tuple[int, tuple[int, ...]], ...] = (
++    (
++        0x0020,
++        (
++            713,
++            934,
++            1067,
++            1716,
++            1425,
++            2052,
++            1786,
++            627,
++            936,
++            936,
++            1071,
++            1716,
++            778,
++            850,
++            778,
++            748,
++            1425,
++            1425,
++            1425,
++            1425,
++            1425,
++            1425,
++            1425,
++            1425,
++            1425,
++            1425,
++            819,
++            819,
++            1716,
++            1716,
++            1716,
++            1188,
++            2048,
++            1585,
++            1561,
++            1503,
++            1700,
++            1399,
++            1399,
++            1681,
++            1714,
++            762,
++            762,
++            1587,
++            1305,
++            2038,
++            1714,
++            1741,
++            1501,
++            1741,
++            1577,
++            1475,
++            1397,
++            1663,
++            1585,
++            2259,
++            1579,
++            1483,
++            1485,
++            936,
++            748,
++            936,
++            1716,
++            1024,
++            1024,
++            1382,
++            1466,
++            1214,
++            1466,
++            1389,
++            891,
++            1466,
++            1458,
++            702,
++            702,
++            1362,
++            702,
++            2134,
++            1458,
++            1407,
++            1466,
++            1466,
++            1010,
++            1219,
++            979,
++            1458,
++            1335,
++            1892,
++            1321,
++            1335,
++            1192,
++            1458,
++            748,
++            1458,
++            1716,
++        ),
++    ),
++    (
++        0x00A0,
++        (
++            713,
++            934,
++            1425,
++            1425,
++            1303,
++            1425,
++            748,
++            1024,
++            1024,
++            2048,
++            1155,
++            1323,
++            1716,
++            850,
++            2048,
++            1024,
++            1024,
++            1716,
++            897,
++            897,
++            1024,
++            1507,
++            1303,
++            778,
++            1024,
++            897,
++            1155,
++            1323,
++            2120,
++            2120,
++            2120,
++            1188,
++            1585,
++            1585,
++            1585,
++            1585,
++            1585,
++            1585,
++            2222,
++            1503,
++            1399,
++            1399,
++            1399,
++            1399,
++            762,
++            762,
++            762,
++            762,
++            1716,
++            1714,
++            1741,
++            1741,
++            1741,
++            1741,
++            1741,
++            1716,
++            1741,
++            1663,
++            1663,
++            1663,
++            1663,
++            1483,
++            1511,
++            1473,
++            1382,
++            1382,
++            1382,
++            1382,
++            1382,
++            1382,
++            2146,
++            1214,
++            1389,
++            1389,
++            1389,
++            1389,
++            702,
++            702,
++            702,
++            702,
++            1407,
++            1458,
++            1407,
++            1407,
++            1407,
++            1407,
++            1407,
++            1716,
++            1407,
++            1458,
++            1458,
++            1458,
++            1458,
++            1335,
++            1466,
++            1335,
++            1585,
++            1382,
++            1585,
++            1382,
++            1585,
++            1382,
++            1503,
++            1214,
++            1503,
++            1214,
++            1503,
++            1214,
++            1503,
++            1214,
++            1700,
++            1466,
++            1716,
++            1466,
++            1399,
++            1389,
++            1399,
++            1389,
++            1399,
++            1389,
++            1399,
++            1389,
++            1399,
++            1389,
++            1681,
++            1466,
++            1681,
++            1466,
++            1681,
++            1466,
++            1681,
++            1466,
++            1714,
++            1458,
++            1994,
++            1618,
++            762,
++            702,
++            762,
++            702,
++            762,
++            702,
++            762,
++            702,
++            762,
++            702,
++            1524,
++            1404,
++            762,
++            702,
++            1587,
++            1362,
++            1362,
++            1305,
++            702,
++            1305,
++            702,
++            1305,
++            982,
++            1305,
++            1140,
++            1315,
++            760,
++            1714,
++            1458,
++            1714,
++            1458,
++            1714,
++            1458,
++            2013,
++            1714,
++            1458,
++            1741,
++            1407,
++            1741,
++            1407,
++            1741,
++            1407,
++            2390,
++            2241,
++            1577,
++            1010,
++            1577,
++            1010,
++            1577,
++            1010,
++            1475,
++            1219,
++            1475,
++            1219,
++            1475,
++            1219,
++            1475,
++            1219,
++            1397,
++            979,
++            1397,
++            979,
++            1397,
++            979,
++            1663,
++            1458,
++            1663,
++            1458,
++            1663,
++            1458,
++            1663,
++            1458,
++            1663,
++            1458,
++            1663,
++            1458,
++            2259,
++            1892,
++            1483,
++            1335,
++            1483,
++            1485,
++            1192,
++            1485,
++            1192,
++            1485,
++            1192,
++            891,
++            1466,
++            1661,
++            1561,
++            1466,
++            1561,
++            1466,
++            1503,
++            1503,
++            1214,
++            1716,
++            1800,
++            1550,
++            1466,
++            1408,
++            1399,
++            1739,
++            1425,
++            1399,
++            891,
++            1681,
++            1624,
++            2140,
++            892,
++            797,
++            1587,
++            1362,
++            738,
++            1212,
++            2134,
++            1714,
++            1458,
++            1741,
++            1789,
++            1407,
++            2217,
++            1868,
++            1601,
++            1466,
++            1577,
++            1475,
++            1219,
++            1399,
++            1130,
++            979,
++            1447,
++            979,
++            1397,
++            1711,
++            1458,
++            1741,
++            1666,
++            1633,
++            1594,
++            1485,
++            1192,
++            1582,
++            1582,
++            1312,
++            1192,
++            1425,
++            1582,
++            1312,
++            1173,
++            1466,
++            762,
++            1349,
++            1114,
++            762,
++            3185,
++            2892,
++            2658,
++            2067,
++            2007,
++            1404,
++            2476,
++            2416,
++            2160,
++            1585,
++            1382,
++            762,
++            702,
++            1741,
++            1407,
++            1663,
++            1458,
++            1663,
++            1458,
++            1663,
++            1458,
++            1663,
++            1458,
++            1663,
++            1458,
++            1389,
++            1585,
++            1382,
++            1585,
++            1382,
++            2222,
++            2146,
++            1681,
++            1466,
++            1681,
++            1466,
++            1587,
++            1362,
++            1741,
++            1407,
++            1741,
++            1407,
++            1582,
++            1192,
++            702,
++            3185,
++            2892,
++            2658,
++            1681,
++            1466,
++            2639,
++            1612,
++            1714,
++            1458,
++            1585,
++            1382,
++            2222,
++            2146,
++            1741,
++            1407,
++            1585,
++            1382,
++            1585,
++            1382,
++            1399,
++            1389,
++            1399,
++            1389,
++            762,
++            702,
++            762,
++            702,
++            1741,
++            1407,
++            1741,
++            1407,
++            1577,
++            1010,
++            1577,
++            1010,
++            1663,
++            1458,
++            1663,
++            1458,
++            1475,
++            1219,
++            1397,
++            979,
++            1414,
++            1244,
++            1714,
++            1458,
++            1714,
++            1771,
++            1657,
++            1349,
++            1485,
++            1192,
++            1585,
++            1382,
++            1399,
++            1389,
++            1741,
++            1407,
++            1741,
++            1407,
++            1741,
++            1407,
++            1741,
++            1407,
++            1483,
++            1335,
++            1007,
++            1775,
++            1048,
++            702,
++            2228,
++            2228,
++            1585,
++            1503,
++            1214,
++            1305,
++            1397,
++            1219,
++            1192,
++            1601,
++            1258,
++            1561,
++            1663,
++            1585,
++            1399,
++            1389,
++            762,
++            702,
++            1762,
++            1620,
++            1577,
++            1010,
++            1483,
++            1335,
++        ),
++    ),
++    (
++        0x2018,
++        (
++            778,
++            778,
++            778,
++            778,
++            1346,
++            1346,
++            1346,
++            1346,
++        ),
++    ),
++    (
++        0x2013,
++        (
++            1024,
++            2048,
++        ),
++    ),
++    (
++        0x2026,
++        (2048,),
++    ),
++    (
++        0x0400,
++        (
++            1399,
++            1399,
++            1799,
++            1305,
++            1503,
++            1475,
++            762,
++            762,
++            762,
++            2364,
++            2314,
++            1799,
++            1674,
++            1714,
++            1579,
++            1714,
++            1585,
++            1561,
++            1561,
++            1305,
++            1824,
++            1399,
++            2507,
++            1455,
++            1714,
++            1714,
++            1674,
++            1701,
++            2038,
++            1714,
++            1741,
++            1714,
++            1501,
++            1503,
++            1397,
++            1579,
++            2031,
++            1579,
++            1900,
++            1655,
++            2530,
++            2715,
++            1924,
++            2122,
++            1561,
++            1503,
++            2404,
++            1577,
++            1382,
++            1430,
++            1296,
++            1070,
++            1654,
++            1389,
++            2038,
++            1190,
++            1435,
++            1435,
++            1390,
++            1500,
++            1674,
++            1415,
++            1407,
++            1415,
++            1466,
++            1214,
++            1187,
++            1335,
++            2032,
++            1321,
++            1518,
++            1406,
++            2175,
++            2264,
++            1539,
++            1852,
++            1295,
++            1214,
++            1991,
++            1315,
++            1389,
++            1389,
++            1462,
++            1070,
++            1214,
++            1219,
++            702,
++            702,
++            702,
++            2030,
++            1958,
++            1504,
++            1390,
++            1435,
++            1335,
++            1415,
++        ),
++    ),
++    (
++        0x20AC,
++        (1425,),
++    ),
++)
++
++ADVANCES: dict[int, int] = {
++    start + offset: advance
++    for start, advances in _BLOCKS
++    for offset, advance in enumerate(advances)
++    if advance > 0
++}
++
++
++def text_width_px(text: str, font_px: float) -> float:
++    """Rendered advance width of ``text`` at ``font_px`` (no kerning)."""
++    units = sum(ADVANCES.get(ord(char), FALLBACK_ADVANCE) for char in text)
++    return units * font_px / UNITS_PER_EM

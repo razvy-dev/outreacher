@@ -84,6 +84,33 @@ VIS_HI = 0.55
 GATE_DILATE_FRAMES = 2
 # Erase check: edge density left in the text area vs the source.
 ERASE_MAX_EDGE_RATIO = 0.45
+# Per-frame look of the new lettering (translucency, polarity, background
+# drift). Measured on the original letter fill (mask eroded to skip the
+# outline) and on a ring around the letters, in the source and the erased clip.
+LOOK_FILL_ERODE_PX = 2
+LOOK_RING_NEAR_PX = 6
+LOOK_RING_FAR_PX = 12
+LOOK_MIN_SHARE = 0.0005  # mask share below which a measurement is unusable
+LOOK_FLIP_MARGIN = 30.0  # source fill darker than its ring by this: dark text
+LOOK_MIN_SPAN = 30.0  # |plate - background| needed to solve the opacity
+LOOK_MEDIAN_RADIUS = 1  # 3-frame median, reset at cuts
+LOOK_CUT_JUMP = 45.0  # ring luma jump between frames that counts as a cut
+# Mean luma the soft-mask composite loses against the lettered clip (measured
+# on the Beach Please reel: about 5 levels), added back to the target.
+LOOK_COMPOSE_LOSS = 4.0
+# Letter luma jump that is a real change (flicker), not noise: never smoothed.
+LOOK_LEVEL_JUMP = 20.0
+LOOK_MATCH_DEADBAND = 2  # ring luma difference left alone
+# A frame with no removed caption edges and a dark source (strobe black frame)
+# shows no caption: it stays the source, with no lettering and no patch.
+LOOK_BLANK_VIS = 0.05
+LOOK_BLANK_LUMA = 24.0
+LOOK_MAX_GAIN = 1.6
+# A caption that is opaque for a good part of its time and never flips (it only
+# fades at the ends) keeps the legacy on/off path untouched.
+LOOK_GUARD_ALPHA = 0.9
+LOOK_GUARD_SHARE = 0.25
+BLACK_Y = 16.0  # limited-range black: the lettering gain scales above it
 
 ReplacementKey = tuple[int, int]
 _BBOX_RE = re.compile(r"x1:(\d+)\s+x2:(\d+)\s+y1:(\d+)\s+y2:(\d+)")
@@ -126,6 +153,25 @@ class _Rect:
     @property
     def y2(self) -> int:
         return self.y + self.h
+
+
+@dataclass(frozen=True)
+class _Look:
+    """Per-window-frame look of one lettering layer.
+
+    ``alpha`` / ``alpha_neg`` are the opacity of the normal and the negated
+    (dark-on-light) layer and ``gain`` scales the layer's brightness. ``mul``
+    (0..1 factor) and ``screen`` (0..1 pull towards white) bring the erased
+    band to the source's brightness around the letters.
+    """
+
+    band: _Rect
+    alpha: list[float]
+    alpha_neg: list[float]
+    gain: list[float]
+    mul: list[float]
+    screen: list[float]
+    blank: list[bool]
 
 
 @dataclass
@@ -247,6 +293,188 @@ def gate(curve: list[float]) -> list[float]:
         else 0.0
         for n in range(len(curve))
     ]
+
+
+def _fill_gaps(values: list[float | None], default: float) -> list[float]:
+    """Replace unmeasured frames by the nearest earlier (else later) value."""
+    known = [v for v in values if v is not None]
+    last = known[0] if known else default
+    out: list[float] = []
+    for value in values:
+        if value is not None:
+            last = value
+        out.append(last)
+    return out
+
+
+def _median_smooth(values: list[float], breaks: set[int], radius: int) -> list[float]:
+    """Running median that never mixes frames across a cut (a break starts a run)."""
+    run: list[int] = []
+    start = 0
+    for n in range(len(values)):
+        if n in breaks:
+            start = n
+        run.append(start)
+    out: list[float] = []
+    for n, _ in enumerate(values):
+        lo, hi = n, n
+        while lo > max(0, n - radius) and run[lo - 1] == run[n]:
+            lo -= 1
+        while hi < min(len(values) - 1, n + radius) and run[hi + 1] == run[n]:
+            hi += 1
+        part = sorted(values[lo : hi + 1])
+        out.append(part[len(part) // 2])
+    return out
+
+
+@dataclass(frozen=True)
+class _Samples:
+    """Mean luma per window frame, source vs erased clip.
+
+    ``*_fill`` / ``*_ring`` are taken on the original letter fill and on a ring
+    around the letters, ``*_mask`` on the whole letter mask (old and new
+    letters, dilated) the composite replaces.
+    """
+
+    src_fill: list[float]
+    src_ring: list[float]
+    bg_ring: list[float]
+    src_mask: list[float]
+    bg_mask: list[float]
+    ring_ok: bool
+
+
+@dataclass(frozen=True)
+class _PlateStats:
+    """The new lettering over the composite mask: its share and mean luma."""
+
+    share: float  # opacity-weighted share of the mask the letters cover
+    luma: float  # mean luma of the letters (opacity-weighted)
+    luma_neg: float  # same for the negated (dark-on-light) lettering
+
+
+def _padded(values: list[float], size: int) -> list[float]:
+    pad = values[-1] if values else 0.0
+    return [*values[:size], *[pad] * (size - len(values))]
+
+
+def build_look(
+    *,
+    curve: list[float],
+    band: _Rect,
+    samples: _Samples,
+    plate: _PlateStats,
+    ring_plate: _PlateStats | None,
+    cuts: set[int],
+) -> _Look | None:
+    """Per-frame opacity, polarity, gain and background match of the lettering.
+
+    Solves ``src = bg + alpha * share * (plate - bg)`` on the mean luma of the
+    composite mask, with ``bg`` the erased clip brought to the source's
+    brightness around the letters. Returns None when the caption is plain
+    opaque light text on a steady background: the legacy on/off path is then
+    left untouched.
+    """
+    size = len(curve)
+    src_fill = _padded(samples.src_fill, size)
+    src_ring = _padded(samples.src_ring, size)
+    bg_ring = _padded(samples.bg_ring, size)
+    src_mask = _padded(samples.src_mask, size)
+    bg_mask = _padded(samples.bg_mask, size)
+    # Frames where the source shows no caption at all: the output is the source.
+    blank = [
+        curve[n] < LOOK_BLANK_VIS and max(src_fill[n], src_mask[n]) < LOOK_BLANK_LUMA
+        for n in range(size)
+    ]
+    on = [level > 0 and not blank[n] for n, level in enumerate(gate(curve))]
+    ring_ok = samples.ring_ok
+    # Dark text on a light background (white flash frames of a strobing clip).
+    flip = [
+        ring_ok and on[n] and src_fill[n] < src_ring[n] - LOOK_FLIP_MARGIN
+        for n in range(size)
+    ]
+
+    # Erased band -> source brightness around the letters: darken by a factor
+    # or pull towards white, so no pixel clips (a plain offset would).
+    def matched(n: int, want: float) -> tuple[float, float, float]:
+        have = bg_ring[n]
+        if abs(want - have) < LOOK_MATCH_DEADBAND:
+            return 1.0, 0.0, bg_mask[n]
+        if want < have:
+            factor = round(max(0.0, want) / have * 255) / 255
+            return factor, 0.0, bg_mask[n] * factor
+        pull = round((1 - (255 - want) / (255 - have)) * 255) / 255
+        return 1.0, pull, 255 - (255 - bg_mask[n]) * (1 - pull)
+
+    def solve(wants: list[float]) -> tuple[list[float], list[float], list[float]]:
+        mul, screen, bg = [1.0] * size, [0.0] * size, list(bg_mask)
+        if ring_ok:
+            for n in range(size):
+                if on[n]:
+                    mul[n], screen[n], bg[n] = matched(n, wants[n])
+        return mul, screen, bg
+
+    def levels(bg: list[float]) -> list[float | None]:
+        out: list[float | None] = []
+        for n in range(size):
+            span = (plate.luma_neg if flip[n] else plate.luma) - bg[n]
+            if not on[n] or abs(span) < LOOK_MIN_SPAN:
+                out.append(None)
+                continue
+            level = (src_mask[n] + LOOK_COMPOSE_LOSS - bg[n]) / (plate.share * span)
+            out.append(max(0.0, min(3.0, level)))
+        return out
+
+    mul, screen, bg = solve(src_ring)
+    raw = levels(bg)
+    if ring_ok and ring_plate is not None:
+        # The new letters also cover part of the ring: aim the background at
+        # the source ring *after* the letters are drawn over it.
+        wants = list(src_ring)
+        for n in range(size):
+            a = min(1.0, raw[n] or 0.0) * ring_plate.share
+            ink = ring_plate.luma_neg if flip[n] else ring_plate.luma
+            wants[n] = max(0.0, min(255.0, (src_ring[n] - a * ink) / (1 - a)))
+        mul, screen, bg = solve(wants)
+        raw = levels(bg)
+    seen = sorted(v for v in raw if v is not None)
+    if not seen:
+        return None
+    opaque = sum(1 for v in seen if v >= LOOK_GUARD_ALPHA)
+    if not any(flip) and opaque >= LOOK_GUARD_SHARE * len(seen):
+        return None
+    breaks = {
+        n
+        for n in range(1, size)
+        if n in cuts
+        or blank[n]
+        or blank[n - 1]
+        or flip[n] != flip[n - 1]
+        or abs(src_ring[n] - src_ring[n - 1]) > LOOK_CUT_JUMP
+        or abs(src_mask[n] - src_mask[n - 1]) > LOOK_LEVEL_JUMP
+    }
+    level = _median_smooth(_fill_gaps(raw, 1.0), breaks, LOOK_MEDIAN_RADIUS)
+    alpha, alpha_neg, gain = [0.0] * size, [0.0] * size, [1.0] * size
+    for n in range(size):
+        if not on[n]:
+            continue
+        lp = plate.luma_neg if flip[n] else plate.luma
+        opacity = min(1.0, level[n])
+        if level[n] > 1.0:
+            # Source brighter (or darker) than the plate even when opaque.
+            wanted = bg[n] + level[n] * (lp - bg[n])
+            scale = (wanted - BLACK_Y) / max(lp - BLACK_Y, 8.0)
+            gain[n] = max(0.0, min(LOOK_MAX_GAIN, scale))
+        (alpha_neg if flip[n] else alpha)[n] = opacity
+    return _Look(
+        band=band,
+        alpha=alpha,
+        alpha_neg=alpha_neg,
+        gain=gain,
+        mul=mul,
+        screen=screen,
+        blank=blank,
+    )
 
 
 # ----------------------------------------------------------------------- ffmpeg
@@ -726,6 +954,159 @@ class _Context:
         )
         return cached
 
+    # --------------------------------------------------------------- look
+    async def _means(
+        self, inputs: list[str], graph: list[str], sinks: list[str]
+    ) -> list[list[float]]:
+        """Per-frame YAVG of each sink stream of a filter graph."""
+        files = [self.tmp(".txt") for _ in sinks]
+        stats = [
+            f"[{sink}]signalstats,metadata=print:key=lavfi.signalstats.YAVG:"
+            f"file={path}[k{n}]"
+            for n, (sink, path) in enumerate(zip(sinks, files, strict=True))
+        ]
+        maps: list[str] = []
+        for n in range(len(sinks)):
+            maps += ["-map", f"[k{n}]", "-f", "null", "-"]
+        await _ff([*inputs, "-filter_complex", ";".join([*graph, *stats]), *maps])
+        return [
+            [float(v) for v in _YAVG_RE.findall(p.read_text(encoding="utf-8"))]
+            for p in files
+        ]
+
+    async def look_masks(self, mask: Path) -> tuple[Path, Path, bool]:
+        """Letter fill (eroded, no outline) and a ring around the letters."""
+        fill, ring = self.tmp(".png"), self.tmp(".png")
+        erode = ",".join(["erosion"] * LOOK_FILL_ERODE_PX)
+        far = ",".join(["dilation"] * LOOK_RING_FAR_PX)
+        near = ",".join(["dilation"] * LOOK_RING_NEAR_PX)
+        await _ff(
+            [
+                "-i",
+                str(mask),
+                "-filter_complex",
+                (
+                    "[0:v]format=gray,lut=y='if(gt(val,127),255,0)',split=3[a][b][c];"
+                    f"[a]{erode}[f];[b]{far}[d];[c]{near}[n];"
+                    "[d][n]blend=all_mode=subtract[r]"
+                ),
+                "-map",
+                "[f]",
+                "-frames:v",
+                "1",
+                "-update",
+                "1",
+                str(fill),
+                "-map",
+                "[r]",
+                "-frames:v",
+                "1",
+                "-update",
+                "1",
+                str(ring),
+            ]
+        )
+        if await self._yavg(fill, "format=gray") / 255.0 < LOOK_MIN_SHARE:
+            fill = mask  # thin letters: no interior left after the erosion
+        ring_ok = await self._yavg(ring, "format=gray") / 255.0 >= LOOK_MIN_SHARE
+        return fill, ring, ring_ok
+
+    async def look_series(
+        self,
+        window: _Window,
+        erased: Path,
+        area: _Rect,
+        band: _Rect,
+        masks: tuple[Path, Path, Path],
+    ) -> _Samples:
+        """Mean luma per frame on letter fill, ring and mask: source vs erased."""
+        fill, ring, letters = masks
+        crop = f"crop={area.w}:{area.h}:{area.x}:{area.y}"
+        crop_band = f"crop={band.w}:{band.h}:{band.x}:{band.y}"
+        loop = ["-loop", "1", "-framerate", str(FPS), "-t", _s(window.clip_ms)]
+        inputs = [
+            *self._diff_inputs(window, erased),
+            *[a for path in masks for a in (*loop, "-i", str(path))],
+        ]
+        graph = [
+            f"[0:v]fps={FPS},scale={self.width}:{self.height},setsar=1,split=2"
+            f"[sa][sb];[sa]{crop},format=gray,split=2[s1][s2];"
+            f"[sb]{crop_band},format=gray[s3]",
+            f"[1:v]fps={FPS},setsar=1,split=2[ea][eb];"
+            f"[ea]{crop},format=gray,split=2[e1][e2];"
+            f"[eb]{crop_band},format=gray[e3]",
+            "[2:v]format=gray,split=2[f1][f2]",
+            "[3:v]format=gray,split=2[r1][r2]",
+            "[4:v]format=gray,split=2[q1][q2]",
+        ]
+        pairs = (
+            ("s1", "f1"),
+            ("e1", "f2"),
+            ("s2", "r1"),
+            ("e2", "r2"),
+            ("s3", "q1"),
+            ("e3", "q2"),
+        )
+        for n, (video, matte) in enumerate(pairs):
+            graph.append(f"[{video}][{matte}]blend=all_mode=multiply:shortest=1[p{n}]")
+        sums = await self._means(inputs, graph, [f"p{n}" for n in range(6)])
+        means = [
+            await self._yavg(fill, "format=gray"),
+            await self._yavg(ring, "format=gray"),
+            await self._yavg(letters, "format=gray"),
+        ]
+        scale = [means[0], means[0], means[1], means[1], means[2], means[2]]
+        scaled = [
+            [v * 255.0 / max(m, 1e-6) for v in series]
+            for series, m in zip(sums, scale, strict=True)
+        ]
+        return _Samples(
+            src_fill=scaled[0],
+            src_ring=scaled[2],
+            bg_ring=scaled[3],
+            src_mask=scaled[4],
+            bg_mask=scaled[5],
+            ring_ok=means[1] / 255.0 >= LOOK_MIN_SHARE,
+        )
+
+    async def plate_stats(
+        self, placed: Path, rect: _Rect, matte: Path
+    ) -> _PlateStats | None:
+        """Share and mean luma of the new lettering over a mask (rect-sized).
+
+        Luma is measured through the same RGB to video conversion the overlay
+        uses, weighted by the lettering's opacity (outline and halo included),
+        so it is comparable to the source's mean over the same pixels.
+        """
+        crop = f"crop={rect.w}:{rect.h}:{rect.x}:{rect.y}"
+        mult = "blend=all_mode=multiply:shortest=1"
+        stats = await self._means(
+            ["-i", str(placed), "-i", str(matte)],
+            [
+                f"[0:v]format=rgba,{crop},split=3[p1][p2][p3]",
+                "[p1]alphaextract,split=3[a1][a2][a3]",
+                "[p2]format=yuv420p,format=gray[yp]",
+                "[p3]lutrgb=r=negval:g=negval:b=negval,format=yuv420p,format=gray[yn]",
+                "[1:v]format=gray,split=4[m1][m2][m3][m4]",
+                f"[a1][m1]{mult}[sa]",
+                f"[a2][yp]{mult}[ay]",
+                f"[ay][m2]{mult}[sy]",
+                f"[a3][yn]{mult}[ayn]",
+                f"[ayn][m3]{mult}[syn]",
+            ],
+            ["sa", "sy", "syn", "m4"],
+        )
+        if not all(stats):
+            return None
+        alpha, light, light_neg, inside = (series[-1] for series in stats)
+        if alpha <= 0.0 or inside <= 0.0:
+            return None
+        return _PlateStats(
+            share=alpha / inside,
+            luma=light * 255.0 / alpha,
+            luma_neg=light_neg * 255.0 / alpha,
+        )
+
     async def letter_mask(
         self, text_mask: Path, area: _Rect, placed: Path, band: _Rect
     ) -> Path:
@@ -843,12 +1224,12 @@ async def apply_aleph_text_edits(
         result=result,
     )
     finished: list[
-        tuple[_Window, Path, list[tuple[_Item, _Rect, list[float], Path]]]
+        tuple[_Window, Path, list[tuple[_Item, _Rect, list[float], Path, bool]]]
     ] = []
     for window in windows:
         where = f"{window.clip_start_ms}-{window.clip_end_ms} ms"
-        layers: list[tuple[Path, list[float]]] = []
-        bands: list[tuple[_Item, _Rect, list[float], Path]] = []
+        layers: list[tuple[Path, list[float], _Look | None]] = []
+        bands: list[tuple[_Item, _Rect, list[float], Path, bool]] = []
         erased: Path | None = None
         for strong in (False, True):
             layers, bands = [], []
@@ -865,7 +1246,7 @@ async def apply_aleph_text_edits(
             incomplete = False
             for item in window.items:
                 try:
-                    band, layer, curve, letters = await _letter_item(
+                    band, layer, curve, letters, look = await _letter_item(
                         ctx, window, erased, item
                     )
                 except TextEditError as exc:
@@ -878,8 +1259,16 @@ async def apply_aleph_text_edits(
                         f"{exc.message}); cover-box fallback used."
                     )
                     continue
-                layers.append((layer, curve))
-                bands.append((item, band, curve, letters))
+                layers.append((layer, curve, look))
+                bands.append(
+                    (
+                        item,
+                        band,
+                        _composite_gate(curve, look),
+                        letters,
+                        look is not None,
+                    )
+                )
             if not incomplete:
                 break
             result.warnings.append(
@@ -927,7 +1316,7 @@ RETRY_ERASE_CODES = frozenset({"erase_incomplete", "original_text_not_found"})
 
 async def _letter_item(
     ctx: _Context, window: _Window, erased: Path, item: _Item
-) -> tuple[_Rect, Path, list[float], Path]:
+) -> tuple[_Rect, Path, list[float], Path, _Look | None]:
     area = ctx.search_rect(item.replacement)
     values = await ctx.removed_edges(window, erased, area)
     if not values:
@@ -974,38 +1363,214 @@ async def _letter_item(
     y2 = min(ctx.height, max(original.y2, rect.y2) + BAND_PAD_PX)
     band = _Rect(x0, y0, max(2, _even(x2 - x0)), max(2, _even(y2 - y0)))
     letters = await ctx.letter_mask(mask, area, placed, band)
-    return band, placed, curve, letters
+    look = await _measure_look(
+        ctx, window, erased, area, mask, placed, band, letters, curve
+    )
+    return band, placed, curve, letters, look
+
+
+def _composite_gate(curve: list[float], look: _Look | None) -> list[float]:
+    """Frames where the composite replaces the source: none where it shows no caption."""
+    gated = gate(curve)
+    if look is None:
+        return gated
+    return [
+        0.0 if off else g for g, off in zip(gated, look.blank, strict=False)
+    ] + gated[len(look.blank) :]
+
+
+def _param_clip(values: list[float], neutral: float) -> bytes:
+    """Raw 2x2 yuv420p frames, one per window frame, luma = the 0..1 parameter.
+
+    ``neutral`` (1 for multiply, 0 for screen) leaves a pixel unchanged and is
+    also what the chroma planes hold.
+    """
+    code = round(neutral * 255)
+    return b"".join(
+        bytes([max(0, min(255, round(v * 255)))] * 4 + [code, code])
+        for v in (*values, neutral, neutral, neutral)
+    )
+
+
+async def _measure_look(
+    ctx: _Context,
+    window: _Window,
+    erased: Path,
+    area: _Rect,
+    mask: Path,
+    placed: Path,
+    band: _Rect,
+    letters: Path,
+    curve: list[float],
+) -> _Look | None:
+    """Per-frame opacity, polarity and background match for one lettering layer.
+
+    A measurement problem never fails the render: the lettering then keeps the
+    plain on/off look.
+    """
+    try:
+        plate = await ctx.plate_stats(placed, band, letters)
+        if plate is None:
+            return None
+        fill, ring, _ = await ctx.look_masks(mask)
+        ring_plate = await ctx.plate_stats(placed, area, ring)
+        samples = await ctx.look_series(
+            window, erased, area, band, (fill, ring, letters)
+        )
+        cuts = {
+            round((cut - window.clip_start_ms) * FPS / 1000)
+            for cut in await _scene_cuts(
+                ctx.source, window.clip_start_ms, window.clip_end_ms
+            )
+        }
+    except (TextEditError, OSError, ValueError, IndexError) as exc:
+        logger.warning("text lettering look not measured: %s", exc)
+        return None
+    look = build_look(
+        curve=curve,
+        band=band,
+        samples=samples,
+        plate=plate,
+        ring_plate=ring_plate,
+        cuts=cuts,
+    )
+    if look is not None:
+        logger.info(
+            "lettering look %s-%s ms: plate %.0f/%.0f share %.2f, %d flipped "
+            "frames, background match on %d frames",
+            window.clip_start_ms,
+            window.clip_end_ms,
+            plate.luma,
+            plate.luma_neg,
+            plate.share,
+            sum(1 for a in look.alpha_neg if a > 0),
+            sum(1 for m, c in zip(look.mul, look.screen, strict=True) if m < 1 or c),
+        )
+    return look
 
 
 async def _window_video(
     ctx: _Context,
     window: _Window,
     erased: Path,
-    layers: list[tuple[Path, list[float]]],
+    layers: list[tuple[Path, list[float], _Look | None]],
 ) -> Path:
-    """Erased window with each lettering layer at its per-frame opacity."""
+    """Erased window with each lettering layer at its per-frame look."""
     inputs = ["-i", str(erased)]
     filters: list[str] = []
     current = "0:v"
     dur = _s(window.clip_ms)
-    for n, (layer, curve) in enumerate(layers, start=1):
-        commands = ctx.tmp(".cmd")
-        commands.write_text(
-            "".join(
-                f"{i / FPS:.4f} colorchannelmixer@l{n} aa {level:.3f};\n"
-                for i, level in enumerate(curve)
-            ),
-            encoding="utf-8",
-        )
-        inputs += ["-loop", "1", "-framerate", str(FPS), "-t", dur, "-i", str(layer)]
-        filters += [
-            (
-                f"[{n}:v]format=rgba,sendcmd=f={commands},"
-                f"colorchannelmixer@l{n}=aa=0[l{n}]"
-            ),
-            f"[{current}][l{n}]overlay=0:0:format=auto:eof_action=pass[o{n}]",
-        ]
-        current = f"o{n}"
+    index = 0
+    if any(look is not None for _, _, look in layers):
+        # The erased chunks join with repeated timestamps; conform them here
+        # exactly as the look was measured so frame n of both is the same.
+        filters.append(f"[0:v]fps={FPS}[base]")
+        current = "base"
+    for n, (layer, curve, look) in enumerate(layers, start=1):
+        if look is None:
+            index += 1
+            commands = ctx.tmp(".cmd")
+            commands.write_text(
+                "".join(
+                    f"{i / FPS:.4f} colorchannelmixer@l{n} aa {level:.3f};\n"
+                    for i, level in enumerate(curve)
+                ),
+                encoding="utf-8",
+            )
+            inputs += [
+                "-loop",
+                "1",
+                "-framerate",
+                str(FPS),
+                "-t",
+                dur,
+                "-i",
+                str(layer),
+            ]
+            filters += [
+                (
+                    f"[{index}:v]format=rgba,sendcmd=f={commands},"
+                    f"colorchannelmixer@l{n}=aa=0[l{n}]"
+                ),
+                f"[{current}][l{n}]overlay=0:0:format=auto:eof_action=pass[o{n}]",
+            ]
+            current = f"o{n}"
+            continue
+        b = look.band
+        for tag, values, mode, neutral in (
+            ("mul", look.mul, "multiply", 1.0),
+            ("scr", look.screen, "screen", 0.0),
+        ):
+            if all(v == neutral for v in values):
+                continue
+            # Match the erased band to the source around the letters, with a
+            # per-frame factor kept in a tiny raw clip (one 2x2 frame each).
+            raw = ctx.tmp(".yuv")
+            raw.write_bytes(_param_clip(values, neutral))
+            inputs += [
+                "-f",
+                "rawvideo",
+                "-pixel_format",
+                "yuv420p",
+                "-video_size",
+                "2x2",
+                "-framerate",
+                str(FPS),
+                "-i",
+                str(raw),
+            ]
+            index += 1
+            filters += [
+                f"[{current}]split=2[w{n}{tag}][u{n}{tag}]",
+                (f"[w{n}{tag}]crop={b.w}:{b.h}:{b.x}:{b.y},format=yuv420p[ba{n}{tag}]"),
+                (
+                    f"[{index}:v]scale={b.w}:{b.h}:flags=neighbor,"
+                    f"format=yuv420p[sh{n}{tag}]"
+                ),
+                (
+                    f"[ba{n}{tag}][sh{n}{tag}]blend=all_mode={mode}:shortest=1"
+                    f"[bs{n}{tag}]"
+                ),
+                f"[u{n}{tag}][bs{n}{tag}]overlay={b.x}:{b.y}:format=yuv420[s{n}{tag}]",
+            ]
+            current = f"s{n}{tag}"
+        variants = [("p", look.alpha, False)]
+        if any(look.alpha_neg):
+            variants.append(("m", look.alpha_neg, True))
+        for tag, alpha, negate in variants:
+            index += 1
+            name = f"colorchannelmixer@l{n}{tag}"
+            commands = ctx.tmp(".cmd")
+            commands.write_text(
+                "".join(
+                    # Just before the frame's timestamp, so rounding never
+                    # delays a command by one frame.
+                    f"{max(0.0, i / FPS - 0.004):.4f} {name} aa {level:.3f}, "
+                    f"{name} rr {g:.3f}, {name} gg {g:.3f}, {name} bb {g:.3f};\n"
+                    for i, (level, g) in enumerate(zip(alpha, look.gain, strict=True))
+                ),
+                encoding="utf-8",
+            )
+            inputs += [
+                "-loop",
+                "1",
+                "-framerate",
+                str(FPS),
+                "-t",
+                dur,
+                "-i",
+                str(layer),
+            ]
+            flip = ",lutrgb=r=negval:g=negval:b=negval" if negate else ""
+            filters += [
+                (
+                    f"[{index}:v]format=rgba{flip},sendcmd=f={commands},"
+                    f"{name}=aa=0[l{n}{tag}]"
+                ),
+                f"[{current}][l{n}{tag}]overlay=0:0:format=auto:eof_action=pass"
+                f"[o{n}{tag}]",
+            ]
+            current = f"o{n}{tag}"
     output = ctx.tmp(".mp4")
     await _ff(
         [
@@ -1033,7 +1598,9 @@ async def _window_video(
 
 async def _composite(
     ctx: _Context,
-    finished: list[tuple[_Window, Path, list[tuple[_Item, _Rect, list[float], Path]]]],
+    finished: list[
+        tuple[_Window, Path, list[tuple[_Item, _Rect, list[float], Path, bool]]]
+    ],
 ) -> Path:
     """Replace only the pixels around each caption's letters in the source."""
     inputs: list[str] = ["-i", str(ctx.source)]
@@ -1049,7 +1616,7 @@ async def _composite(
         filters.append(
             f"[{clip_index}:v]split={len(bands)}" + "".join(f"[{s}]" for s in split)
         )
-        for (item, band, curve, letters), src in zip(bands, split, strict=True):
+        for (item, band, gates, letters, exact), src in zip(bands, split, strict=True):
             index += 1
             inputs += [
                 "-loop",
@@ -1064,8 +1631,11 @@ async def _composite(
             commands = ctx.tmp(".cmd")
             commands.write_text(
                 "".join(
-                    f"{i / FPS:.4f} colorchannelmixer@g{label} aa {level:.0f};\n"
-                    for i, level in enumerate(gate(curve))
+                    # Look windows: just before the frame's timestamp, so
+                    # rounding never delays a switch by one frame.
+                    f"{max(0.0, i / FPS - (0.004 if exact else 0.0)):.4f} "
+                    f"colorchannelmixer@g{label} aa {level:.0f};\n"
+                    for i, level in enumerate(gates)
                 ),
                 encoding="utf-8",
             )

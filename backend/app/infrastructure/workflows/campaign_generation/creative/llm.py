@@ -116,7 +116,7 @@ _PROMPT_VERSIONS: dict[str, str] = {
     "evaluate_draft": "1.6",
     "draft_localized_copy": "1.4",
     "revise_draft_once": "1.3",
-    "plan_video_edit": "1.4",
+    "plan_video_edit": "1.5",
 }
 
 
