@@ -619,7 +619,7 @@ def ensure_campaigns(api: Api, product_ids: dict[str, str]) -> dict[str, str]:
     for campaign in CAMPAIGNS:
         payload = {
             "name": campaign["name"],
-            "product_id": product_ids[campaign["product"]],
+            "product_ids": [product_ids[campaign["product"]]],
             "original_text": campaign["original_text"],
             "source_country_code": "RO",
             "source_language_code": RO,
@@ -631,11 +631,17 @@ def ensure_campaigns(api: Api, product_ids: dict[str, str]) -> dict[str, str]:
             logger.info("✓ Campaign created: %s", campaign["name"])
         else:
             current = match.get("current_input") or {}
-            changes = {
-                key: value
-                for key, value in payload.items()
-                if key != "name" and str(current.get(key)) != str(value)
-            }
+            changes: dict[str, Any] = {}
+            if list(match.get("product_ids") or []) != payload["product_ids"]:
+                changes["product_ids"] = payload["product_ids"]
+            for key in (
+                "original_text",
+                "source_country_code",
+                "source_language_code",
+                "objective",
+            ):
+                if str(current.get(key)) != str(payload[key]):
+                    changes[key] = payload[key]
             saved = match
             if changes:
                 saved = api.patch(f"/campaigns/{match['id']}", json_body=changes)
@@ -877,12 +883,12 @@ def main() -> int:
         [campaign_ids[c["name"]] for c in CAMPAIGNS if c.get("reels")]
         or [campaign_ids[c["name"]] for c in CAMPAIGNS],
     )
-    creators = (
-        [tuple(item.split(":", 1)) for item in args.creator]
-        if args.creator
-        else CREATORS
-    )
-    ensure_creators(api, org_id, creators)  # type: ignore[arg-type]
+    # creators = (
+    #     [tuple(item.split(":", 1)) for item in args.creator]
+    #     if args.creator
+    #     else CREATORS
+    # )
+    # ensure_creators(api, org_id, creators)  # type: ignore[arg-type]
     run_research(api, org_id)
     reindex_search(api)
     refresh_knowledge(api, org_id)

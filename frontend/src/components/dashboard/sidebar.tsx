@@ -12,7 +12,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
-  UsersRound,
+  // UsersRound,
   type LucideIcon,
 } from "lucide-react";
 import { useCampaigns } from "@/hooks/use-campaigns";
@@ -324,13 +324,13 @@ export function Sidebar() {
           expanded={expanded}
           onExpandSidebar={() => setExpanded(true)}
         />
-        <NavLink
+        {/* <NavLink
           href="/dashboard/creators"
           label="Influencers"
           icon={UsersRound}
           active={pathname.startsWith("/dashboard/creators")}
           expanded={expanded}
-        />
+        /> */}
         <NavLink
           href="/dashboard/chat"
           label="Chat"

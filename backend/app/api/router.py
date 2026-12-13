@@ -14,7 +14,6 @@ from app.modules.campaign_workflow.export_router import (
 from app.modules.campaign_workflow.router import router as campaign_workflow_router
 from app.modules.chat.router import router as chat_router
 from app.modules.country.router import router as country_router
-from app.modules.creators.router import router as creators_router
 from app.modules.health.router import router as health_router
 from app.modules.icp.router import router as icp_router
 from app.modules.industry.router import router as industry_router
@@ -35,6 +34,7 @@ from app.modules.search.router import router as search_router
 from app.modules.short.router import router as short_router
 from app.modules.users.router import router as users_router
 
+# from app.modules.creators.router import router as creators_router
 api_router = APIRouter()
 api_router.include_router(assets_router)
 api_router.include_router(brand_router)
@@ -48,7 +48,7 @@ api_router.include_router(auth_router)
 api_router.include_router(users_router)
 api_router.include_router(health_router)
 api_router.include_router(country_router)
-api_router.include_router(creators_router)
+# api_router.include_router(creators_router)
 api_router.include_router(industry_router)
 api_router.include_router(interests_router)
 api_router.include_router(icp_router)
