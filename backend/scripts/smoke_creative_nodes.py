@@ -8,23 +8,33 @@ Uses an in-memory fake persistence (no DB rows) and one of two fixtures:
   (English source, 42.6 s, persistent POV caption naming an artist, artist
   poster at the end; N12 insufficient_evidence approved at N13), stored in
   ``scripts/fixtures/creative-reel01-en-v1.json`` (no Gemini call needed).
+* ``--acceptance`` - five sanitized visual/copy/timing fixtures: silent product
+  demo, spoken ad with OCR, missing/low-confidence visual evidence, short video
+  with a long target-language script, and an immutable qualified claim.
 
 ``--live`` calls the configured chat provider (settings.AI_PROVIDER/AI_MODEL with
 AI_MODEL_FALLBACKS); without it the script only validates the fixture contracts.
 
     docker compose exec -T backend sh -c \
       'cd /app && uv run python scripts/smoke_creative_nodes.py --live \
-         --fixture reel01 --target-language ro'
+         --fixture reel01 --target-language ro
+    uv run python scripts/smoke_creative_nodes.py --acceptance \
+      --export-artifacts /tmp/creative-baseline
+    uv run python scripts/smoke_creative_nodes.py --compare-artifacts \
+      /tmp/creative-baseline/silent-product-demo /tmp/creative-candidate/silent-product-demo
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import copy
+import difflib
 import json
 import sys
 import time
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
@@ -157,7 +167,7 @@ _CANNED: dict[str, dict[str, Any]] = {
     },
     "LocalizedCopyResponse": {
         "headline": "Най-голямото трап парти е на една граница разстояние",
-        "primary_text": "Beach, Please! 2027 - 9-12 юли, Костинещи. Early Bird: 549 RON (~110 EUR).",
+        "primary_text": "Beach, Please! 2027 - 9-12 юли, Костинещи. Early Bird: 549 RON (~110 EUR) до 31 януари.",
         "call_to_action": "Вземи Early Bird пропуск на beachplease.ro",
         "on_screen_hook": "Лятото ти е на една граница",
         "caption_lines": [
@@ -244,8 +254,167 @@ _CANNED: dict[str, dict[str, Any]] = {
 }
 
 
+def canned_response(model_name: str, fixture_name: str) -> dict[str, Any]:
+    """Deterministic dry-run provider output, tailored only where a fixture needs it."""
+    if model_name == "VoiceoverShorteningResponse":
+        if fixture_name == "long-script-short-video":
+            return {
+                "voiceover_text": (
+                    "Early Bird 549 RON 110 EUR bis 31. Januar auf beachplease.ro. "
+                    "Dieser Text bleibt absichtlich zu lang, damit die deterministische "
+                    "Budgetlogik ihn an einer Satzgrenze kuerzen muss."
+                ),
+                "warnings": ["fake provider did not shorten enough"],
+            }
+        return {
+            "voiceover_text": (
+                "Early Bird 549 RON 110 EUR until 31 January at beachplease.ro. "
+                "This deliberately remains too long so the deterministic budget "
+                "fallback must cut it at a sentence boundary."
+            ),
+            "warnings": ["fake provider did not shorten enough"],
+        }
+    data = copy.deepcopy(_CANNED[model_name])
+    if model_name == "SourceStrategyAnalysis" and fixture_name == "silent-product-demo":
+        data["objective"] = "product_sales"
+        data["objective_evidence"] = [
+            {"evidence_id": "copy", "source": "copy", "quote": "leakproof bottle"}
+        ]
+        data["observations"] = [
+            {
+                "field": "hook",
+                "value": "A silent visible demonstration shows the bottle cap being closed and the bottle inverted without spills.",
+                "provenance": "inferred",
+                "confidence": "high",
+                "evidence": [
+                    {
+                        "evidence_id": "vis-scene-2",
+                        "source": "visual_scene",
+                        "start_ms": 4000,
+                        "end_ms": 8000,
+                    }
+                ],
+            },
+            {
+                "field": "conversion_mechanism",
+                "value": "The demonstration supports a product purchase offer without relying on speech or OCR.",
+                "provenance": "inferred",
+                "confidence": "medium",
+                "evidence": [
+                    {
+                        "evidence_id": "vis-scene-3",
+                        "source": "visual_scene",
+                        "start_ms": 8000,
+                        "end_ms": 12000,
+                    }
+                ],
+            },
+        ]
+    if model_name == "LocalizedCopyResponse":
+        if fixture_name in {"silent-product-demo", "qualified-claim"}:
+            data.update(
+                {
+                    "headline": "A leakproof bottle, proven without a word",
+                    "primary_text": (
+                        "The bottle is leakproof when the cap is fully closed. "
+                        "Watch the cap close, the bottle invert, and water stay inside. "
+                        "Launch offer: 29 USD until 31 January at example.com/shop."
+                    ),
+                    "call_to_action": "Buy the 29 USD launch offer at example.com/shop",
+                    "on_screen_hook": "Leakproof when fully closed",
+                    "caption_lines": [
+                        "Leakproof when fully closed",
+                        "See the visible cap test",
+                        "29 USD until 31 January",
+                    ],
+                    "short_title": "Leakproof bottle demo - launch offer",
+                    "voiceover_text": (
+                        "Watch the cap close and the bottle invert. It is leakproof "
+                        "when the cap is fully closed. The 29 USD launch offer ends "
+                        "31 January at example.com/shop."
+                    ),
+                    "rationale": "The silent visual demonstration is the evidence for the hook.",
+                    "evidence_ids": ["vis-scene-1", "vis-scene-2", "vis-scene-3"],
+                    "claim_refs": (
+                        ["claim-leakproof"]
+                        if fixture_name == "qualified-claim"
+                        else []
+                    ),
+                }
+            )
+        elif fixture_name == "long-script-short-video":
+            long_tail = " ".join(
+                f"Satz {index} ergaenzt weitere Details zum Strandurlaub, den Tickets und den Sommerplan."
+                for index in range(1, 12)
+            )
+            data.update(
+                {
+                    "headline": "Der Sommer ist nur eine Grenze entfernt",
+                    "primary_text": "Beach, Please! 2027: 9.-12. Juli in Costinesti. Early Bird 549 RON (~110 EUR) bis 31. Januar, Tickets auf beachplease.ro.",
+                    "call_to_action": "Early-Bird-Ticket auf beachplease.ro sichern",
+                    "on_screen_hook": "Dein Sommer ist nah",
+                    "caption_lines": [
+                        "Dein Sommer ist nah",
+                        "9.-12. Juli, Costinesti",
+                        "Early Bird ~110 EUR",
+                    ],
+                    "short_title": "Beach, Please! 2027 - Early Bird (DE)",
+                    "rationale": "Short target video needs a compact localized script.",
+                }
+            )
+            data["voiceover_text"] = (
+                "Early Bird 549 RON 110 EUR bis 31. Januar auf beachplease.ro. "
+                + long_tail
+            )
+    if model_name == "EditBriefResponse":
+        if fixture_name in {"silent-product-demo", "qualified-claim"}:
+            data["sequence"] = [
+                {
+                    "scene_id": "scene-2",
+                    "caption_text": "Leakproof when fully closed",
+                    "evidence_ids": ["vis-scene-2"],
+                    "rationale": "The cap-close and inversion demonstration is the strongest observable proof.",
+                },
+                {
+                    "scene_id": "scene-1",
+                    "caption_text": "See the visible cap test",
+                    "evidence_ids": ["vis-scene-1"],
+                    "rationale": "The product is visibly rotated and inspected before the demonstration.",
+                },
+                {
+                    "scene_id": "scene-3",
+                    "caption_text": "29 USD until 31 January",
+                    "evidence_ids": ["vis-scene-3"],
+                    "rationale": "The closing use shot supports the offer end card.",
+                },
+            ]
+            data["end_card_scene_id"] = "scene-3"
+            data["end_card_text"] = "Buy at example.com/shop"
+            data["rationale"] = "Visual demonstration first because the source has no speech or OCR."
+        elif fixture_name == "long-script-short-video":
+            data["sequence"] = [
+                {
+                    "scene_id": "scene-1",
+                    "caption_text": "Dein Sommer ist nah",
+                    "evidence_ids": ["vis-scene-1"],
+                    "rationale": "Short hook scene first.",
+                },
+                {
+                    "scene_id": "scene-2",
+                    "caption_text": "Early Bird ~110 EUR",
+                    "evidence_ids": ["vis-scene-2"],
+                    "rationale": "Closing offer scene is visually observed.",
+                },
+            ]
+            data["end_card_scene_id"] = "scene-2"
+    return data
+
+
 class FakeAI:
     """Dry-run provider: returns canned structured output per response model."""
+
+    def __init__(self, fixture_name: str = "builtin") -> None:
+        self.fixture_name = fixture_name
 
     async def chat(
         self,
@@ -258,12 +427,21 @@ class FakeAI:
         expect_json: bool = False,
     ) -> ChatResult:
         return ChatResult(
-            parsed=_CANNED[response_model.__name__],
+            parsed=canned_response(response_model.__name__, self.fixture_name),
             usage=Usage(input_tokens=1, output_tokens=1),
         )
 
     async def aclose(self) -> None:
         return None
+
+
+@dataclass
+class SmokeRunResult:
+    exit_code: int
+    state: dict[str, Any]
+    persistence: FakePersistence
+    inputs: dict[str, dict[str, Any]]
+    run_id: uuid.UUID
 
 
 TARGETS: dict[str, tuple[str, str, str]] = {
@@ -392,12 +570,13 @@ def fixture(
             "height": 1920,
             "scene_candidates": [
                 {
+                    "scene_id": f"scene-{index}",
                     "start_ms": a,
                     "end_ms": b,
                     "representative_frame_ms": (a + b) // 2,
                     "score": 0.6,
                 }
-                for a, b in scenes
+                for index, (a, b) in enumerate(scenes, start=1)
             ],
         },
         "N03": {
@@ -506,6 +685,413 @@ def fixture(
     }
     ids = {node: uuid.uuid4() for node in ("N01", "N02", "N03", "N11", "N12")}
     return generation_input, outputs, ids
+
+
+def _visual_observation(
+    scene_id: str,
+    start_ms: int,
+    end_ms: int,
+    *,
+    actions: list[str],
+    products: list[dict[str, Any]] | None = None,
+    demonstrations: list[str] | None = None,
+    context: list[str] | None = None,
+    confidence: float = 0.88,
+    missing_reason: str | None = None,
+) -> dict[str, Any]:
+    return {
+        "evidence_id": f"vis-{scene_id}",
+        "scene_id": scene_id,
+        "start_ms": start_ms,
+        "end_ms": end_ms,
+        "content_kind": "observable",
+        "observable_actions": actions,
+        "visible_products": products or [],
+        "demonstrations": demonstrations or [],
+        "salient_visual_context": context or [],
+        "confidence": confidence,
+        "missing_reason": missing_reason,
+    }
+
+
+def _visual_coverage(
+    outputs: dict[str, dict[str, Any]],
+    observations: list[dict[str, Any]],
+    *,
+    missing: dict[str, str] | None = None,
+    low: set[str] | None = None,
+) -> list[dict[str, Any]]:
+    missing = missing or {}
+    low = low or set()
+    by_scene = {item["scene_id"]: item for item in observations}
+    rows: list[dict[str, Any]] = []
+    for scene in outputs["N02"]["scene_candidates"]:
+        scene_id = scene["scene_id"]
+        observation = by_scene.get(scene_id)
+        if scene_id in missing or observation is None:
+            rows.append(
+                {
+                    "scene_id": scene_id,
+                    "start_ms": scene["start_ms"],
+                    "end_ms": scene["end_ms"],
+                    "status": "missing",
+                    "evidence_id": None,
+                    "reason": missing.get(
+                        scene_id, "No validated visual observation was returned."
+                    ),
+                }
+            )
+        elif scene_id in low or float(observation["confidence"]) < 0.65:
+            rows.append(
+                {
+                    "scene_id": scene_id,
+                    "start_ms": scene["start_ms"],
+                    "end_ms": scene["end_ms"],
+                    "status": "low_confidence",
+                    "evidence_id": observation["evidence_id"],
+                    "reason": observation.get("missing_reason")
+                    or "Visual observation confidence is below the review threshold.",
+                }
+            )
+        else:
+            rows.append(
+                {
+                    "scene_id": scene_id,
+                    "start_ms": scene["start_ms"],
+                    "end_ms": scene["end_ms"],
+                    "status": "observed",
+                    "evidence_id": observation["evidence_id"],
+                    "reason": None,
+                }
+            )
+    return rows
+
+
+def _set_visual_evidence(
+    outputs: dict[str, dict[str, Any]],
+    observations: list[dict[str, Any]],
+    *,
+    missing: dict[str, str] | None = None,
+    low: set[str] | None = None,
+) -> None:
+    coverage = _visual_coverage(outputs, observations, missing=missing, low=low)
+    outputs["N03"]["visual_scene_observations"] = observations
+    outputs["N03"]["visual_scene_coverage"] = coverage
+    outputs["N03"]["visual_evidence_summary"] = {
+        "scene_count": len(coverage),
+        "observed": sum(row["status"] == "observed" for row in coverage),
+        "low_confidence": sum(row["status"] == "low_confidence" for row in coverage),
+        "missing": sum(row["status"] == "missing" for row in coverage),
+        "dropped_items": 0,
+    }
+
+
+def _festival_visual_outputs(outputs: dict[str, dict[str, Any]]) -> None:
+    scenes = {item["scene_id"]: item for item in outputs["N02"]["scene_candidates"]}
+
+    def obs(
+        scene_id: str, actions: list[str], context: list[str], confidence: float = 0.86
+    ) -> dict[str, Any]:
+        scene = scenes[scene_id]
+        return _visual_observation(
+            scene_id,
+            scene["start_ms"],
+            scene["end_ms"],
+            actions=actions,
+            context=context,
+            confidence=confidence,
+        )
+
+    _set_visual_evidence(
+        outputs,
+        [
+            obs(
+                "scene-1",
+                ["A festival wordmark card fills the frame"],
+                ["static close-up graphic, no people visible"],
+            ),
+            obs(
+                "scene-2",
+                ["Crowd members move toward the stage on a beach"],
+                ["wide daylight beach shot with a stage in the background"],
+            ),
+            obs(
+                "scene-3",
+                ["A crowd raises hands while music plays"],
+                ["handheld crowd-level shot, bright daylight"],
+            ),
+            obs(
+                "scene-4",
+                ["People dance near the shoreline"],
+                ["wide beach and water visible behind the crowd"],
+            ),
+            obs(
+                "scene-5",
+                ["A hand scrolls a ticket purchase page on a phone"],
+                ["close-up phone screen; price text also appears as OCR"],
+            ),
+            obs(
+                "scene-6",
+                ["The festival wordmark and dates remain on a closing graphic"],
+                ["static end graphic"],
+            ),
+        ],
+    )
+
+
+def _product_strategy(outputs: dict[str, dict[str, Any]]) -> None:
+    outputs["N12"].update(
+        {
+            "audience": "Practical shoppers looking for a durable everyday bottle.",
+            "positioning": "A simply demonstrated leakproof everyday bottle with a time-limited launch offer.",
+            "hook": "Watch the bottle pass a visible leak test without a spoken sales pitch.",
+            "problem": "Reusable bottles can leak inside bags when the cap is not secure.",
+            "benefit": "A visible cap-close and inversion demonstration shows the leakproof use case.",
+            "proof": ["Visible cap-close and inversion demonstration"],
+            "objections": ["Leakproof performance depends on correct cap closure"],
+            "approved_offer_cta": "Launch offer: 29 USD until 31 January at example.com/shop",
+            "brand_constraints": [
+                "Do not claim the bottle is leakproof when the cap is not fully closed",
+                "Do not infer the demonstrator's age, gender identity or other sensitive attributes",
+            ],
+            "scene_instructions": [
+                "Open on the cap-close or inversion demonstration",
+                "Keep the qualifier 'when the cap is fully closed' with the leakproof claim",
+            ],
+            "evidence_ids": ["vis-scene-1", "vis-scene-2", "vis-scene-3"],
+        }
+    )
+
+
+def _product_media_outputs(outputs: dict[str, dict[str, Any]]) -> None:
+    outputs["N02"].update({"duration_ms": 12_000, "width": 1080, "height": 1920})
+    outputs["N02"]["scene_candidates"] = [
+        {
+            "scene_id": f"scene-{index}",
+            "start_ms": start,
+            "end_ms": end,
+            "representative_frame_ms": (start + end) // 2,
+            "score": 0.6,
+        }
+        for index, (start, end) in enumerate([(0, 4000), (4000, 8000), (8000, 12000)], start=1)
+    ]
+    observations = [
+        _visual_observation(
+            "scene-1",
+            0,
+            4000,
+            actions=["A hand rotates a steel bottle toward the camera"],
+            products=[
+                {
+                    "description": "matte steel reusable bottle",
+                    "brand_or_label": None,
+                    "demonstration": None,
+                    "confidence": 0.9,
+                }
+            ],
+            context=["close-up tabletop shot in bright light"],
+        ),
+        _visual_observation(
+            "scene-2",
+            4000,
+            8000,
+            actions=[
+                "A hand twists the cap closed",
+                "The bottle is inverted over a dry cloth",
+            ],
+            products=[
+                {
+                    "description": "matte steel reusable bottle with screw cap",
+                    "brand_or_label": None,
+                    "demonstration": "cap is fully closed and the bottle is inverted",
+                    "confidence": 0.92,
+                }
+            ],
+            demonstrations=["no visible water escapes while the bottle remains inverted"],
+            context=["close-up tabletop demonstration"],
+            confidence=0.93,
+        ),
+        _visual_observation(
+            "scene-3",
+            8000,
+            12_000,
+            actions=["The bottle is placed upright beside a small price card"],
+            products=[
+                {
+                    "description": "matte steel reusable bottle",
+                    "brand_or_label": None,
+                    "demonstration": None,
+                    "confidence": 0.88,
+                }
+            ],
+            context=["static tabletop closing shot"],
+        ),
+    ]
+    _set_visual_evidence(outputs, observations)
+    outputs["N03"].update(
+        {
+            "detected_language": None,
+            "speech_segments": [],
+            "transcript": [],
+            "on_screen_text": [],
+            "low_confidence_spans": [],
+            "speech_present": False,
+            "music_present": False,
+            "warnings": ["No speech or on-screen text was detected."],
+        }
+    )
+
+
+def acceptance_fixture(
+    name: str,
+) -> tuple[CountryGenerationInput, dict[str, dict[str, Any]], dict[str, uuid.UUID], str]:
+    """One sanitized acceptance fixture and its default target language."""
+    if name == "spoken-ad-ocr":
+        generation_input, outputs, ids = fixture("bg")
+        _festival_visual_outputs(outputs)
+        outputs["N11"].update(
+            {
+                "status": "verified",
+                "rule_set_version": "fixture-placement-v1",
+                "constraints": [
+                    {
+                        "placement": "reels",
+                        "safe_zone": {"x": 0.1, "y": 0.14, "width": 0.8, "height": 0.6},
+                    }
+                ],
+                "warnings": [],
+            }
+        )
+        return generation_input, outputs, ids, "bg"
+
+    if name in {"silent-product-demo", "qualified-claim"}:
+        generation_input, outputs, ids = fixture("en")
+        generation_input = generation_input.model_copy(
+            update={
+                "original_text": (
+                    "Meet the everyday leakproof bottle. The visible cap-close and "
+                    "inversion test shows how it helps keep bags dry. Launch offer: "
+                    "29 USD until 31 January at example.com/shop."
+                ),
+                "source_country_name": "United States",
+                "source_country_code": "US",
+                "source_language_name": "English",
+                "source_language_code": "en",
+                "objective": "product_sales",
+                "product_context": [
+                    "Reusable steel bottle",
+                    "Leakproof when the cap is fully closed",
+                    "Launch offer 29 USD until 31 January at example.com/shop",
+                ],
+            }
+        )
+        _product_media_outputs(outputs)
+        _product_strategy(outputs)
+        if name == "qualified-claim":
+            outputs["N01"] = {
+                **outputs["N01"],
+                "immutable_campaign_context": {
+                    "campaign_audience": "Practical shoppers looking for a durable everyday bottle.",
+                    "offer_facts": {
+                        "price": "29 USD",
+                        "end_date": "31 January",
+                        "landing_page": "example.com/shop",
+                    },
+                    "approved_claims": [
+                        {
+                            "id": "claim-leakproof",
+                            "statement": "The bottle is leakproof",
+                            "qualifier": "when the cap is fully closed",
+                            "status": "approved",
+                            "approval_version": "fixture-v1",
+                        }
+                    ],
+                    "proof_records": [
+                        {
+                            "id": "proof-visual-inversion",
+                            "summary": "Visible cap-close and inversion demonstration",
+                            "evidence_id": "vis-scene-2",
+                        }
+                    ],
+                    "brand_examples": [
+                        {
+                            "id": "brand-example-1",
+                            "text": "Leakproof when fully closed. Proven visibly.",
+                        }
+                    ],
+                },
+            }
+        return generation_input, outputs, ids, "en"
+
+    if name == "visual-evidence-missing":
+        generation_input, outputs, ids = fixture("bg")
+        scenes = {item["scene_id"]: item for item in outputs["N02"]["scene_candidates"]}
+        low_scene = scenes["scene-2"]
+        observations = [
+            _visual_observation(
+                "scene-2",
+                low_scene["start_ms"],
+                low_scene["end_ms"],
+                actions=["A crowd moves near a stage"],
+                context=["dark wide shot; details are hard to verify"],
+                confidence=0.42,
+                missing_reason="scene too dark to verify product or detailed actions",
+            )
+        ]
+        _set_visual_evidence(
+            outputs,
+            observations,
+            missing={
+                scene_id: "No validated visual observation was returned for this scene."
+                for scene_id in scenes
+                if scene_id != "scene-2"
+            },
+            low={"scene-2"},
+        )
+        return generation_input, outputs, ids, "bg"
+
+    if name == "long-script-short-video":
+        generation_input, outputs, ids = fixture("de")
+        outputs["N02"]["duration_ms"] = 8_000
+        outputs["N02"]["scene_candidates"] = [
+            {
+                "scene_id": f"scene-{index}",
+                "start_ms": start,
+                "end_ms": end,
+                "representative_frame_ms": (start + end) // 2,
+                "score": 0.6,
+            }
+            for index, (start, end) in enumerate([(0, 4000), (4000, 8000)], start=1)
+        ]
+        observations = [
+            _visual_observation(
+                "scene-1",
+                0,
+                4000,
+                actions=["A crowd moves toward a beach stage"],
+                context=["wide daylight beach shot"],
+            ),
+            _visual_observation(
+                "scene-2",
+                4000,
+                8000,
+                actions=["A hand holds a phone showing a ticket page"],
+                context=["close-up phone screen"],
+            ),
+        ]
+        _set_visual_evidence(outputs, observations)
+        return generation_input, outputs, ids, "de"
+
+    raise ValueError(f"unknown acceptance fixture {name}")
+
+
+ACCEPTANCE_FIXTURES = (
+    "silent-product-demo",
+    "spoken-ad-ocr",
+    "visual-evidence-missing",
+    "long-script-short-video",
+    "qualified-claim",
+)
 
 
 def fold(state: dict[str, Any], update: dict[str, Any]) -> None:
@@ -800,18 +1386,22 @@ async def run(
     force_revision: bool,
     fixture_name: str = "builtin",
     target: str = "bg",
-) -> int:
-    if fixture_name == "reel01":
+) -> SmokeRunResult:
+    if fixture_name in ACCEPTANCE_FIXTURES:
+        generation_input, outputs, ids, target = acceptance_fixture(fixture_name)
+    elif fixture_name == "reel01":
         generation_input, outputs, ids = reel01_fixture(target)
     else:
         generation_input, outputs, ids = fixture(target)
+    input_outputs = copy.deepcopy(outputs)
     out(
         f"fixture={fixture_name} target={target} org={generation_input.organization_id} live={live}"
     )
     api_key = _chat_api_key()
     if live and not api_key:
         out(f"{settings.AI_PROVIDER} API key is not configured; live mode blocked.")
-        return 2
+        empty = FakePersistence()
+        return SmokeRunResult(2, {}, empty, input_outputs, uuid.uuid4())
     run_row = CampaignWorkflowRun(
         organization_id=generation_input.organization_id,
         campaign_id=generation_input.campaign_id,
@@ -829,7 +1419,7 @@ async def run(
             configured_fallback_models(ai_model),
         )
         if live and api_key
-        else FakeAI()
+        else FakeAI(fixture_name)
     )
     deps = CampaignGraphDeps(
         session=cast(Any, None),
@@ -924,7 +1514,333 @@ async def run(
         int((a.usage or {}).get("output_tokens", 0)) for a in counted.values()
     )
     out(f"tokens total in={total_in} out={total_out}")
-    return 0 if not failed else 1
+    return SmokeRunResult(
+        0 if not failed else 1,
+        state,
+        persistence,
+        input_outputs,
+        run_row.id,
+    )
+
+
+def _write_json(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(value, indent=2, ensure_ascii=False, sort_keys=True, default=str)
+        + "\n",
+        encoding="utf-8",
+    )
+
+
+def export_run_artifacts(
+    result: SmokeRunResult,
+    directory: Path,
+    *,
+    fixture_name: str,
+    target: str,
+    live: bool,
+    model: str | None,
+) -> Path:
+    """Save the latest artifact payload per node plus inputs and attempt metadata.
+
+    The directory is the comparison unit: keep one as the baseline and write a
+    later prompt/config/model run beside it as the candidate.
+    """
+    run_dir = directory / fixture_name
+    latest: dict[str, Any] = {}
+    versions: dict[str, int] = {}
+    for artifact in result.persistence.artifacts:
+        versions[artifact.node_id] = versions.get(artifact.node_id, 0) + 1
+        latest[artifact.node_id] = artifact
+    for node_id, artifact in sorted(latest.items()):
+        _write_json(run_dir / f"{node_id}.json", artifact.payload)
+    _write_json(run_dir / "_inputs.json", result.inputs)
+    _write_json(
+        run_dir / "_run.json",
+        {
+            "fixture": fixture_name,
+            "target_language": target,
+            "live": live,
+            "model": model or settings.AI_MODEL,
+            "run_id": str(result.run_id),
+            "artifact_versions": versions,
+            "attempts": [
+                {
+                    "node_id": attempt.node_id,
+                    "status": attempt.status,
+                    "prompt_id": attempt.prompt_id,
+                    "usage": attempt.usage,
+                    "error": attempt.error,
+                }
+                for attempt in result.persistence.attempts
+            ],
+        },
+    )
+    return run_dir
+
+
+def _load_artifact_set(directory: Path) -> dict[str, Any]:
+    payloads: dict[str, Any] = {}
+    for path in sorted(directory.glob("N*.json")):
+        payloads[path.stem] = json.loads(path.read_text(encoding="utf-8"))
+    return payloads
+
+
+def _stable(value: Any) -> Any:
+    """Remove volatile object identity while keeping contract-relevant fields."""
+    if isinstance(value, dict):
+        volatile = {
+            "strategy_hash",
+            "copy_artifact_id",
+            "previous_copy_artifact_id",
+            "previous_edit_artifact_id",
+            "evaluated_copy_artifact_id",
+            "evaluated_edit_artifact_id",
+            "revised_copy_artifact_id",
+            "revised_edit_artifact_id",
+        }
+        return {
+            key: _stable(item)
+            for key, item in sorted(value.items())
+            if key not in volatile
+        }
+    if isinstance(value, list):
+        return [_stable(item) for item in value]
+    if isinstance(value, str):
+        try:
+            uuid.UUID(value)
+        except ValueError:
+            return value
+        return "<uuid>"
+    return value
+
+
+def _technical_summary(payloads: dict[str, Any]) -> dict[str, Any]:
+    copy_payload = payloads.get("N14") or {}
+    edit_payload = payloads.get("N15") or {}
+    evaluation_payload = payloads.get("N17") or {}
+    voiceover = copy_payload.get("voiceover_budget") or {}
+    rules = edit_payload.get("edit_rules") or {}
+    captions = rules.get("captions") or []
+    scenes = (edit_payload.get("video_edit_plan") or {}).get("scenes") or []
+    return {
+        "copy": {
+            "status": copy_payload.get("status"),
+            "issue_codes": [
+                item.get("code") for item in copy_payload.get("issues") or []
+            ],
+            "claim_refs": copy_payload.get("claim_refs"),
+            "evidence_ids": copy_payload.get("evidence_ids"),
+            "voiceover": {
+                "action": voiceover.get("action"),
+                "initial_estimated_ms": voiceover.get("initial_estimated_ms"),
+                "estimated_ms": voiceover.get("estimated_ms"),
+                "budget_ms": voiceover.get("budget_ms"),
+                "within_budget": voiceover.get("within_budget"),
+            },
+        },
+        "edit": {
+            "status": edit_payload.get("status"),
+            "validation_status": (edit_payload.get("plan_validation") or {}).get(
+                "status"
+            ),
+            "self_check_passed": (edit_payload.get("self_check") or {}).get("passed"),
+            "output_duration_ms": rules.get("output_duration_ms"),
+            "captions": len(captions),
+            "max_caption_cps": max(
+                [float(item.get("chars_per_second") or 0) for item in captions] or [0]
+            ),
+            "source_text_leakage": len(rules.get("source_text_leakage") or []),
+            "visual_evidence_ids_in_plan": sorted(
+                {
+                    evidence
+                    for scene in scenes
+                    for evidence in scene.get("evidence_ids") or []
+                    if str(evidence).startswith("vis-")
+                }
+            ),
+            "warnings": edit_payload.get("warnings"),
+        },
+        "evaluation": {
+            "overall_status": evaluation_payload.get("overall_status"),
+            "needs_revision": evaluation_payload.get("needs_revision"),
+            "strategy_change_required": evaluation_payload.get(
+                "strategy_change_required"
+            ),
+            "actionable_issue_count": len(
+                evaluation_payload.get("actionable_issues") or []
+            ),
+        },
+    }
+
+
+def compare_artifact_sets(baseline_dir: Path, candidate_dir: Path) -> int:
+    """Compare saved baseline/candidate copy and scene-plan artifacts."""
+    baseline = _load_artifact_set(baseline_dir)
+    candidate = _load_artifact_set(candidate_dir)
+    if not baseline or not candidate:
+        out("compare: both directories must contain saved N*.json artifact payloads")
+        return 2
+    out(f"baseline={baseline_dir} nodes={sorted(baseline)}")
+    out(f"candidate={candidate_dir} nodes={sorted(candidate)}")
+    missing = (set(baseline) ^ set(candidate)) & {"N04", "N14", "N15", "N17", "N18"}
+    if missing:
+        out(f"compare: node artifact presence differs: {sorted(missing)}")
+
+    out("\nTECHNICAL / DETERMINISTIC CHECK DELTAS")
+    base_tech = _technical_summary(baseline)
+    cand_tech = _technical_summary(candidate)
+    for node_group in ("copy", "edit", "evaluation"):
+        if base_tech[node_group] == cand_tech[node_group]:
+            out(f"  {node_group}: unchanged")
+        else:
+            out(f"  {node_group} baseline: {json.dumps(base_tech[node_group], ensure_ascii=False, sort_keys=True)}")
+            out(f"  {node_group} candidate: {json.dumps(cand_tech[node_group], ensure_ascii=False, sort_keys=True)}")
+
+    out("\nSEMANTIC REVIEW SIGNALS (advisory; not technical pass/fail)")
+    for label, payloads in (("baseline", baseline), ("candidate", candidate)):
+        evaluation = payloads.get("N17") or {}
+        out(
+            f"  {label}: rubric={evaluation.get('rubric_scores')} "
+            f"unknown={evaluation.get('unknown_dimensions')} "
+            f"overall={evaluation.get('overall_status')}"
+        )
+
+    for node_id in ("N14", "N15"):
+        if node_id not in baseline or node_id not in candidate:
+            continue
+        before = json.dumps(
+            _stable(baseline[node_id]), indent=2, ensure_ascii=False, sort_keys=True
+        ).splitlines()
+        after = json.dumps(
+            _stable(candidate[node_id]), indent=2, ensure_ascii=False, sort_keys=True
+        ).splitlines()
+        diff = list(
+            difflib.unified_diff(
+                before,
+                after,
+                fromfile=f"baseline/{node_id}.json",
+                tofile=f"candidate/{node_id}.json",
+                lineterm="",
+            )
+        )
+        out(f"\nSTRUCTURED DIFF {node_id}: {'no differences' if not diff else ''}")
+        for line in diff[:240]:
+            out(line)
+        if len(diff) > 240:
+            out(f"  ... {len(diff) - 240} more diff lines")
+
+    out("\nHUMAN SEMANTIC RATING FORM (fill manually; do not infer ad performance)")
+    for dimension in (
+        "hook clarity",
+        "audience fit",
+        "claim/offer fidelity",
+        "visual evidence use",
+        "language naturalness",
+        "edit rationale quality",
+    ):
+        out(f"  {dimension}: baseline __/5 candidate __/5 notes: ____")
+    return 1 if missing else 0
+
+
+def acceptance_failures(fixture_name: str, result: SmokeRunResult) -> list[str]:
+    """Scenario-specific acceptance invariants for the dry-run fixture set."""
+    failures: list[str] = []
+    state = result.state
+    inputs = result.inputs
+    n03 = inputs.get("N03") or {}
+    n04 = state.get("node_outputs", {}).get("N04") or {}
+    n14 = state.get("node_outputs", {}).get("N14") or {}
+    n15 = state.get("node_outputs", {}).get("N15") or {}
+    if result.exit_code:
+        failures.append(f"node run failed with exit code {result.exit_code}")
+    if n04.get("status") != "ready":
+        failures.append(f"N04 status is {n04.get('status')}, expected ready")
+
+    catalog_ids = {
+        item.get("evidence_id") for item in n04.get("evidence_catalog") or []
+    }
+    visual_count = len(n03.get("visual_scene_observations") or [])
+    speech_count = len(n03.get("speech_segments") or [])
+    ocr_count = len(n03.get("on_screen_text") or [])
+
+    if fixture_name == "silent-product-demo":
+        if speech_count or ocr_count:
+            failures.append("silent fixture unexpectedly contains speech or OCR")
+        if not visual_count:
+            failures.append("silent fixture has no visual observations")
+        if not any(str(item).startswith("vis-") for item in catalog_ids):
+            failures.append("N04 evidence catalog lacks resolvable visual evidence ids")
+    elif fixture_name == "spoken-ad-ocr":
+        if not (speech_count and ocr_count and visual_count):
+            failures.append("spoken/OCR fixture lacks speech, OCR or visual evidence")
+    elif fixture_name == "visual-evidence-missing":
+        warnings = "\n".join(
+            str(item)
+            for item in [
+                *(n04.get("warnings") or []),
+                *(n15.get("warnings") or []),
+            ]
+        ).casefold()
+        if "missing" not in warnings:
+            failures.append("missing visual evidence is not surfaced as a warning")
+        if "low-confidence" not in warnings and "low confidence" not in warnings:
+            failures.append("low-confidence visual evidence is not surfaced as a warning")
+    elif fixture_name == "long-script-short-video":
+        budget = n14.get("voiceover_budget") or {}
+        initial = int(budget.get("initial_estimated_ms") or 0)
+        budget_ms = int(budget.get("budget_ms") or 0)
+        if not (initial and budget_ms and initial > budget_ms):
+            failures.append("long-script fixture did not start over the voiceover budget")
+        if budget.get("within_budget") is not True:
+            failures.append("final voiceover estimate is not within budget")
+        if budget.get("action") == "within_budget":
+            failures.append("long script was not shortened or cut")
+    elif fixture_name == "qualified-claim":
+        issue_codes = {item.get("code") for item in n14.get("issues") or []}
+        immutable = n14.get("immutable_campaign_context") or {}
+        if "claim-leakproof" not in (n14.get("claim_refs") or []):
+            failures.append("approved claim reference was not carried into N14")
+        if "claim_qualifier_missing" in issue_codes:
+            failures.append("qualified claim was reported as missing its qualifier")
+        if "approved claim records unavailable" in (immutable.get("unknowns") or []):
+            failures.append("immutable approved claims were not consumed")
+
+    if fixture_name != "visual-evidence-missing" and n15.get("status") == "unavailable":
+        failures.append(f"N15 unexpectedly unavailable: {n15.get('reason')}")
+    return list(dict.fromkeys(failures))
+
+
+async def run_acceptance(
+    *, live: bool, model: str | None, export_dir: Path | None
+) -> int:
+    worst = 0
+    for fixture_name in ACCEPTANCE_FIXTURES:
+        result = await run(live, model, False, fixture_name, "bg")
+        failures = acceptance_failures(fixture_name, result)
+        if export_dir is not None:
+            export_run_artifacts(
+                result,
+                export_dir,
+                fixture_name=fixture_name,
+                target=result.state.get("generation_input").target_language_code
+                if result.state.get("generation_input")
+                else "unknown",
+                live=live,
+                model=model,
+            )
+        verdict = "PASS" if not failures else "FAIL"
+        out(f"\nACCEPTANCE {fixture_name}: {verdict}")
+        for failure in failures:
+            out(f"  - {failure}")
+        if failures or result.exit_code:
+            worst = 1
+    out(
+        "\nSemantic quality is reported separately above through rubric/output "
+        "summaries; these acceptance results are deterministic contract checks, "
+        "not predictions of creative performance."
+    )
+    return worst
 
 
 def main() -> int:
@@ -944,9 +1860,9 @@ def main() -> int:
     )
     parser.add_argument(
         "--fixture",
-        choices=["builtin", "reel01"],
+        choices=["builtin", "reel01", *ACCEPTANCE_FIXTURES],
         default="builtin",
-        help="builtin (ro source, hand-written) or reel01 (real en-source payloads)",
+        help="fixture input set; acceptance fixtures are sanitized synthetic upstream payloads",
     )
     parser.add_argument(
         "--target-language", choices=sorted(TARGETS), default="bg", help="target"
@@ -956,10 +1872,39 @@ def main() -> int:
         action="store_true",
         help="no provider: deterministic N15 rules on reel01 with an adversarial brief",
     )
+    parser.add_argument(
+        "--acceptance",
+        action="store_true",
+        help="run the five visual/copy/timing acceptance fixtures",
+    )
+    parser.add_argument(
+        "--export-artifacts",
+        type=Path,
+        default=None,
+        help="directory in which to save latest artifact payloads for baseline/candidate comparison",
+    )
+    parser.add_argument(
+        "--compare-artifacts",
+        nargs=2,
+        type=Path,
+        metavar=("BASELINE_DIR", "CANDIDATE_DIR"),
+        default=None,
+        help="compare two saved artifact-set directories and print structured diffs",
+    )
     args = parser.parse_args()
     if args.rules_check:
         return rules_check()
-    return asyncio.run(
+    if args.compare_artifacts:
+        return compare_artifact_sets(*args.compare_artifacts)
+    if args.acceptance:
+        return asyncio.run(
+            run_acceptance(
+                live=args.live,
+                model=args.model,
+                export_dir=args.export_artifacts,
+            )
+        )
+    result = asyncio.run(
         run(
             args.live,
             args.model,
@@ -968,6 +1913,16 @@ def main() -> int:
             args.target_language,
         )
     )
+    if args.export_artifacts is not None and result.state:
+        export_run_artifacts(
+            result,
+            args.export_artifacts,
+            fixture_name=args.fixture,
+            target=args.target_language,
+            live=args.live,
+            model=args.model,
+        )
+    return result.exit_code
 
 
 if __name__ == "__main__":

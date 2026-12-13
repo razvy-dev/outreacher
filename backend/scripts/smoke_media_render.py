@@ -4,6 +4,7 @@
 Run from backend/ inside the backend container:
 
     uv run python -m scripts.smoke_media_render --dry-run
+    uv run python -m scripts.smoke_media_render --voiceover-fit-check
     uv run python -m scripts.smoke_media_render --live \
         --campaign-id 4eeaeb20-f6ee-4d64-8f8f-9e1ffbea55eb --short-name "Reel 06" \
         --out /tmp/smoke-render.mp4
@@ -482,11 +483,61 @@ async def live_run(args: argparse.Namespace) -> None:
                         print(f"cleanup: deleted asset row + S3 object {asset_id}")
 
 
+async def voiceover_fit_check() -> int:
+    """No-provider N20 check: an over-long localized voiceover blocks, never silently falls back."""
+    edl = smoke_edl(uuid.uuid4())
+    state: CampaignGenerationState = {
+        "node_outputs": {
+            "N11": placement_n11(),
+            "N15": {"edit_decision_list": edl.model_dump(mode="json")},
+            "N19": {
+                "status": "succeeded",
+                "audio": {"asset_id": str(uuid.uuid4()), "mime": "audio/mpeg"},
+                # The EDL output is 19s; this cannot fit even at the maximum 1.15x tempo.
+                "voiceover_duration_ms": 30_000,
+                "provider": "fixture",
+                "voice_id": "fixture",
+            },
+        },
+        "workflow_artifact_ids": {},
+    }
+    persistence = MemoryPersistence()
+    with tempfile.TemporaryDirectory(prefix="smoke-voiceover-fit-") as tmp:
+        deps = CampaignGraphDeps(
+            session=cast(Any, None),
+            persistence=cast(Any, persistence),
+            run=cast(Any, SimpleNamespace(id=uuid.uuid4())),
+            ai=cast(Any, None),
+            ai_provider="none",
+            ai_model="none",
+            gemini_api_key=None,
+            storage=cast(Any, None),
+            prompts=cast(Any, None),
+            work_dir=Path(tmp),
+        )
+        update = await build_align_audio_and_captions_graph_node(deps)(state)
+    payload = update["node_outputs"]["N20"]
+    codes = [issue["code"] for issue in payload.get("issues", [])]
+    print(
+        f"N20 voiceover-fit-check status={payload.get('status')} issues={codes} "
+        f"mode={(payload.get('audio_plan') or {}).get('mode')}"
+    )
+    print((payload.get("audio_plan") or {}).get("label"))
+    ok = (
+        payload.get("status") == "blocked"
+        and "voiceover_too_long" in codes
+        and (payload.get("audio_plan") or {}).get("voiceover_asset_id") is None
+    )
+    print(f"voiceover-fit-check passed={ok}")
+    return 0 if ok else 1
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true")
     mode.add_argument("--live", action="store_true")
+    mode.add_argument("--voiceover-fit-check", action="store_true")
     parser.add_argument("--campaign-id")
     parser.add_argument("--short-name", default="Reel 06")
     parser.add_argument("--out", default="/tmp/smoke-render.mp4")
@@ -511,6 +562,8 @@ def main() -> None:
     if args.dry_run:
         asyncio.run(dry_run(Path(args.out)))
         return
+    if args.voiceover_fit_check:
+        raise SystemExit(asyncio.run(voiceover_fit_check()))
     if not args.campaign_id:
         parser.error("--live requires --campaign-id")
     asyncio.run(live_run(args))

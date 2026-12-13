@@ -59,12 +59,28 @@ class EvidenceItem(BaseModel):
         "product_record",
     ]
     title: str = Field(min_length=1, max_length=512)
+    publisher: str | None = Field(default=None, max_length=255)
+    advertiser: str | None = Field(default=None, max_length=255)
     summary: str = Field(default="", max_length=4000)
     content_hash: str | None = Field(default=None, max_length=128)
     url: str | None = Field(default=None, max_length=2048)
     retrieved_at: str | None = Field(default=None, max_length=64)
     country_code: str | None = Field(default=None, min_length=2, max_length=2)
-    evidence_role: Literal["general", "competitor_creative"] = "general"
+    research_target_country_code: str | None = Field(
+        default=None, min_length=2, max_length=2
+    )
+    language_tag: str | None = Field(default=None, min_length=2, max_length=8)
+    applicability: Literal["verified", "unverified", "unknown"] = "unknown"
+    evidence_role: Literal[
+        "general",
+        "competitor_creative",
+        "customer_review",
+        "product_documentation",
+        "audience_research",
+    ] = "general"
+    source_type: Literal["wikipedia", "public_web", "user_supplied"] = "public_web"
+    access_status: Literal["fetched", "supplied_unverified", "inaccessible"] = "fetched"
+    publisher_verified: bool = False
     paid_organic: Literal["paid", "organic", "unknown"] | None = None
 
 

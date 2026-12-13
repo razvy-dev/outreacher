@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from typing import Any
+from uuid import UUID
 
 from app.infrastructure.workflows.campaign_generation.artifacts import EvidenceReference
 from app.infrastructure.workflows.campaign_generation.models import CampaignWorkflowRun
@@ -17,6 +18,7 @@ from app.infrastructure.workflows.campaign_generation.nodes.evidence_contracts i
 )
 from app.infrastructure.workflows.campaign_generation.nodes.evidence_node_support import (
     begin_node_attempt,
+    input_artifact_ids,
     remaining_budget,
     safe_error_code,
     safe_fail,
@@ -62,6 +64,13 @@ def build_retrieve_org_knowledge_node(
     ) -> dict[str, Any]:
         validate_run_state(state, run)
         generation_input = state["generation_input"]
+        n01 = state.get("node_outputs", {}).get("N01", {})
+        product_ids: list[UUID] = []
+        for item in n01.get("products", []) if isinstance(n01, dict) else []:
+            try:
+                product_ids.append(UUID(str(item["product_id"])))
+            except (KeyError, TypeError, ValueError):
+                continue
         available_calls = min(
             len(_QUESTIONS),
             remaining_budget(persistence, run, state, "model_calls"),
@@ -72,13 +81,14 @@ def build_retrieve_org_knowledge_node(
             target_country_code=generation_input.target_country_code,
             questions=questions or [_QUESTIONS[0]],
             remaining_model_calls=available_calls,
+            selected_product_ids=product_ids[:20],
         )
         attempt = begin_node_attempt(
             persistence=persistence,
             run=run,
             node_id=NODE_ID,
             request=request,
-            upstream_ids=[],
+            upstream_ids=input_artifact_ids(state, ("N01",)),
             service_version=SERVICE_VERSION,
         )
         budget_entry = None
@@ -143,7 +153,7 @@ def build_retrieve_org_knowledge_node(
                 run=run,
                 node_id=NODE_ID,
                 request=request,
-                upstream_ids=[],
+                upstream_ids=input_artifact_ids(state, ("N01",)),
                 service_version=f"{SERVICE_VERSION}-fallback",
             )
             result = KnowledgeRetrievalResult(

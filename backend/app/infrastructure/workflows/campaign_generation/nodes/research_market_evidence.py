@@ -57,6 +57,12 @@ def _compact_output(result: MarketEvidenceResult) -> dict[str, Any]:
         source["excerpt"] = (
             source["excerpt"][:300] if source.get("excerpt") is not None else None
         )
+        source["title"] = source["title"][:200]
+        source["publisher"] = source["publisher"][:160]
+        source["url"] = source["url"][:500]
+        source["content_hash"] = source.get("content_hash")
+        source["evidence_role"] = source.get("evidence_role", "general")
+        source["paid_organic"] = source.get("paid_organic", "unknown")
     return payload
 
 

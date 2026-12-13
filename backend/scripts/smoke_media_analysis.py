@@ -39,8 +39,10 @@ from app.infrastructure.workflows.campaign_generation.media_analysis import (
 from app.infrastructure.workflows.campaign_generation.media_analysis.contracts import (
     WireRenderReview,
     WireTranscriptOcr,
+    indexed_scene_candidates,
     normalize_render_review,
     normalize_transcript_ocr,
+    normalize_visual_scene_observations,
 )
 from app.infrastructure.workflows.campaign_generation.models import (
     AttemptStatus,
@@ -289,9 +291,64 @@ async def dry_run() -> None:
                     "confidence": 0.95,
                 },
             ],
+            "visual_scene_observations": [
+                {
+                    "scene_id": "scene-1",
+                    "start_ms": 0,
+                    "end_ms": 5000,
+                    "observable_actions": [
+                        "A hand rotates a small bottle toward the camera"
+                    ],
+                    "visible_products": [
+                        {
+                            "description": "small blue bottle with a white label",
+                            "brand_or_label": "label illegible",
+                            "demonstration": "bottle is opened and dispensed onto a sponge",
+                            "confidence": 0.82,
+                        }
+                    ],
+                    "demonstrations": [
+                        "liquid is dispensed onto a sponge and spread on a surface"
+                    ],
+                    "salient_visual_context": ["close-up tabletop shot, bright lighting"],
+                    "confidence": 0.86,
+                },
+                {
+                    "scene_id": "scene-2",
+                    "start_ms": 5000,
+                    "end_ms": 10000,
+                    "observable_actions": [],
+                    "visible_products": [],
+                    "demonstrations": [],
+                    "salient_visual_context": [],
+                    "confidence": 0.4,
+                    "missing_reason": "scene too dark to verify actions",
+                },
+            ],
         }
     )
     norm = normalize_transcript_ocr(wire, duration_ms=10_000)
+    scene_candidates = indexed_scene_candidates(
+        [
+            {"start_ms": 0, "end_ms": 5000},
+            {"start_ms": 5000, "end_ms": 10000},
+        ],
+        duration_ms=10_000,
+    )
+    visual = normalize_visual_scene_observations(
+        wire.visual_scene_observations,
+        scene_candidates=scene_candidates,
+        duration_ms=10_000,
+    )
+    print(
+        "N03 visual normalize:",
+        len(visual.observations),
+        "observations,",
+        [item.status for item in visual.coverage],
+        "coverage,",
+        visual.dropped_items,
+        "dropped",
+    )
     print(
         "N03 normalize:",
         len(norm.speech_segments),
@@ -426,6 +483,8 @@ async def live(
                     f"speech_segments={len(n03.get('speech_segments', []))} "
                     f"on_screen_text={len(n03.get('on_screen_text', []))} "
                     f"low_confidence={len(n03.get('low_confidence_spans', []))} "
+                    f"visual_observations={len(n03.get('visual_scene_observations', []))} "
+                    f"visual_summary={n03.get('visual_evidence_summary')} "
                     f"speech={n03.get('speech_present')} music={n03.get('music_present')} "
                     f"speech_kinds={n03.get('speech_kinds')} "
                     f"lyrics={n03.get('lyrics_present')} "

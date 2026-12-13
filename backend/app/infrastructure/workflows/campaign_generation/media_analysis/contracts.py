@@ -70,12 +70,43 @@ class WireOnScreenText(BaseModel):
     confidence: float
 
 
+class WireVisibleProduct(BaseModel):
+    """Observable product/brand presence; never an inferred audience attribute."""
+
+    description: str
+    brand_or_label: str | None = None
+    demonstration: str | None = None
+    confidence: float = 0.5
+
+
+class WireVisualSceneObservation(BaseModel):
+    """Observable visual content for one source scene.
+
+    This wire contract deliberately excludes emotional/persuasive meaning and
+    demographic or sensitive-attribute guesses. Those interpretations, when
+    evidence-backed, belong to N04 as separate inferred observations.
+    """
+
+    scene_id: str | None = None
+    start_ms: int
+    end_ms: int
+    observable_actions: list[str] = Field(default_factory=list)
+    visible_products: list[WireVisibleProduct] = Field(default_factory=list)
+    demonstrations: list[str] = Field(default_factory=list)
+    salient_visual_context: list[str] = Field(default_factory=list)
+    confidence: float = 0.5
+    missing_reason: str | None = None
+
+
 class WireTranscriptOcr(BaseModel):
     detected_language: str | None = None
     speech_present: bool
     music_present: bool
     speech_segments: list[WireSpeechSegment]
     on_screen_text: list[WireOnScreenText]
+    visual_scene_observations: list[WireVisualSceneObservation] = Field(
+        default_factory=list
+    )
     notes: list[str] = Field(default_factory=list)
 
 
@@ -252,6 +283,257 @@ def normalize_transcript_ocr(
         speech_kinds=kinds,
         lyrics_present=lyrics_present,
         dropped_items=dropped,
+    )
+
+
+# ------------------------------------------------------------- visual evidence
+class VisibleProductObservation(BaseModel):
+    """Observable product/brand presence inside one scene."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    description: str = Field(min_length=1, max_length=500)
+    brand_or_label: str | None = Field(default=None, max_length=255)
+    demonstration: str | None = Field(default=None, max_length=500)
+    confidence: float = Field(ge=0.0, le=1.0)
+
+
+class VisualSceneObservation(BaseModel):
+    """Persisted observable visual evidence for one source-scene time range.
+
+    ``content_kind`` is deliberately fixed to observable content. Emotional or
+    persuasive interpretation is not part of this artifact; N04 may infer that
+    meaning separately and cite this evidence by id/time range.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    evidence_id: str = Field(min_length=1, max_length=128)
+    scene_id: str = Field(min_length=1, max_length=128)
+    start_ms: int = Field(ge=0)
+    end_ms: int = Field(gt=0)
+    content_kind: Literal["observable"] = "observable"
+    observable_actions: list[str] = Field(default_factory=list, max_length=20)
+    visible_products: list[VisibleProductObservation] = Field(
+        default_factory=list, max_length=20
+    )
+    demonstrations: list[str] = Field(default_factory=list, max_length=20)
+    salient_visual_context: list[str] = Field(default_factory=list, max_length=20)
+    confidence: float = Field(ge=0.0, le=1.0)
+    missing_reason: str | None = Field(default=None, max_length=500)
+
+
+class VisualSceneCoverage(BaseModel):
+    """Per-scene coverage record making missing/low-quality evidence explicit."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    scene_id: str = Field(min_length=1, max_length=128)
+    start_ms: int = Field(ge=0)
+    end_ms: int = Field(gt=0)
+    status: Literal["observed", "low_confidence", "missing"]
+    evidence_id: str | None = Field(default=None, max_length=128)
+    reason: str | None = Field(default=None, max_length=500)
+
+
+class NormalizedVisualScenes(BaseModel):
+    observations: list[VisualSceneObservation]
+    coverage: list[VisualSceneCoverage]
+    dropped_items: int
+
+
+def _clean_strings(values: list[str], *, max_items: int, max_length: int) -> list[str]:
+    cleaned: list[str] = []
+    for value in values[:max_items]:
+        text = " ".join(str(value).split())[:max_length].strip()
+        if text and text not in cleaned:
+            cleaned.append(text)
+    return cleaned
+
+
+def indexed_scene_candidates(
+    raw_candidates: object, *, duration_ms: int | None
+) -> list[dict[str, Any]]:
+    """Clamp N02 scene ranges and assign the same fallback ids downstream uses."""
+
+    if not isinstance(raw_candidates, list) or not duration_ms or duration_ms <= 0:
+        return []
+    spans: list[tuple[str | None, int, int, dict[str, Any]]] = []
+    for item in raw_candidates:
+        if not isinstance(item, dict):
+            continue
+        try:
+            start = max(0, int(item.get("start_ms")))
+            end = min(duration_ms, int(item.get("end_ms")))
+        except TypeError, ValueError:
+            continue
+        if end - start < 200:
+            continue
+        raw_id = item.get("scene_id")
+        spans.append((str(raw_id)[:120] if raw_id else None, start, end, dict(item)))
+    spans.sort(key=lambda span: span[1])
+    if not spans:
+        spans = [(None, 0, duration_ms, {})]
+    result: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for index, (raw_id, start, end, item) in enumerate(spans, start=1):
+        scene_id = raw_id if raw_id and raw_id not in seen else None
+        if scene_id is None:
+            scene_id = f"scene-{index}"
+            suffix = 2
+            while scene_id in seen:
+                scene_id = f"scene-{index}-{suffix}"
+                suffix += 1
+        seen.add(scene_id)
+        normalized = dict(item)
+        normalized.update({"scene_id": scene_id, "start_ms": start, "end_ms": end})
+        result.append(normalized)
+    return result[:120]
+
+
+def normalize_visual_scene_observations(
+    wire_observations: list[WireVisualSceneObservation],
+    *,
+    scene_candidates: list[dict[str, Any]],
+    duration_ms: int | None,
+) -> NormalizedVisualScenes:
+    """Validate visual observations and map them to resolvable scene ids.
+
+    Unmappable, empty or duplicate provider observations are dropped rather than
+    replaced with invented descriptions. Every source scene receives a coverage
+    row, so missing evidence remains explicit downstream.
+    """
+
+    dropped = 0
+    candidates = list(scene_candidates)
+    by_id = {str(item["scene_id"]): item for item in candidates}
+    observations: list[VisualSceneObservation] = []
+    used_scenes: set[str] = set()
+    for raw in wire_observations[:120]:
+        start, end = _bounds(raw.start_ms, raw.end_ms, duration_ms)
+        if end <= start:
+            dropped += 1
+            continue
+        candidate = by_id.get(raw.scene_id or "")
+        if candidate is None:
+            overlapping = [
+                item
+                for item in candidates
+                if min(end, int(item["end_ms"])) - max(start, int(item["start_ms"])) > 0
+            ]
+            if overlapping:
+                candidate = max(
+                    overlapping,
+                    key=lambda item: (
+                        min(end, int(item["end_ms"]))
+                        - max(start, int(item["start_ms"]))
+                    ),
+                )
+        if candidate is None:
+            dropped += 1
+            continue
+        scene_id = str(candidate["scene_id"])
+        if scene_id in used_scenes:
+            dropped += 1
+            continue
+        actions = _clean_strings(raw.observable_actions, max_items=20, max_length=500)
+        demonstrations = _clean_strings(
+            raw.demonstrations, max_items=20, max_length=500
+        )
+        context = _clean_strings(
+            raw.salient_visual_context, max_items=20, max_length=500
+        )
+        products: list[VisibleProductObservation] = []
+        for product in raw.visible_products[:20]:
+            description = " ".join(product.description.split())[:500].strip()
+            if not description:
+                continue
+            products.append(
+                VisibleProductObservation(
+                    description=description,
+                    brand_or_label=(
+                        " ".join(product.brand_or_label.split())[:255].strip()
+                        if product.brand_or_label
+                        else None
+                    )
+                    or None,
+                    demonstration=(
+                        " ".join(product.demonstration.split())[:500].strip()
+                        if product.demonstration
+                        else None
+                    )
+                    or None,
+                    confidence=_clamp01(product.confidence),
+                )
+            )
+        missing_reason = (
+            " ".join(raw.missing_reason.split())[:500].strip()
+            if raw.missing_reason
+            else None
+        ) or None
+        if not (actions or demonstrations or context or products or missing_reason):
+            dropped += 1
+            continue
+        adjusted_start = max(start, int(candidate["start_ms"]))
+        adjusted_end = min(end, int(candidate["end_ms"]))
+        if adjusted_end <= adjusted_start:
+            dropped += 1
+            continue
+        used_scenes.add(scene_id)
+        observations.append(
+            VisualSceneObservation(
+                evidence_id=f"vis-{scene_id}"[:128],
+                scene_id=scene_id,
+                start_ms=adjusted_start,
+                end_ms=adjusted_end,
+                observable_actions=actions,
+                visible_products=products,
+                demonstrations=demonstrations,
+                salient_visual_context=context,
+                confidence=_clamp01(raw.confidence),
+                missing_reason=missing_reason,
+            )
+        )
+    observations.sort(key=lambda item: (item.start_ms, item.scene_id))
+    by_scene = {item.scene_id: item for item in observations}
+    coverage: list[VisualSceneCoverage] = []
+    for candidate in candidates:
+        scene_id = str(candidate["scene_id"])
+        observation = by_scene.get(scene_id)
+        if observation is None:
+            coverage.append(
+                VisualSceneCoverage(
+                    scene_id=scene_id,
+                    start_ms=int(candidate["start_ms"]),
+                    end_ms=int(candidate["end_ms"]),
+                    status="missing",
+                    reason="No validated visual observation was returned for this scene.",
+                )
+            )
+        elif observation.confidence < LOW_CONFIDENCE_THRESHOLD:
+            coverage.append(
+                VisualSceneCoverage(
+                    scene_id=scene_id,
+                    start_ms=int(candidate["start_ms"]),
+                    end_ms=int(candidate["end_ms"]),
+                    status="low_confidence",
+                    evidence_id=observation.evidence_id,
+                    reason=observation.missing_reason
+                    or "Visual observation confidence is below the review threshold.",
+                )
+            )
+        else:
+            coverage.append(
+                VisualSceneCoverage(
+                    scene_id=scene_id,
+                    start_ms=int(candidate["start_ms"]),
+                    end_ms=int(candidate["end_ms"]),
+                    status="observed",
+                    evidence_id=observation.evidence_id,
+                )
+            )
+    return NormalizedVisualScenes(
+        observations=observations, coverage=coverage, dropped_items=dropped
     )
 
 

@@ -54,7 +54,17 @@ class SourceRecord(SQLModel, table=True):
     country_code: str | None = Field(
         default=None, foreign_key="country.alpha2_code", max_length=2, index=True
     )
+    research_target_country_code: str | None = Field(
+        default=None, max_length=2, index=True
+    )
     category: str | None = Field(default=None, max_length=255)
+    source_role: str = Field(default="general", max_length=32)
+    access_status: str = Field(default="unverified", max_length=24)
+    paid_organic: str = Field(default="unknown", max_length=16)
+    publisher_verified: bool = Field(default=False)
+    applicability: dict[str, Any] = Field(
+        default_factory=dict, sa_column=Column(JSON, nullable=False, default=dict)
+    )
     description: str | None = Field(default=None, sa_type=Text)
     published_at: datetime | None = None
     retrieved_at: datetime | None = None

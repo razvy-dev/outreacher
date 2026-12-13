@@ -302,6 +302,7 @@ class CampaignResearchServiceAdapter:
                 "The campaign generation snapshot is missing.",
             )
         outputs = state.get("node_outputs") or {}
+        artifact_ids = state.get("workflow_artifact_ids") or {}
         workflow_run_id = state.get("workflow_run_id")
         if workflow_run_id is None:
             raise AppError(
@@ -312,6 +313,31 @@ class CampaignResearchServiceAdapter:
         n05 = _dict(outputs.get("N05"))
         n06 = _dict(outputs.get("N06"))
         n07 = _dict(outputs.get("N07"))
+        n07_artifact_id = artifact_ids.get("N07")
+        if n07 and n07_artifact_id is None:
+            raise AppError(
+                409,
+                "campaign_evidence_artifact_missing",
+                "The saved market evidence artifact is required for downstream research.",
+            )
+        if n07_artifact_id is not None:
+            from app.infrastructure.workflows.campaign_generation.models import (
+                CampaignWorkflowArtifact,
+            )
+
+            artifact = self.session.get(CampaignWorkflowArtifact, n07_artifact_id)
+            if (
+                artifact is None
+                or artifact.run_id != workflow_run_id
+                or artifact.node_id != "N07"
+                or artifact.organization_id != generation_input.organization_id
+            ):
+                raise AppError(
+                    404,
+                    "campaign_evidence_artifact_not_found",
+                    "Saved market evidence is unavailable.",
+                )
+            n07 = artifact.payload
 
         evidence: list[EvidenceItem] = []
         organization_context: list[dict[str, Any]] = []
@@ -329,6 +355,13 @@ class CampaignResearchServiceAdapter:
                         title=_text(item.get("source_title"), 512)
                         or "Organization knowledge",
                         summary=excerpt,
+                        evidence_role=(
+                            "product_documentation"
+                            if item.get("source_kind") == "product"
+                            else "general"
+                        ),
+                        source_type="user_supplied",
+                        access_status="supplied_unverified",
                     )
                 )
                 organization_context.append(
@@ -353,16 +386,42 @@ class CampaignResearchServiceAdapter:
                         evidence_id=str(source_id),
                         kind="source",
                         title=_text(item.get("title"), 512) or "Retrieved source",
+                        publisher=_text(item.get("publisher"), 255) or None,
+                        language_tag=_text(item.get("language_tag"), 8) or None,
+                        applicability=(
+                            "verified"
+                            if item.get("publisher_verified")
+                            and item.get("country_code")
+                            else "unverified"
+                            if item.get("country_code") is None
+                            else "unknown"
+                        ),
                         summary=_text(item.get("excerpt"), 1_500),
                         content_hash=_text(item.get("content_hash"), 128) or None,
                         url=_text(item.get("url"), 2_048) or None,
                         retrieved_at=_text(item.get("retrieved_at"), 64) or None,
                         country_code=_text(item.get("country_code"), 2).upper() or None,
-                        evidence_role=(
-                            "competitor_creative"
-                            if item.get("evidence_role") == "competitor_creative"
-                            else "general"
-                        ),
+                        research_target_country_code=_text(
+                            item.get("research_target_country_code"), 2
+                        ).upper()
+                        or None,
+                        evidence_role=item.get("evidence_role", "general")
+                        if item.get("evidence_role")
+                        in {
+                            "competitor_creative",
+                            "customer_review",
+                            "product_documentation",
+                            "audience_research",
+                        }
+                        else "general",
+                        access_status="fetched"
+                        if item.get("status") == "fetched"
+                        else "inaccessible",
+                        source_type=item.get("source_type", "public_web")
+                        if item.get("source_type")
+                        in {"wikipedia", "public_web", "user_supplied"}
+                        else "public_web",
+                        publisher_verified=bool(item.get("publisher_verified", False)),
                         paid_organic=item.get("paid_organic")
                         if item.get("paid_organic") in {"paid", "organic", "unknown"}
                         else None,
@@ -375,8 +434,11 @@ class CampaignResearchServiceAdapter:
             for item in area_plans
             if isinstance(area_plans, list) and _dict(item).get("query")
         ]
+        upstream_outputs = {**outputs, "N07": n07}
         selected_upstream = {
-            key: _bounded(outputs.get(key)) for key in include if key in outputs
+            key: _bounded(upstream_outputs.get(key))
+            for key in include
+            if key in upstream_outputs
         }
         product_context = [
             _text(item, 1_000)

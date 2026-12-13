@@ -102,7 +102,7 @@ async def _extract_scene_candidates(
             continue
         try:
             seconds = float(line.split("pts_time:", maxsplit=1)[1].split()[0])
-        except ValueError, IndexError:
+        except (ValueError, IndexError):
             continue
         timestamp_ms = max(0, min(duration_ms, round(seconds * 1000)))
         if timestamp_ms <= previous_ms or timestamp_ms >= duration_ms:

@@ -20,9 +20,11 @@ from app.infrastructure.workflows.campaign_generation.creative.edl import (
 )
 from app.infrastructure.workflows.campaign_generation.creative.inputs import (
     ApprovedStrategy,
+    CampaignCreativeContext,
     PlacementContext,
     SourceMedia,
     SourceText,
+    offer_text,
 )
 from app.infrastructure.workflows.campaign_generation.creative.llm import (
     CreativeLLM,
@@ -197,26 +199,120 @@ def build_prompt_context(
     source_analysis: dict[str, Any],
     placement: PlacementContext,
     target_country: str,
+    campaign_context: CampaignCreativeContext | None = None,
     revision_issues: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Shared context of plan_video_edit v1.2 (on_screen_text is added by the
-    planner from the code's per-item hints)."""
-    del media, placement, source_analysis
+    """Build bounded N15 context while preserving the minimal-change edit contract."""
+    visual_by_scene = {item.scene_id: item for item in text.visual_observations}
+    coverage_by_scene = {item.scene_id: item for item in text.visual_coverage}
+    scenes: list[dict[str, Any]] = []
+    for scene in media.scenes[:120]:
+        observation = visual_by_scene.get(scene.scene_id)
+        coverage = coverage_by_scene.get(scene.scene_id)
+        visual: dict[str, Any] = {
+            "status": coverage.status if coverage else "missing",
+            "evidence_id": (
+                coverage.evidence_id
+                if coverage
+                else observation.evidence_id
+                if observation
+                else None
+            ),
+            "confidence": observation.confidence if observation else None,
+            "missing_reason": (
+                coverage.reason
+                if coverage and coverage.reason
+                else observation.missing_reason
+                if observation
+                else None
+            ),
+        }
+        if observation is not None:
+            visual.update(
+                {
+                    "observable_actions": observation.observable_actions[:12],
+                    "visible_products": [
+                        item.model_dump(mode="json")
+                        for item in observation.visible_products[:12]
+                    ],
+                    "demonstrations": observation.demonstrations[:12],
+                    "salient_visual_context": observation.salient_visual_context[:12],
+                }
+            )
+        scenes.append(
+            {
+                "scene_id": scene.scene_id,
+                "start_ms": scene.source_start_ms,
+                "end_ms": scene.source_end_ms,
+                "visual": visual,
+            }
+        )
+    immutable_context = (
+        {
+            "audience": campaign_context.audience,
+            "offer": campaign_context.offer,
+            "approved_claims": campaign_context.approved_claims,
+            "proof": campaign_context.proof,
+            "brand_examples": campaign_context.brand_examples,
+            "placement_selection": campaign_context.placement_selection,
+            "unknowns": campaign_context.unknowns,
+            "source_nodes": campaign_context.source_nodes,
+        }
+        if campaign_context is not None
+        else {"unknowns": ["immutable campaign context unavailable"]}
+    )
     context: dict[str, Any] = {
         "target_country": target_country,
         "target_language_code": copy.get("target_language_code"),
+        "source_duration_ms": media.duration_ms,
         "source_on_screen_language": text.detected_language,
+        "source_scenes": scenes,
+        "visual_evidence_coverage": [
+            item.model_dump(mode="json") for item in text.visual_coverage[:120]
+        ],
+        "source_speech": [
+            {
+                "text": item["text"],
+                "start_ms": item["start_ms"],
+                "end_ms": item["end_ms"],
+            }
+            for item in text.speech[:80]
+        ],
+        "on_screen_text_to_replace": [
+            {
+                "evidence_id": item["evidence_id"],
+                "text": item["text"],
+                "start_ms": item["start_ms"],
+                "end_ms": item["end_ms"],
+                "box": item.get("box"),
+            }
+            for item in text.on_screen[:40]
+        ],
         "strategy_constraints": {
-            "brand_constraints": strategy.result.brand_constraints,
-            "unresolved_claims": strategy.result.unresolved_claims,
+            "brand_constraints": strategy.result.brand_constraints[:50],
+            "unresolved_claims": strategy.result.unresolved_claims[:100],
+            "scene_instructions": strategy.result.scene_instructions[:50],
         },
         "approved_offer_cta": strategy.result.approved_offer_cta,
+        "immutable_campaign_context": immutable_context,
+        "offer_boundaries": offer_text(campaign_context.offer)[:2000]
+        if campaign_context and campaign_context.offer is not None
+        else strategy.result.approved_offer_cta[:2000],
+        "source_strategy_analysis": source_analysis,
+        "placement": {
+            "status": placement.status,
+            "rule_set_version": placement.rule_set_version,
+            "max_duration_ms": placement.max_duration_ms,
+            "min_duration_ms": placement.min_duration_ms,
+            "constraints": placement.constraints[:50],
+        },
         "localized_copy": {
             "headline": copy.get("headline"),
             "call_to_action": copy.get("call_to_action"),
             "on_screen_hook": copy.get("on_screen_hook"),
             "caption_lines": copy.get("caption_lines"),
         },
+        "edit_policy": "Keep the source video in its original order and length; only replace approved on-screen text in place.",
     }
     if revision_issues:
         context["revision_issues_to_fix"] = revision_issues[:40]
@@ -276,6 +372,7 @@ async def generate_edit(
             evidence_ids=[
                 *strategy.result.evidence_ids[:150],
                 *(i["evidence_id"] for i in text.on_screen[:50]),
+                *(item.evidence_id for item in text.visual_observations[:120]),
             ],
             allowed_fonts=[CAPTION_FONT],
             safe_zone=(zone.x, zone.y, zone.width, zone.height),
@@ -298,7 +395,18 @@ async def generate_edit(
     edit = planner.edit
     if edit is None:  # pragma: no cover - the planner always builds an edit
         raise RuntimeError("Edit planner returned no plan.")
-    warnings = [*edit.warnings, *media.warnings]
+    visual_missing = sum(item.status == "missing" for item in text.visual_coverage)
+    visual_low = sum(item.status == "low_confidence" for item in text.visual_coverage)
+    visual_warnings: list[str] = []
+    if visual_missing:
+        visual_warnings.append(
+            f"Visual evidence is missing for {visual_missing} source scene(s); visual claims remain unknown."
+        )
+    if visual_low:
+        visual_warnings.append(
+            f"Visual evidence is low-confidence for {visual_low} source scene(s)."
+        )
+    warnings = [*edit.warnings, *media.warnings, *visual_warnings]
     if planner.response is not None:
         warnings += [w for w in planner.response.warnings[:10] if w.strip()]
     if placement.min_duration_ms and media.duration_ms < placement.min_duration_ms:
@@ -333,6 +441,12 @@ async def generate_edit(
             "mode": "minimal_change",
             "no_change": edit.no_change,
             "audio_plan": audio.report(),
+            "visual_scene_observations": [
+                item.model_dump(mode="json") for item in text.visual_observations[:120]
+            ],
+            "visual_evidence_coverage": [
+                item.model_dump(mode="json") for item in text.visual_coverage[:120]
+            ],
             "on_screen_decisions": [d.report() for d in edit.decisions],
             "text_replacements": replacements_report,
             "strategy_conflicts": edit.flags,

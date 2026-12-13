@@ -3,7 +3,8 @@ from enum import StrEnum
 
 class SourceType(StrEnum):
     WIKIPEDIA = "wikipedia"
-    # Cited web page from the OpenAI web-search adapter (column is varchar(9)).
+    PUBLIC_WEB = "public_web"
+    # Cited result from the OpenAI web-search adapter.
     WEB = "web"
 
 

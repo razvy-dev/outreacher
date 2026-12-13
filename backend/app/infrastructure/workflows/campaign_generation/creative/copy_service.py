@@ -9,11 +9,13 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from app.infrastructure.workflows.campaign_generation.creative.inputs import (
     ApprovedStrategy,
+    CampaignCreativeContext,
+    offer_text,
 )
 from app.infrastructure.workflows.campaign_generation.creative.llm import (
     CreativeLLM,
@@ -40,6 +42,7 @@ from app.infrastructure.workflows.campaign_generation.nodes.draft_localized_copy
     LocalizedCopyDraft,
     ValidatedLocalizedCopy,
     draft_localized_copy,
+    meaning_preserved,
 )
 from app.modules.campaign_internationalization.generation_schemas import (
     CountryGenerationInput,
@@ -75,18 +78,36 @@ def build_copy_context(
     *,
     language_code: str,
     allowed_evidence_ids: list[str],
+    campaign_context: CampaignCreativeContext | None = None,
 ) -> ApprovedCopyContext:
     result = strategy.result
+    immutable_offer = (
+        offer_text(campaign_context.offer)
+        if campaign_context is not None and campaign_context.offer is not None
+        else ""
+    )
+    approved_offer = (immutable_offer or result.approved_offer_cta)[:2000]
+    offer_boundaries = (
+        [approved_offer]
+        if approved_offer and not approved_offer.casefold().startswith("unknown")
+        else []
+    )
     return ApprovedCopyContext(
         strategy_artifact_id=strategy.artifact_id,
         strategy_hash=strategy.payload_hash,
         target_language_code=language_code,
-        # The snapshot carries no structured approved-claim ids yet; N12 proof
-        # statements are passed as context but cannot be cited as claim ids.
-        approved_claim_ids=[],
+        # Only explicit approval-backed claim records become citable ids. N12
+        # proof prose remains context, not an implicit approval system.
+        approved_claim_ids=(
+            campaign_context.claim_ids if campaign_context is not None else []
+        )[:100],
+        claim_qualifiers=(
+            campaign_context.claim_qualifiers if campaign_context is not None else {}
+        ),
+        offer_boundaries=offer_boundaries[:100],
         mandatory_disclaimers=[],
         prohibited_content=[],
-        approved_offer=result.approved_offer_cta[:2000],
+        approved_offer=approved_offer or "Unknown; no approved offer is available.",
         brand_constraints=result.brand_constraints[:50],
         evidence_ids=allowed_evidence_ids[:100],
     )
@@ -165,6 +186,8 @@ def build_copy_extra_context(
     short: CountryShortInput | None,
     source_speech: list[dict[str, Any]],
     source_on_screen: list[dict[str, Any]],
+    source_visual_observations: list[dict[str, Any]] | None = None,
+    campaign_context: CampaignCreativeContext | None = None,
     previous_draft: dict[str, Any] | None = None,
     voiceover_budget: VoiceoverBudget | None = None,
     audio_plan: dict[str, Any] | None = None,
@@ -192,6 +215,20 @@ def build_copy_extra_context(
             "unresolved_claims_do_not_assert": result.unresolved_claims,
             "evidence_mode": "conservative" if strategy.conservative else "standard",
         },
+        "immutable_campaign_context": (
+            {
+                "audience": campaign_context.audience,
+                "offer": campaign_context.offer,
+                "approved_claims": campaign_context.approved_claims,
+                "proof": campaign_context.proof,
+                "brand_examples": campaign_context.brand_examples,
+                "placement_selection": campaign_context.placement_selection,
+                "unknowns": campaign_context.unknowns,
+                "source_nodes": campaign_context.source_nodes,
+            }
+            if campaign_context is not None
+            else {"unknowns": ["immutable campaign context unavailable"]}
+        ),
         "source_strategy_analysis": source_analysis,
         "field_limits": {
             "headline": 350,
@@ -228,6 +265,7 @@ def build_copy_extra_context(
                 {"text": s["text"], "start_ms": s["start_ms"], "end_ms": s["end_ms"]}
                 for s in source_on_screen[:40]
             ],
+            "visual_scene_observations": (source_visual_observations or [])[:120],
         }
         if voiceover_budget is not None:
             context["voiceover_budget"] = voiceover_budget.prompt_context()
@@ -368,9 +406,96 @@ async def fit_voiceover(
     report["estimated_ms"] = estimate_speech_ms(final, language_code)
     report["word_count"] = word_count(final)
     report["character_count"] = len(final)
-    report["within_budget"] = report["estimated_ms"] <= budget.budget_ms
+    report["within_budget"] = bool(final.strip()) and (
+        report["estimated_ms"] <= budget.budget_ms
+    )
     report["cta_present"] = has_cta(final, elements)
     return final, report
+
+
+def _revalidate_copy_surfaces(
+    context: ApprovedCopyContext,
+    validated: ValidatedLocalizedCopy,
+    response: LocalizedCopyResponse,
+    *,
+    voiceover_text: str | None,
+) -> ValidatedLocalizedCopy:
+    """Recheck claim qualifiers/offer boundaries across every persisted copy surface.
+
+    ``validate_localized_copy`` sees only the campaign draft fields. Video copy also
+    persists hook, captions, title and the final (possibly shortened) voiceover, so
+    those surfaces must satisfy the same immutable boundaries.
+    """
+    draft = validated.draft
+    surface_parts = [
+        draft.headline,
+        draft.body,
+        draft.call_to_action,
+        *draft.disclaimer_texts,
+        response.on_screen_hook,
+        *response.caption_lines,
+    ]
+    if voiceover_text is not None:
+        surface_parts.extend((response.short_title, voiceover_text))
+    surface_text = "\n".join(surface_parts)
+
+    issues = [
+        issue
+        for issue in validated.issues
+        if issue.code
+        not in {
+            "claim_qualifier_missing",
+            "offer_boundary_missing",
+            "mandatory_disclaimer_missing",
+            "prohibited_copy_pattern",
+        }
+    ]
+    issues.extend(
+        CopyValidationIssue(
+            code="claim_qualifier_missing",
+            severity="critical",
+            message=f"Approved claim {claim_id} is used without preserving its qualifier.",
+        )
+        for claim_id in draft.approved_claim_ids
+        if context.claim_qualifiers.get(claim_id)
+        and not meaning_preserved(context.claim_qualifiers[claim_id], surface_text)
+    )
+    issues.extend(
+        CopyValidationIssue(
+            code="offer_boundary_missing",
+            severity="critical",
+            message=f"Approved offer boundary is missing or altered: {boundary[:300]}.",
+        )
+        for boundary in context.offer_boundaries
+        if boundary and not meaning_preserved(boundary, surface_text)
+    )
+    surface_fold = surface_text.casefold()
+    issues.extend(
+        CopyValidationIssue(
+            code="mandatory_disclaimer_missing",
+            severity="critical",
+            message="A mandatory disclaimer is missing from the localized copy.",
+        )
+        for disclaimer in context.mandatory_disclaimers
+        if disclaimer.casefold() not in surface_fold
+    )
+    issues.extend(
+        CopyValidationIssue(
+            code="prohibited_copy_pattern",
+            severity="critical",
+            message="Localized copy contains prohibited brand content.",
+        )
+        for prohibited in context.prohibited_content
+        if prohibited and prohibited.casefold() in surface_fold
+    )
+    status: Literal["valid", "blocked", "review_required"]
+    if any(issue.severity == "critical" for issue in issues):
+        status = "blocked"
+    elif issues or draft.warnings:
+        status = "review_required"
+    else:
+        status = "valid"
+    return validated.model_copy(update={"issues": issues, "status": status})
 
 
 async def generate_localized_copy(
@@ -431,6 +556,7 @@ async def generate_localized_copy(
     voiceover_check: dict[str, Any] | None = None
     # No audio plan -> no voiceover (missing keys never mean "narrate").
     voiceover_required = bool((audio_plan or {}).get("voiceover_required", False))
+    final_voiceover: str | None = None
     if short is not None and not voiceover_required:
         # Minimal change: the source audio (music/singing, or speech without an
         # offer) is kept; no localized narration is produced.
@@ -463,6 +589,7 @@ async def generate_localized_copy(
                     f"{voiceover_budget.budget_ms} ms)."
                 )
         if voiceover.strip():
+            final_voiceover = voiceover
             legacy_short = LocalizedShortDraft(
                 localized_name=fit_text(response.short_title, 255),
                 voiceover_text=voiceover,
@@ -470,6 +597,12 @@ async def generate_localized_copy(
             )
         else:
             warnings.append("A voiceover is required but the model returned none.")
+    validated = _revalidate_copy_surfaces(
+        copy_context,
+        validated,
+        response,
+        voiceover_text=final_voiceover,
+    )
     return CopyGeneration(
         status=validated.status,
         validated=validated,
@@ -525,6 +658,7 @@ def copy_payload(
     language_name: str,
     revision: int,
     previous_copy_artifact_id: UUID | None = None,
+    campaign_context: CampaignCreativeContext | None = None,
 ) -> dict[str, Any]:
     response = generation.response
     return {
@@ -536,6 +670,20 @@ def copy_payload(
         "strategy_id": str(strategy.artifact_id),
         "strategy_hash": strategy.payload_hash,
         "strategy_mode": "conservative" if strategy.conservative else "standard",
+        "immutable_campaign_context": (
+            {
+                "audience": campaign_context.audience,
+                "offer": campaign_context.offer,
+                "approved_claims": campaign_context.approved_claims,
+                "proof": campaign_context.proof,
+                "brand_examples": campaign_context.brand_examples,
+                "placement_selection": campaign_context.placement_selection,
+                "unknowns": campaign_context.unknowns,
+                "source_nodes": campaign_context.source_nodes,
+            }
+            if campaign_context is not None
+            else None
+        ),
         "target_language_code": generation.validated.draft.target_language_code,
         "target_language_name": language_name,
         "copy": generation.validated.draft.model_dump(mode="json"),
@@ -558,7 +706,9 @@ def copy_payload(
             else None
         ),
         # False: keep the source audio; N19 must not synthesize narration.
-        "voiceover_required": generation.legacy_short_draft is not None,
+        "voiceover_required": bool(
+            (generation.audio_plan or {}).get("voiceover_required", False)
+        ),
         # Localized Short title, also when no voiceover (legacy_short_draft null).
         "short_title": response.short_title,
         "audio_plan": generation.audio_plan,

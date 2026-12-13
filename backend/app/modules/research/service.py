@@ -1,10 +1,12 @@
 import uuid
 from datetime import UTC, datetime
+from typing import Literal
 
 from sqlmodel import Session
 
 from app.core.exceptions import AppError
 from app.infrastructure.research import openai_web_search
+from app.infrastructure.research.public_web import PublicPage
 from app.infrastructure.research.wikipedia import (
     ADAPTER_VERSION,
     WikipediaClient,
@@ -31,6 +33,10 @@ def _get_datetime_utc() -> datetime:
     return datetime.now(UTC)
 
 
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
+
+
 def _parse_provider_timestamp(timestamp: str | None) -> datetime | None:
     if not timestamp:
         return None
@@ -46,6 +52,152 @@ class ResearchService:
         self.repository = ResearchRepository(session)
         self.organization_repository = OrganizationRepository(session)
         self.wikipedia = WikipediaClient()
+
+    def persist_public_page(
+        self,
+        *,
+        organization: Organization,
+        page: PublicPage,
+        category: str,
+        country_code: str,
+        source_role: Literal[
+            "general",
+            "competitor_creative",
+            "customer_review",
+            "product_documentation",
+            "audience_research",
+        ],
+        paid_organic: Literal["paid", "organic", "unknown"] = "unknown",
+        publisher_verified: bool = False,
+        request_metadata: dict[str, str] | None = None,
+        ttl_hours: int = 24,
+    ) -> SourceRecord:
+        """Persist bounded public acquisition output and immutable payload history."""
+        if organization.deletion_state != DeletionState.ACTIVE:
+            raise AppError(
+                409, "organization_not_active", "The organization is not active."
+            )
+        _, content_hash = canonicalize_payload(page.payload)
+        record = self.repository.get_public_source_for_scope(
+            organization_id=organization.id,
+            url=page.url,
+            research_target_country_code=country_code.upper(),
+        )
+        now = _get_datetime_utc()
+        if record is None:
+            record = SourceRecord(
+                organization_id=organization.id,
+                source_type=SourceType.PUBLIC_WEB,
+                url=page.url,
+                external_key=page.url[:512],
+                title=page.title[:512],
+                publisher=page.publisher[:255],
+                language_tag=(page.language_tag or "und")[:8],
+            )
+        payload = (
+            self.repository.get_payload(record.latest_payload_id)
+            if record.latest_payload_id is not None
+            else None
+        )
+        is_fresh = (
+            payload is not None
+            and record.retrieved_at is not None
+            and (now - _as_utc(record.retrieved_at)).total_seconds() < ttl_hours * 3600
+        )
+        record.title = page.title[:512]
+        record.publisher = page.publisher[:255]
+        record.language_tag = (page.language_tag or "und")[:8]
+        published_at = _parse_provider_timestamp(page.published_at)
+        if published_at is not None:
+            record.published_at = published_at
+        existing_scope = (
+            record.applicability if isinstance(record.applicability, dict) else {}
+        )
+        areas = existing_scope.get("research_areas", [])
+        if not isinstance(areas, list):
+            areas = []
+        areas = sorted({str(item) for item in areas} | {category[:64]})
+        record.category = category[:255]
+        record.country_code = None
+        record.research_target_country_code = country_code.upper()
+        record.publisher_verified = record.publisher_verified or publisher_verified
+        role_priority = {
+            "general": 0,
+            "audience_research": 1,
+            "customer_review": 1,
+            "product_documentation": 2,
+            "competitor_creative": 3,
+        }
+        if role_priority[source_role] >= role_priority.get(record.source_role, 0):
+            record.source_role = source_role
+        record.access_status = "fetched"
+        if paid_organic != "unknown" or record.paid_organic == "unknown":
+            record.paid_organic = paid_organic
+        record.applicability = {
+            "research_target_country": country_code.upper(),
+            "country_applicability": "unverified",
+            "language_tag": record.language_tag,
+            "research_areas": areas,
+        }
+        record.status = SourceStatus.FETCHED
+        if not is_fresh or record.content_hash != content_hash:
+            raw_payload = RawPayload(
+                source_id=record.id,
+                request_params=request_metadata or {},
+                adapter_version="public-web-v1",
+                content_type=page.content_type,
+                content=page.payload,
+                content_hash=content_hash,
+                excerpt=page.excerpt[:4000],
+                retrieved_at=now,
+            )
+            self.repository.add_payload(raw_payload)
+            record.content_hash = content_hash
+            record.retrieved_at = now
+            record.latest_payload_id = raw_payload.id
+        self.session.add(record)
+        self.session.commit()
+        self.session.refresh(record)
+        return record
+
+    def get_fresh_public_page(
+        self,
+        *,
+        organization: Organization,
+        url: str,
+        country_code: str,
+        ttl_hours: int = 24,
+    ) -> PublicPage | None:
+        """Return a saved public page only while its validated payload is fresh."""
+        record = self.repository.get_public_source_for_scope(
+            organization_id=organization.id,
+            url=url,
+            research_target_country_code=country_code.upper(),
+        )
+        if (
+            record is None
+            or record.source_type != SourceType.PUBLIC_WEB
+            or record.status != SourceStatus.FETCHED
+            or record.retrieved_at is None
+            or record.latest_payload_id is None
+        ):
+            return None
+        retrieved_at = _as_utc(record.retrieved_at)
+        if (_get_datetime_utc() - retrieved_at).total_seconds() >= ttl_hours * 3600:
+            return None
+        payload = self.repository.get_payload(record.latest_payload_id)
+        if payload is None or payload.source_id != record.id:
+            return None
+        return PublicPage(
+            record.url,
+            record.title,
+            record.publisher,
+            record.language_tag,
+            payload.content_type,
+            payload.excerpt or "",
+            payload.content,
+            str(payload.content.get("published_at") or "") or None,
+        )
 
     def _get_organization(
         self, organization_id: uuid.UUID, current_user: User

@@ -2,7 +2,7 @@ import uuid
 
 from sqlmodel import Session, col, func, select
 
-from app.modules.research.enums import SourceStatus
+from app.modules.research.enums import SourceStatus, SourceType
 from app.modules.research.models import RawPayload, SourceRecord
 
 
@@ -19,6 +19,22 @@ class ResearchRepository:
         statement = select(SourceRecord).where(
             col(SourceRecord.url) == url,
             col(SourceRecord.organization_id) == organization_id,
+        )
+        return self.session.exec(statement).first()
+
+    def get_public_source_for_scope(
+        self,
+        *,
+        organization_id: uuid.UUID,
+        url: str,
+        research_target_country_code: str,
+    ) -> SourceRecord | None:
+        statement = select(SourceRecord).where(
+            col(SourceRecord.organization_id) == organization_id,
+            col(SourceRecord.source_type) == SourceType.PUBLIC_WEB,
+            col(SourceRecord.url) == url,
+            col(SourceRecord.research_target_country_code)
+            == research_target_country_code,
         )
         return self.session.exec(statement).first()
 

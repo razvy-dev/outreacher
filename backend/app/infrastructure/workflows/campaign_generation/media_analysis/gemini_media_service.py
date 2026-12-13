@@ -239,7 +239,7 @@ class GeminiMediaAnalysisService:
             text = _response_text(response)
             try:
                 return response_model.model_validate(json.loads(text))
-            except ValueError, ValidationError:
+            except (ValueError, ValidationError):
                 last_code = (
                     "provider_output_truncated"
                     if finish == "MAX_TOKENS"
@@ -257,7 +257,7 @@ class GeminiMediaAnalysisService:
 def _finish_reason(response: Any) -> str:
     try:
         reason = response.candidates[0].finish_reason
-    except AttributeError, IndexError, TypeError:
+    except (AttributeError, IndexError, TypeError):
         return "NONE"
     return str(getattr(reason, "name", reason) or "NONE")
 
@@ -265,7 +265,7 @@ def _finish_reason(response: Any) -> str:
 def _response_text(response: Any) -> str:
     try:
         parts = response.candidates[0].content.parts or []
-    except AttributeError, IndexError, TypeError:
+    except (AttributeError, IndexError, TypeError):
         return ""
     return "".join(p.text for p in parts if p.text and not p.thought)
 
