@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import shutil
 import uuid
 from pathlib import Path
 from typing import Literal
@@ -26,10 +27,15 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.infrastructure.generate_video.probe import probe_media
+from app.infrastructure.generate_video.runway_aleph import VideoTextEditor
+from app.infrastructure.generate_video.text_plate import TextPlateMaker
 from app.infrastructure.generate_video.types import MediaProbe
 from app.infrastructure.workflows.campaign_generation.artifacts import (
     EditDecisionList,
     EditScene,
+)
+from app.infrastructure.workflows.campaign_generation.media_render.aleph_text_edit import (
+    apply_aleph_text_edits,
 )
 from app.infrastructure.workflows.campaign_generation.media_render.captions import (
     CANVAS_HEIGHT,
@@ -128,6 +134,10 @@ class CompiledRender(BaseModel):
     # output is re-encoded and no longer bit-identical to the source (X11).
     reencoded_without_changes: bool = False
     text_replacements: list[dict[str, object]] = Field(default_factory=list)
+    # Replacements rewritten in place by the video-to-video editor (Aleph);
+    # the rest used the cover-box fallback. Warnings explain every fallback.
+    text_edit_warnings: list[str] = Field(default_factory=list)
+    text_edit_billed_seconds: int = Field(default=0, ge=0)
 
 
 def unsupported_scene_problems(edl: EditDecisionList) -> list[str]:
@@ -268,8 +278,18 @@ def _checked(path: Path) -> str:
 class FfmpegEdlCompiler:
     """Executes a validated EDL against one local source file."""
 
-    def __init__(self, options: CompileOptions | None = None) -> None:
+    def __init__(
+        self,
+        options: CompileOptions | None = None,
+        *,
+        text_editor: VideoTextEditor | None = None,
+        text_plates: TextPlateMaker | None = None,
+        text_edit_max_seconds: int = 60,
+    ) -> None:
         self.options = options or CompileOptions()
+        self.text_editor = text_editor
+        self.text_plates = text_plates
+        self.text_edit_max_seconds = text_edit_max_seconds
 
     async def compile(
         self,
@@ -284,9 +304,81 @@ class FfmpegEdlCompiler:
     ) -> CompiledRender:
         """Render the EDL.
 
+        Text replacements are first erased by ``text_editor`` (Aleph) and
+        re-lettered in the source's own typeface by ``text_plates`` when both
+        are configured; those that fail keep the cover-box path.
         ``replacement_expand`` maps (scene index, replacement index) to a box
         growth factor; N24 uses it for its single collision-repair recompile.
+        Edited clips are cached under ``work_dir`` so a recompile is free.
         """
+        problems = unsupported_scene_problems(edl)
+        if problems:
+            raise MediaCompileError("unsupported_edit_operation", "; ".join(problems))
+        ordered = ordered_scenes(edl)
+        aleph_dir = work_dir / f"aleph-{uuid.uuid4().hex}"
+        aleph_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
+        try:
+            aleph = await apply_aleph_text_edits(
+                editor=self.text_editor,
+                plates=self.text_plates,
+                ordered=ordered,
+                source_path=source_path,
+                job_dir=aleph_dir,
+                cache_dir=work_dir / "aleph-cache",
+                max_billed_seconds=self.text_edit_max_seconds,
+            )
+            rendered = await self._compile(
+                edl=edl,
+                source_path=aleph.edited_source or source_path,
+                cues=cues,
+                audio=audio,
+                work_dir=work_dir,
+                voiceover_path=voiceover_path,
+                replacement_expand=replacement_expand,
+                skip_replacements=aleph.handled,
+            )
+        finally:
+            shutil.rmtree(aleph_dir, ignore_errors=True)
+        if not aleph.records and not aleph.warnings:
+            return rendered
+        out_start: dict[int, int] = {}
+        cursor = 0
+        for index, scene in ordered:
+            out_start[index] = cursor
+            cursor += scene_duration_ms(scene)
+        scenes = dict(ordered)
+        records: list[dict[str, object]] = []
+        for record in aleph.records:
+            index = int(str(record["scene_index"]))
+            scene = scenes[index]
+            delta = out_start[index] - scene.source_in_ms
+            records.append(
+                {
+                    **record,
+                    "start_ms": int(str(record["start_ms"])) + delta,
+                    "end_ms": int(str(record["end_ms"])) + delta,
+                }
+            )
+        return rendered.model_copy(
+            update={
+                "text_replacements": [*rendered.text_replacements, *records],
+                "text_edit_warnings": aleph.warnings,
+                "text_edit_billed_seconds": aleph.billed_seconds,
+            }
+        )
+
+    async def _compile(
+        self,
+        *,
+        edl: EditDecisionList,
+        source_path: Path,
+        cues: list[CaptionCue],
+        audio: list[SceneAudioDecision],
+        work_dir: Path,
+        voiceover_path: Path | None,
+        replacement_expand: dict[tuple[int, int], float] | None,
+        skip_replacements: set[tuple[int, int]],
+    ) -> CompiledRender:
         problems = unsupported_scene_problems(edl)
         if problems:
             raise MediaCompileError("unsupported_edit_operation", "; ".join(problems))
@@ -306,11 +398,12 @@ class FfmpegEdlCompiler:
         ordered = ordered_scenes(edl)
         total_ms = sum(scene_duration_ms(scene) for _, scene in ordered)
         layouts = await self._layout_replacements(
-            ordered, source_path, replacement_expand or {}
+            ordered, source_path, replacement_expand or {}, skip_replacements
         )
         full_source = _covers_full_source(ordered, decisions, source_probe.duration_ms)
         no_changes = (
-            full_source
+            not skip_replacements
+            and full_source
             and not cues
             and not layouts
             and all(s.operation == "keep" and not s.overlay_text for _, s in ordered)
@@ -659,6 +752,7 @@ class FfmpegEdlCompiler:
         ordered: list[tuple[int, EditScene]],
         source_path: Path,
         expand: dict[tuple[int, int], float],
+        skip: set[tuple[int, int]] | None = None,
     ) -> list[ReplacementLayout]:
         if not any(scene.text_replacements for _, scene in ordered):
             return []
@@ -669,6 +763,8 @@ class FfmpegEdlCompiler:
         for scene_index, scene in ordered:
             duration = scene_duration_ms(scene)
             for r_index, replacement in enumerate(scene.text_replacements):
+                if skip and (scene_index, r_index) in skip:
+                    continue
                 if replacement.start_ms >= duration:
                     raise MediaCompileError(
                         "text_replacement_out_of_scene",

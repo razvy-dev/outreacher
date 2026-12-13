@@ -7,6 +7,9 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
+from app.core.config import settings
+from app.infrastructure.generate_video.runway_aleph import RunwayAlephEditor
+from app.infrastructure.generate_video.text_plate import OpenAITextPlateMaker
 from app.infrastructure.workflows.campaign_generation.artifacts import EditDecisionList
 from app.infrastructure.workflows.campaign_generation.media_render.box_snap import (
     keep_regions_from_n15,
@@ -124,7 +127,12 @@ async def render_edl(
         else None
     )
     decisions = decide_scene_audio(edl, voiceover_available=vo_path is not None)
-    compiler = FfmpegEdlCompiler(options)
+    compiler = FfmpegEdlCompiler(
+        options,
+        text_editor=text_editor_from_settings(),
+        text_plates=text_plates_from_settings(),
+        text_edit_max_seconds=settings.RUNWAY_MAX_SECONDS_PER_RENDER,
+    )
     # OCR boxes/windows are imprecise: snap replacements onto the real text in
     # the footage before compiling (deterministic; never onto kept text).
     n15 = state.get("node_outputs", {}).get("N15")
@@ -150,6 +158,10 @@ async def render_edl(
         voiceover_path=vo_path,
         replacement_expand=replacement_expand,
     )
+    warnings = [
+        *warnings,
+        *(f"Text edit: {w}" for w in render.text_edit_warnings),
+    ]
     try:
         data = await read_file_bytes(render.output_path)
         meta = render.metadata
@@ -195,6 +207,29 @@ async def render_edl(
     return outcome, warnings
 
 
+def text_editor_from_settings() -> RunwayAlephEditor | None:
+    """Aleph editor when enabled and keyed; None keeps the cover-box path."""
+    if not settings.RUNWAY_TEXT_EDIT_ENABLED or settings.RUNWAY_API_KEY is None:
+        return None
+    return RunwayAlephEditor(
+        api_key=settings.RUNWAY_API_KEY.get_secret_value(),
+        base_url=settings.RUNWAY_API_BASE,
+        api_version=settings.RUNWAY_API_VERSION,
+        model=settings.RUNWAY_ALEPH_MODEL,
+        timeout_s=float(settings.RUNWAY_TASK_TIMEOUT_S),
+    )
+
+
+def text_plates_from_settings() -> OpenAITextPlateMaker | None:
+    """Image model that re-letters captions in the source typeface."""
+    if not settings.RUNWAY_TEXT_EDIT_ENABLED or settings.OPENAI_API_KEY is None:
+        return None
+    return OpenAITextPlateMaker(
+        api_key=settings.OPENAI_API_KEY.get_secret_value(),
+        model=settings.TEXT_PLATE_MODEL,
+    )
+
+
 def render_payload(outcome: RenderOutcome, *, status: str) -> dict[str, Any]:
     """Payload fields shared by N21 and a recompiling N24."""
     render = outcome.render
@@ -215,6 +250,8 @@ def render_payload(outcome: RenderOutcome, *, status: str) -> dict[str, Any]:
             "audio_copied": render.audio_copied,
             "reencoded_without_changes": render.reencoded_without_changes,
             "text_replacements": render.text_replacements,
+            "text_edit_warnings": render.text_edit_warnings,
+            "text_edit_billed_seconds": render.text_edit_billed_seconds,
             "box_snaps": outcome.box_snaps,
         },
         "caption_style": plan.style.model_dump(mode="json"),
