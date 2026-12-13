@@ -13,7 +13,7 @@ import {
   CreatorEditForm,
   type CreatorEditValues,
 } from "@/components/creators/creator-edit-form";
-import type { CreatorPublic } from "@/lib/api/creators-compat";
+import type { CreatorPublic } from "@/lib/api/generated/types.gen";
 
 const PLATFORM_LABEL: Record<string, string> = {
   instagram: "Instagram",

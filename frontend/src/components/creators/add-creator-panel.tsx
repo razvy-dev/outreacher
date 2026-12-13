@@ -13,7 +13,7 @@ import {
   useCreatorPreview,
 } from "@/hooks/use-creators";
 import { ApiError } from "@/lib/api/api-error";
-import type { CreatorSearchResult } from "@/lib/api/creators-compat";
+import type { CreatorSearchResult } from "@/lib/api/generated/types.gen";
 
 const schema = z.object({
   handle: z

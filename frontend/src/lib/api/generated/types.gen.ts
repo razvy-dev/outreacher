@@ -1189,32 +1189,6 @@ export type CampaignsPublic = {
 };
 
 /**
- * CandidateEvidenceItem
- */
-export type CandidateEvidenceItem = {
-    /**
-     * Source Record Id
-     */
-    source_record_id: string;
-    /**
-     * Url
-     */
-    url: string;
-    /**
-     * Title
-     */
-    title: string;
-    /**
-     * Publisher
-     */
-    publisher: string;
-    /**
-     * Excerpt
-     */
-    excerpt: string;
-};
-
-/**
  * ChatMessageCreate
  */
 export type ChatMessageCreate = {
@@ -1422,284 +1396,390 @@ export type CountryPublic = {
 };
 
 /**
- * CreatorAnalogsOverview
+ * CreatorCreate
  */
-export type CreatorAnalogsOverview = {
+export type CreatorCreate = {
+    platform: Platform;
     /**
-     * Run Id
+     * External Id
      */
-    run_id: string;
+    external_id: string;
     /**
-     * Campaign Id
+     * Username
      */
-    campaign_id: string;
-    /**
-     * Country Code
-     */
-    country_code: string;
-    /**
-     * Target Language Code
-     */
-    target_language_code?: string | null;
-    source_role?: SourceCreatorRolePayload | null;
-    /**
-     * Source Role Artifact Id
-     */
-    source_role_artifact_id?: string | null;
-    candidates?: CreatorCandidatesPayload | null;
-    /**
-     * Candidates Artifact Id
-     */
-    candidates_artifact_id?: string | null;
-    scores?: CreatorScoresPayload | null;
-    /**
-     * Scores Artifact Id
-     */
-    scores_artifact_id?: string | null;
-    outreach_drafts?: OutreachDraftsPayload | null;
-    /**
-     * Outreach Drafts Artifact Id
-     */
-    outreach_drafts_artifact_id?: string | null;
-};
-
-/**
- * CreatorCandidateItem
- */
-export type CreatorCandidateItem = {
-    /**
-     * Candidate Id
-     */
-    candidate_id: string;
-    /**
-     * Category
-     */
-    category: 'singer_musician' | 'youtuber' | 'other_public_figure';
+    username: string;
     /**
      * Display Name
      */
-    display_name: string;
-    /**
-     * Handle
-     */
-    handle: string;
-    platform: Platform;
+    display_name?: string | null;
     /**
      * Profile Url
      */
     profile_url: string;
     /**
-     * Work Email
+     * Avatar Url
      */
-    work_email: string;
+    avatar_url?: string | null;
     /**
-     * Email Source Url
+     * Bio
      */
-    email_source_url: string;
+    bio?: string | null;
     /**
-     * Email Source Excerpt
+     * External Url
      */
-    email_source_excerpt?: string | null;
+    external_url?: string | null;
+    /**
+     * Is Verified
+     */
+    is_verified?: boolean;
+    /**
+     * Is Private
+     */
+    is_private?: boolean;
+    /**
+     * Is Business Account
+     */
+    is_business_account?: boolean | null;
+    /**
+     * Category Name
+     */
+    category_name?: string | null;
     /**
      * Followers Count
      */
     followers_count?: number | null;
     /**
-     * Followers Source Url
+     * Following Count
      */
-    followers_source_url?: string | null;
-    target_country_popularity?: TargetCountryPopularity;
+    following_count?: number | null;
     /**
-     * Source Role Fit Notes
+     * Posts Count
      */
-    source_role_fit_notes: string;
+    posts_count?: number | null;
     /**
-     * Paid Ugc Suitability
+     * Bio Links
      */
-    paid_ugc_suitability?: 'suitable' | 'unsuitable' | 'unknown';
+    bio_links?: Array<{
+        [key: string]: unknown;
+    }>;
     /**
-     * Paid Ugc Basis
+     * Business Address
      */
-    paid_ugc_basis?: string | null;
+    business_address?: {
+        [key: string]: unknown;
+    } | null;
     /**
-     * Evidence Source Record Ids
+     * Contact Email
      */
-    evidence_source_record_ids?: Array<string>;
+    contact_email?: string | null;
     /**
-     * Evidence Items
+     * Contact Phone
      */
-    evidence_items?: Array<CandidateEvidenceItem>;
+    contact_phone?: string | null;
     /**
-     * Linked Creator Id
+     * Is Paid Ugc Suitable
      */
-    linked_creator_id?: string | null;
+    is_paid_ugc_suitable?: boolean | null;
     /**
-     * Source Origin
+     * Organization Id
      */
-    source_origin?: 'public_search' | 'manual';
+    organization_id: string;
+    /**
+     * Raw Profile
+     */
+    raw_profile?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Last Fetched At
+     */
+    last_fetched_at?: string | null;
 };
 
 /**
- * CreatorCandidatesPayload
+ * CreatorPublic
  */
-export type CreatorCandidatesPayload = {
+export type CreatorPublic = {
+    platform: Platform;
     /**
-     * Schema Version
+     * External Id
      */
-    schema_version?: string;
+    external_id: string;
     /**
-     * Status
+     * Username
      */
-    status: 'ok' | 'insufficient_evidence' | 'unavailable';
-    /**
-     * Status Reason
-     */
-    status_reason: string;
-    /**
-     * Minimum Required
-     */
-    minimum_required?: number;
-    /**
-     * Total Eligible
-     */
-    total_eligible?: number;
-    /**
-     * Filtered Missing Email Count
-     */
-    filtered_missing_email_count?: number;
-    /**
-     * Access Limitations
-     */
-    access_limitations?: Array<string>;
-    /**
-     * Analogy Disclaimer
-     */
-    analogy_disclaimer?: string;
-    /**
-     * Categories
-     */
-    categories?: Array<CreatorCategoryGroup>;
-};
-
-/**
- * CreatorCategoryGroup
- */
-export type CreatorCategoryGroup = {
-    /**
-     * Category
-     */
-    category: 'singer_musician' | 'youtuber' | 'other_public_figure';
-    /**
-     * Label
-     */
-    label: string;
-    /**
-     * Candidates
-     */
-    candidates?: Array<CreatorCandidateItem>;
-};
-
-/**
- * CreatorDiscoverRequest
- */
-export type CreatorDiscoverRequest = {
-    /**
-     * Max Candidates Per Category
-     */
-    max_candidates_per_category?: number;
-};
-
-/**
- * CreatorScoreCategoryGroup
- */
-export type CreatorScoreCategoryGroup = {
-    /**
-     * Category
-     */
-    category: 'singer_musician' | 'youtuber' | 'other_public_figure';
-    /**
-     * Label
-     */
-    label: string;
-    /**
-     * Scores
-     */
-    scores?: Array<CreatorScoreEntry>;
-};
-
-/**
- * CreatorScoreComponent
- */
-export type CreatorScoreComponent = {
-    /**
-     * Score
-     */
-    score?: 0 | 1 | 2 | null;
-    /**
-     * Reason
-     */
-    reason: string;
-    /**
-     * Evidence Ids
-     */
-    evidence_ids?: Array<string>;
-    /**
-     * Unknown Reason
-     */
-    unknown_reason?: string | null;
-};
-
-/**
- * CreatorScoreEntry
- */
-export type CreatorScoreEntry = {
-    /**
-     * Candidate Id
-     */
-    candidate_id: string;
-    /**
-     * Category
-     */
-    category: 'singer_musician' | 'youtuber' | 'other_public_figure';
+    username: string;
     /**
      * Display Name
      */
-    display_name: string;
+    display_name?: string | null;
     /**
-     * Handle
+     * Profile Url
      */
-    handle: string;
-    source_role_fit: CreatorScoreComponent;
-    content_style: CreatorScoreComponent;
-    follower_count: CreatorScoreComponent;
-    target_country_popularity: CreatorScoreComponent;
-    brand_safety: CreatorScoreComponent;
+    profile_url: string;
     /**
-     * Total Score
+     * Avatar Url
      */
-    total_score?: number;
+    avatar_url?: string | null;
     /**
-     * Known Components Count
+     * Bio
      */
-    known_components_count?: number;
+    bio?: string | null;
+    /**
+     * External Url
+     */
+    external_url?: string | null;
+    /**
+     * Is Verified
+     */
+    is_verified?: boolean;
+    /**
+     * Is Private
+     */
+    is_private?: boolean;
+    /**
+     * Is Business Account
+     */
+    is_business_account?: boolean | null;
+    /**
+     * Category Name
+     */
+    category_name?: string | null;
+    /**
+     * Followers Count
+     */
+    followers_count?: number | null;
+    /**
+     * Following Count
+     */
+    following_count?: number | null;
+    /**
+     * Posts Count
+     */
+    posts_count?: number | null;
+    /**
+     * Bio Links
+     */
+    bio_links?: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * Business Address
+     */
+    business_address?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Contact Email
+     */
+    contact_email?: string | null;
+    /**
+     * Contact Phone
+     */
+    contact_phone?: string | null;
+    /**
+     * Is Paid Ugc Suitable
+     */
+    is_paid_ugc_suitable?: boolean | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Organization Id
+     */
+    organization_id: string;
+    /**
+     * Raw Profile
+     */
+    raw_profile?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Last Fetched At
+     */
+    last_fetched_at?: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
 };
 
 /**
- * CreatorScoresPayload
+ * CreatorSearchResponse
+ *
+ * Aggregated results across both no-auth search endpoints.
  */
-export type CreatorScoresPayload = {
+export type CreatorSearchResponse = {
     /**
-     * Schema Version
+     * Query
      */
-    schema_version?: string;
+    query: string;
     /**
-     * Analogy Disclaimer
+     * Instagram
      */
-    analogy_disclaimer?: string;
+    instagram: Array<CreatorSearchResult>;
     /**
-     * Categories
+     * Tiktok
      */
-    categories?: Array<CreatorScoreCategoryGroup>;
+    tiktok: Array<CreatorSearchResult>;
+};
+
+/**
+ * CreatorSearchResult
+ *
+ * One creator row returned by an external no-auth search endpoint.
+ */
+export type CreatorSearchResult = {
+    platform: Platform;
+    /**
+     * External Id
+     */
+    external_id: string;
+    /**
+     * Username
+     */
+    username: string;
+    /**
+     * Display Name
+     */
+    display_name?: string | null;
+    /**
+     * Profile Url
+     */
+    profile_url: string;
+    /**
+     * Avatar Url
+     */
+    avatar_url?: string | null;
+    /**
+     * Is Verified
+     */
+    is_verified?: boolean;
+    /**
+     * Followers Count
+     */
+    followers_count?: number | null;
+    /**
+     * Following Count
+     */
+    following_count?: number | null;
+    /**
+     * Posts Count
+     */
+    posts_count?: number | null;
+    /**
+     * Bio
+     */
+    bio?: string | null;
+    /**
+     * Bio Links
+     */
+    bio_links?: Array<{
+        [key: string]: unknown;
+    }>;
+    /**
+     * External Url
+     */
+    external_url?: string | null;
+    /**
+     * Contact Email
+     */
+    contact_email?: string | null;
+    /**
+     * Raw
+     */
+    raw?: {
+        [key: string]: unknown;
+    } | null;
+};
+
+/**
+ * CreatorUpdate
+ */
+export type CreatorUpdate = {
+    /**
+     * Display Name
+     */
+    display_name?: string | null;
+    /**
+     * Avatar Url
+     */
+    avatar_url?: string | null;
+    /**
+     * Bio
+     */
+    bio?: string | null;
+    /**
+     * External Url
+     */
+    external_url?: string | null;
+    /**
+     * Is Verified
+     */
+    is_verified?: boolean | null;
+    /**
+     * Is Private
+     */
+    is_private?: boolean | null;
+    /**
+     * Is Business Account
+     */
+    is_business_account?: boolean | null;
+    /**
+     * Category Name
+     */
+    category_name?: string | null;
+    /**
+     * Followers Count
+     */
+    followers_count?: number | null;
+    /**
+     * Following Count
+     */
+    following_count?: number | null;
+    /**
+     * Posts Count
+     */
+    posts_count?: number | null;
+    /**
+     * Bio Links
+     */
+    bio_links?: Array<{
+        [key: string]: unknown;
+    }> | null;
+    /**
+     * Business Address
+     */
+    business_address?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Contact Email
+     */
+    contact_email?: string | null;
+    /**
+     * Contact Phone
+     */
+    contact_phone?: string | null;
+    /**
+     * Is Paid Ugc Suitable
+     */
+    is_paid_ugc_suitable?: boolean | null;
+    /**
+     * Raw Profile
+     */
+    raw_profile?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Last Fetched At
+     */
+    last_fetched_at?: string | null;
 };
 
 /**
@@ -2165,16 +2245,6 @@ export type ExportVideo = {
      */
     status: 'available' | 'unavailable';
     asset?: AssetReference | null;
-};
-
-/**
- * GenerateOutreachDraftsRequest
- */
-export type GenerateOutreachDraftsRequest = {
-    /**
-     * Candidate Ids
-     */
-    candidate_ids?: Array<string> | null;
 };
 
 /**
@@ -2722,79 +2792,6 @@ export type LanguagesPublic = {
 };
 
 /**
- * LinkCreatorLibraryResponse
- */
-export type LinkCreatorLibraryResponse = {
-    /**
-     * Candidate Id
-     */
-    candidate_id: string;
-    /**
-     * Creator Id
-     */
-    creator_id: string;
-    /**
-     * Already Existed
-     */
-    already_existed: boolean;
-};
-
-/**
- * ManualCreatorCandidateRequest
- */
-export type ManualCreatorCandidateRequest = {
-    /**
-     * Category
-     */
-    category: 'singer_musician' | 'youtuber' | 'other_public_figure';
-    /**
-     * Display Name
-     */
-    display_name: string;
-    /**
-     * Handle
-     */
-    handle: string;
-    platform?: Platform;
-    /**
-     * Profile Url
-     */
-    profile_url: string;
-    /**
-     * Work Email
-     */
-    work_email: string;
-    /**
-     * Email Source Url
-     */
-    email_source_url: string;
-    /**
-     * Email Source Excerpt
-     */
-    email_source_excerpt?: string | null;
-    /**
-     * Followers Count
-     */
-    followers_count?: number | null;
-    /**
-     * Followers Source Url
-     */
-    followers_source_url?: string | null;
-    /**
-     * Local Popularity Summary
-     */
-    local_popularity_summary?: string | null;
-    /**
-     * Local Popularity Source Url
-     */
-    local_popularity_source_url?: string | null;
-    /**
-     * Source Role Fit Notes
-     */
-    source_role_fit_notes: string;
-};
-
-/**
  * MarketPublic
  */
 export type MarketPublic = {
@@ -3226,132 +3223,6 @@ export type OrganizationsPublic = {
 };
 
 /**
- * OutreachDraftItem
- */
-export type OutreachDraftItem = {
-    /**
-     * Draft Id
-     */
-    draft_id: string;
-    /**
-     * Candidate Id
-     */
-    candidate_id: string;
-    /**
-     * Candidate Name
-     */
-    candidate_name: string;
-    /**
-     * Category
-     */
-    category: 'singer_musician' | 'youtuber' | 'other_public_figure';
-    /**
-     * Work Email
-     */
-    work_email: string;
-    /**
-     * Email Source Url
-     */
-    email_source_url: string;
-    /**
-     * Target Language
-     */
-    target_language: string;
-    /**
-     * Subject
-     */
-    subject: string;
-    /**
-     * Body
-     */
-    body: string;
-    /**
-     * Requested Deliverables
-     */
-    requested_deliverables?: Array<string>;
-    /**
-     * Paid Usage Rights Terms
-     */
-    paid_usage_rights_terms: string;
-    /**
-     * Personalization Evidence Ids
-     */
-    personalization_evidence_ids?: Array<string>;
-    /**
-     * Status
-     */
-    status?: 'draft' | 'approved' | 'rejected';
-    /**
-     * Version
-     */
-    version?: number;
-    /**
-     * Decided By User Id
-     */
-    decided_by_user_id?: string | null;
-    /**
-     * Decided At
-     */
-    decided_at?: string | null;
-    /**
-     * Decision Note
-     */
-    decision_note?: string | null;
-};
-
-/**
- * OutreachDraftUpdateRequest
- */
-export type OutreachDraftUpdateRequest = {
-    /**
-     * Subject
-     */
-    subject?: string | null;
-    /**
-     * Body
-     */
-    body?: string | null;
-    /**
-     * Requested Deliverables
-     */
-    requested_deliverables?: Array<string> | null;
-    /**
-     * Paid Usage Rights Terms
-     */
-    paid_usage_rights_terms?: string | null;
-    /**
-     * Status
-     */
-    status?: 'draft' | 'approved' | 'rejected' | null;
-    /**
-     * Decision Note
-     */
-    decision_note?: string | null;
-};
-
-/**
- * OutreachDraftsPayload
- */
-export type OutreachDraftsPayload = {
-    /**
-     * Schema Version
-     */
-    schema_version?: string;
-    /**
-     * Send Capability Enabled
-     */
-    send_capability_enabled?: boolean;
-    /**
-     * Review Note
-     */
-    review_note?: string;
-    /**
-     * Drafts
-     */
-    drafts?: Array<OutreachDraftItem>;
-};
-
-/**
  * Payer
  */
 export type Payer = 'self' | 'parents' | 'employer' | 'other' | 'unknown';
@@ -3703,90 +3574,6 @@ export type ShortsPublic = {
 export type SlangLevel = 'none' | 'moderate' | 'high';
 
 /**
- * SourceCreatorRoleConfirmRequest
- */
-export type SourceCreatorRoleConfirmRequest = {
-    /**
-     * Creator Name
-     */
-    creator_name?: string | null;
-    /**
-     * Creator Handle
-     */
-    creator_handle?: string | null;
-    /**
-     * Proposed Role
-     */
-    proposed_role: string;
-    /**
-     * Role Category
-     */
-    role_category?: 'singer_musician' | 'youtuber' | 'other_public_figure' | 'unknown';
-    /**
-     * Role Summary
-     */
-    role_summary: string;
-    /**
-     * Confirmation Note
-     */
-    confirmation_note?: string | null;
-};
-
-/**
- * SourceCreatorRolePayload
- */
-export type SourceCreatorRolePayload = {
-    /**
-     * Schema Version
-     */
-    schema_version?: string;
-    /**
-     * Creator Name
-     */
-    creator_name?: string | null;
-    /**
-     * Creator Handle
-     */
-    creator_handle?: string | null;
-    /**
-     * Proposed Role
-     */
-    proposed_role?: string | null;
-    /**
-     * Role Category
-     */
-    role_category?: 'singer_musician' | 'youtuber' | 'other_public_figure' | 'unknown';
-    /**
-     * Role Summary
-     */
-    role_summary: string;
-    /**
-     * Evidence
-     */
-    evidence?: Array<SourceRoleEvidenceItem>;
-    /**
-     * Unknown Reason
-     */
-    unknown_reason?: string | null;
-    /**
-     * Status
-     */
-    status?: 'proposed' | 'confirmed' | 'unknown';
-    /**
-     * Confirmed By User Id
-     */
-    confirmed_by_user_id?: string | null;
-    /**
-     * Confirmed At
-     */
-    confirmed_at?: string | null;
-    /**
-     * Confirmation Note
-     */
-    confirmation_note?: string | null;
-};
-
-/**
  * SourceFetchRequest
  */
 export type SourceFetchRequest = {
@@ -3960,53 +3747,9 @@ export type SourceRecordsPublic = {
 };
 
 /**
- * SourceRoleEvidenceItem
- */
-export type SourceRoleEvidenceItem = {
-    /**
-     * Source Label
-     */
-    source_label: string;
-    /**
-     * Excerpt
-     */
-    excerpt: string;
-    /**
-     * Source Record Id
-     */
-    source_record_id?: string | null;
-    /**
-     * Url
-     */
-    url?: string | null;
-};
-
-/**
  * SourceStatus
  */
 export type SourceStatus = 'found' | 'fetched' | 'unavailable' | 'failed';
-
-/**
- * TargetCountryPopularity
- */
-export type TargetCountryPopularity = {
-    /**
-     * Status
-     */
-    status?: 'evidenced' | 'unknown';
-    /**
-     * Summary
-     */
-    summary?: string | null;
-    /**
-     * Evidence Urls
-     */
-    evidence_urls?: Array<string>;
-    /**
-     * Unknown Reason
-     */
-    unknown_reason?: string | null;
-};
 
 /**
  * UpdatePassword
@@ -5745,574 +5488,6 @@ export type CampaignWorkflowCreateCampaignWorkflowApprovalResponses = {
 };
 
 export type CampaignWorkflowCreateCampaignWorkflowApprovalResponse = CampaignWorkflowCreateCampaignWorkflowApprovalResponses[keyof CampaignWorkflowCreateCampaignWorkflowApprovalResponses];
-
-export type CampaignWorkflowGetCreatorAnalogsOverviewData = {
-    body?: never;
-    path: {
-        /**
-         * Run Id
-         */
-        run_id: string;
-    };
-    query?: never;
-    url: '/api/v1/campaign-workflow-runs/{run_id}/creators';
-};
-
-export type CampaignWorkflowGetCreatorAnalogsOverviewErrors = {
-    /**
-     * Bad Request
-     */
-    400: ErrorResponse;
-    /**
-     * Unauthorized
-     */
-    401: ErrorResponse;
-    /**
-     * Forbidden
-     */
-    403: ErrorResponse;
-    /**
-     * Not Found
-     */
-    404: ErrorResponse;
-    /**
-     * Conflict
-     */
-    409: ErrorResponse;
-    /**
-     * Content Too Large
-     */
-    413: ErrorResponse;
-    /**
-     * Unprocessable Content
-     */
-    422: ErrorResponse;
-    /**
-     * Too Many Requests
-     */
-    429: ErrorResponse;
-    /**
-     * Internal Server Error
-     */
-    500: ErrorResponse;
-    /**
-     * Bad Gateway
-     */
-    502: ErrorResponse;
-    /**
-     * Service Unavailable
-     */
-    503: ErrorResponse;
-};
-
-export type CampaignWorkflowGetCreatorAnalogsOverviewError = CampaignWorkflowGetCreatorAnalogsOverviewErrors[keyof CampaignWorkflowGetCreatorAnalogsOverviewErrors];
-
-export type CampaignWorkflowGetCreatorAnalogsOverviewResponses = {
-    /**
-     * Successful Response
-     */
-    200: CreatorAnalogsOverview;
-};
-
-export type CampaignWorkflowGetCreatorAnalogsOverviewResponse = CampaignWorkflowGetCreatorAnalogsOverviewResponses[keyof CampaignWorkflowGetCreatorAnalogsOverviewResponses];
-
-export type CampaignWorkflowExtractSourceCreatorRoleData = {
-    body?: never;
-    path: {
-        /**
-         * Run Id
-         */
-        run_id: string;
-    };
-    query?: never;
-    url: '/api/v1/campaign-workflow-runs/{run_id}/creators/source-role/extract';
-};
-
-export type CampaignWorkflowExtractSourceCreatorRoleErrors = {
-    /**
-     * Bad Request
-     */
-    400: ErrorResponse;
-    /**
-     * Unauthorized
-     */
-    401: ErrorResponse;
-    /**
-     * Forbidden
-     */
-    403: ErrorResponse;
-    /**
-     * Not Found
-     */
-    404: ErrorResponse;
-    /**
-     * Conflict
-     */
-    409: ErrorResponse;
-    /**
-     * Content Too Large
-     */
-    413: ErrorResponse;
-    /**
-     * Unprocessable Content
-     */
-    422: ErrorResponse;
-    /**
-     * Too Many Requests
-     */
-    429: ErrorResponse;
-    /**
-     * Internal Server Error
-     */
-    500: ErrorResponse;
-    /**
-     * Bad Gateway
-     */
-    502: ErrorResponse;
-    /**
-     * Service Unavailable
-     */
-    503: ErrorResponse;
-};
-
-export type CampaignWorkflowExtractSourceCreatorRoleError = CampaignWorkflowExtractSourceCreatorRoleErrors[keyof CampaignWorkflowExtractSourceCreatorRoleErrors];
-
-export type CampaignWorkflowExtractSourceCreatorRoleResponses = {
-    /**
-     * Successful Response
-     */
-    200: SourceCreatorRolePayload;
-};
-
-export type CampaignWorkflowExtractSourceCreatorRoleResponse = CampaignWorkflowExtractSourceCreatorRoleResponses[keyof CampaignWorkflowExtractSourceCreatorRoleResponses];
-
-export type CampaignWorkflowConfirmSourceCreatorRoleData = {
-    body: SourceCreatorRoleConfirmRequest;
-    path: {
-        /**
-         * Run Id
-         */
-        run_id: string;
-    };
-    query?: never;
-    url: '/api/v1/campaign-workflow-runs/{run_id}/creators/source-role/confirm';
-};
-
-export type CampaignWorkflowConfirmSourceCreatorRoleErrors = {
-    /**
-     * Bad Request
-     */
-    400: ErrorResponse;
-    /**
-     * Unauthorized
-     */
-    401: ErrorResponse;
-    /**
-     * Forbidden
-     */
-    403: ErrorResponse;
-    /**
-     * Not Found
-     */
-    404: ErrorResponse;
-    /**
-     * Conflict
-     */
-    409: ErrorResponse;
-    /**
-     * Content Too Large
-     */
-    413: ErrorResponse;
-    /**
-     * Unprocessable Content
-     */
-    422: ErrorResponse;
-    /**
-     * Too Many Requests
-     */
-    429: ErrorResponse;
-    /**
-     * Internal Server Error
-     */
-    500: ErrorResponse;
-    /**
-     * Bad Gateway
-     */
-    502: ErrorResponse;
-    /**
-     * Service Unavailable
-     */
-    503: ErrorResponse;
-};
-
-export type CampaignWorkflowConfirmSourceCreatorRoleError = CampaignWorkflowConfirmSourceCreatorRoleErrors[keyof CampaignWorkflowConfirmSourceCreatorRoleErrors];
-
-export type CampaignWorkflowConfirmSourceCreatorRoleResponses = {
-    /**
-     * Successful Response
-     */
-    200: SourceCreatorRolePayload;
-};
-
-export type CampaignWorkflowConfirmSourceCreatorRoleResponse = CampaignWorkflowConfirmSourceCreatorRoleResponses[keyof CampaignWorkflowConfirmSourceCreatorRoleResponses];
-
-export type CampaignWorkflowDiscoverCreatorAnalogsData = {
-    body: CreatorDiscoverRequest;
-    path: {
-        /**
-         * Run Id
-         */
-        run_id: string;
-    };
-    query?: never;
-    url: '/api/v1/campaign-workflow-runs/{run_id}/creators/discover';
-};
-
-export type CampaignWorkflowDiscoverCreatorAnalogsErrors = {
-    /**
-     * Bad Request
-     */
-    400: ErrorResponse;
-    /**
-     * Unauthorized
-     */
-    401: ErrorResponse;
-    /**
-     * Forbidden
-     */
-    403: ErrorResponse;
-    /**
-     * Not Found
-     */
-    404: ErrorResponse;
-    /**
-     * Conflict
-     */
-    409: ErrorResponse;
-    /**
-     * Content Too Large
-     */
-    413: ErrorResponse;
-    /**
-     * Unprocessable Content
-     */
-    422: ErrorResponse;
-    /**
-     * Too Many Requests
-     */
-    429: ErrorResponse;
-    /**
-     * Internal Server Error
-     */
-    500: ErrorResponse;
-    /**
-     * Bad Gateway
-     */
-    502: ErrorResponse;
-    /**
-     * Service Unavailable
-     */
-    503: ErrorResponse;
-};
-
-export type CampaignWorkflowDiscoverCreatorAnalogsError = CampaignWorkflowDiscoverCreatorAnalogsErrors[keyof CampaignWorkflowDiscoverCreatorAnalogsErrors];
-
-export type CampaignWorkflowDiscoverCreatorAnalogsResponses = {
-    /**
-     * Successful Response
-     */
-    200: CreatorAnalogsOverview;
-};
-
-export type CampaignWorkflowDiscoverCreatorAnalogsResponse = CampaignWorkflowDiscoverCreatorAnalogsResponses[keyof CampaignWorkflowDiscoverCreatorAnalogsResponses];
-
-export type CampaignWorkflowAddManualCreatorCandidateData = {
-    body: ManualCreatorCandidateRequest;
-    path: {
-        /**
-         * Run Id
-         */
-        run_id: string;
-    };
-    query?: never;
-    url: '/api/v1/campaign-workflow-runs/{run_id}/creators/manual';
-};
-
-export type CampaignWorkflowAddManualCreatorCandidateErrors = {
-    /**
-     * Bad Request
-     */
-    400: ErrorResponse;
-    /**
-     * Unauthorized
-     */
-    401: ErrorResponse;
-    /**
-     * Forbidden
-     */
-    403: ErrorResponse;
-    /**
-     * Not Found
-     */
-    404: ErrorResponse;
-    /**
-     * Conflict
-     */
-    409: ErrorResponse;
-    /**
-     * Content Too Large
-     */
-    413: ErrorResponse;
-    /**
-     * Unprocessable Content
-     */
-    422: ErrorResponse;
-    /**
-     * Too Many Requests
-     */
-    429: ErrorResponse;
-    /**
-     * Internal Server Error
-     */
-    500: ErrorResponse;
-    /**
-     * Bad Gateway
-     */
-    502: ErrorResponse;
-    /**
-     * Service Unavailable
-     */
-    503: ErrorResponse;
-};
-
-export type CampaignWorkflowAddManualCreatorCandidateError = CampaignWorkflowAddManualCreatorCandidateErrors[keyof CampaignWorkflowAddManualCreatorCandidateErrors];
-
-export type CampaignWorkflowAddManualCreatorCandidateResponses = {
-    /**
-     * Successful Response
-     */
-    201: CreatorAnalogsOverview;
-};
-
-export type CampaignWorkflowAddManualCreatorCandidateResponse = CampaignWorkflowAddManualCreatorCandidateResponses[keyof CampaignWorkflowAddManualCreatorCandidateResponses];
-
-export type CampaignWorkflowLinkCreatorCandidateToLibraryData = {
-    body?: never;
-    path: {
-        /**
-         * Run Id
-         */
-        run_id: string;
-        /**
-         * Candidate Id
-         */
-        candidate_id: string;
-    };
-    query?: never;
-    url: '/api/v1/campaign-workflow-runs/{run_id}/creators/{candidate_id}/link-library';
-};
-
-export type CampaignWorkflowLinkCreatorCandidateToLibraryErrors = {
-    /**
-     * Bad Request
-     */
-    400: ErrorResponse;
-    /**
-     * Unauthorized
-     */
-    401: ErrorResponse;
-    /**
-     * Forbidden
-     */
-    403: ErrorResponse;
-    /**
-     * Not Found
-     */
-    404: ErrorResponse;
-    /**
-     * Conflict
-     */
-    409: ErrorResponse;
-    /**
-     * Content Too Large
-     */
-    413: ErrorResponse;
-    /**
-     * Unprocessable Content
-     */
-    422: ErrorResponse;
-    /**
-     * Too Many Requests
-     */
-    429: ErrorResponse;
-    /**
-     * Internal Server Error
-     */
-    500: ErrorResponse;
-    /**
-     * Bad Gateway
-     */
-    502: ErrorResponse;
-    /**
-     * Service Unavailable
-     */
-    503: ErrorResponse;
-};
-
-export type CampaignWorkflowLinkCreatorCandidateToLibraryError = CampaignWorkflowLinkCreatorCandidateToLibraryErrors[keyof CampaignWorkflowLinkCreatorCandidateToLibraryErrors];
-
-export type CampaignWorkflowLinkCreatorCandidateToLibraryResponses = {
-    /**
-     * Successful Response
-     */
-    200: LinkCreatorLibraryResponse;
-};
-
-export type CampaignWorkflowLinkCreatorCandidateToLibraryResponse = CampaignWorkflowLinkCreatorCandidateToLibraryResponses[keyof CampaignWorkflowLinkCreatorCandidateToLibraryResponses];
-
-export type CampaignWorkflowGenerateCreatorOutreachDraftsData = {
-    body: GenerateOutreachDraftsRequest;
-    path: {
-        /**
-         * Run Id
-         */
-        run_id: string;
-    };
-    query?: never;
-    url: '/api/v1/campaign-workflow-runs/{run_id}/creators/outreach-drafts/generate';
-};
-
-export type CampaignWorkflowGenerateCreatorOutreachDraftsErrors = {
-    /**
-     * Bad Request
-     */
-    400: ErrorResponse;
-    /**
-     * Unauthorized
-     */
-    401: ErrorResponse;
-    /**
-     * Forbidden
-     */
-    403: ErrorResponse;
-    /**
-     * Not Found
-     */
-    404: ErrorResponse;
-    /**
-     * Conflict
-     */
-    409: ErrorResponse;
-    /**
-     * Content Too Large
-     */
-    413: ErrorResponse;
-    /**
-     * Unprocessable Content
-     */
-    422: ErrorResponse;
-    /**
-     * Too Many Requests
-     */
-    429: ErrorResponse;
-    /**
-     * Internal Server Error
-     */
-    500: ErrorResponse;
-    /**
-     * Bad Gateway
-     */
-    502: ErrorResponse;
-    /**
-     * Service Unavailable
-     */
-    503: ErrorResponse;
-};
-
-export type CampaignWorkflowGenerateCreatorOutreachDraftsError = CampaignWorkflowGenerateCreatorOutreachDraftsErrors[keyof CampaignWorkflowGenerateCreatorOutreachDraftsErrors];
-
-export type CampaignWorkflowGenerateCreatorOutreachDraftsResponses = {
-    /**
-     * Successful Response
-     */
-    200: OutreachDraftsPayload;
-};
-
-export type CampaignWorkflowGenerateCreatorOutreachDraftsResponse = CampaignWorkflowGenerateCreatorOutreachDraftsResponses[keyof CampaignWorkflowGenerateCreatorOutreachDraftsResponses];
-
-export type CampaignWorkflowUpdateCreatorOutreachDraftData = {
-    body: OutreachDraftUpdateRequest;
-    path: {
-        /**
-         * Run Id
-         */
-        run_id: string;
-        /**
-         * Draft Id
-         */
-        draft_id: string;
-    };
-    query?: never;
-    url: '/api/v1/campaign-workflow-runs/{run_id}/creators/outreach-drafts/{draft_id}';
-};
-
-export type CampaignWorkflowUpdateCreatorOutreachDraftErrors = {
-    /**
-     * Bad Request
-     */
-    400: ErrorResponse;
-    /**
-     * Unauthorized
-     */
-    401: ErrorResponse;
-    /**
-     * Forbidden
-     */
-    403: ErrorResponse;
-    /**
-     * Not Found
-     */
-    404: ErrorResponse;
-    /**
-     * Conflict
-     */
-    409: ErrorResponse;
-    /**
-     * Content Too Large
-     */
-    413: ErrorResponse;
-    /**
-     * Unprocessable Content
-     */
-    422: ErrorResponse;
-    /**
-     * Too Many Requests
-     */
-    429: ErrorResponse;
-    /**
-     * Internal Server Error
-     */
-    500: ErrorResponse;
-    /**
-     * Bad Gateway
-     */
-    502: ErrorResponse;
-    /**
-     * Service Unavailable
-     */
-    503: ErrorResponse;
-};
-
-export type CampaignWorkflowUpdateCreatorOutreachDraftError = CampaignWorkflowUpdateCreatorOutreachDraftErrors[keyof CampaignWorkflowUpdateCreatorOutreachDraftErrors];
-
-export type CampaignWorkflowUpdateCreatorOutreachDraftResponses = {
-    /**
-     * Successful Response
-     */
-    200: OutreachDraftsPayload;
-};
-
-export type CampaignWorkflowUpdateCreatorOutreachDraftResponse = CampaignWorkflowUpdateCreatorOutreachDraftResponses[keyof CampaignWorkflowUpdateCreatorOutreachDraftResponses];
 
 export type CampaignWorkflowGetCampaignWorkflowExportData = {
     body?: never;
@@ -8298,6 +7473,512 @@ export type CountriesReadCountryDefaultLanguageResponses = {
 };
 
 export type CountriesReadCountryDefaultLanguageResponse = CountriesReadCountryDefaultLanguageResponses[keyof CountriesReadCountryDefaultLanguageResponses];
+
+export type CreatorsListCreatorsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    url: '/api/v1/creators/';
+};
+
+export type CreatorsListCreatorsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreatorsListCreatorsError = CreatorsListCreatorsErrors[keyof CreatorsListCreatorsErrors];
+
+export type CreatorsListCreatorsResponses = {
+    /**
+     * Response Creators-List Creators
+     *
+     * Successful Response
+     */
+    200: Array<CreatorPublic>;
+};
+
+export type CreatorsListCreatorsResponse = CreatorsListCreatorsResponses[keyof CreatorsListCreatorsResponses];
+
+export type CreatorsCreateCreatorData = {
+    body: CreatorCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/creators/';
+};
+
+export type CreatorsCreateCreatorErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreatorsCreateCreatorError = CreatorsCreateCreatorErrors[keyof CreatorsCreateCreatorErrors];
+
+export type CreatorsCreateCreatorResponses = {
+    /**
+     * Successful Response
+     */
+    201: CreatorPublic;
+};
+
+export type CreatorsCreateCreatorResponse = CreatorsCreateCreatorResponses[keyof CreatorsCreateCreatorResponses];
+
+export type CreatorsDeleteCreatorData = {
+    body?: never;
+    path: {
+        /**
+         * Creator Id
+         */
+        creator_id: string;
+    };
+    query: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    url: '/api/v1/creators/{creator_id}';
+};
+
+export type CreatorsDeleteCreatorErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreatorsDeleteCreatorError = CreatorsDeleteCreatorErrors[keyof CreatorsDeleteCreatorErrors];
+
+export type CreatorsDeleteCreatorResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type CreatorsDeleteCreatorResponse = CreatorsDeleteCreatorResponses[keyof CreatorsDeleteCreatorResponses];
+
+export type CreatorsGetCreatorData = {
+    body?: never;
+    path: {
+        /**
+         * Creator Id
+         */
+        creator_id: string;
+    };
+    query: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    url: '/api/v1/creators/{creator_id}';
+};
+
+export type CreatorsGetCreatorErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreatorsGetCreatorError = CreatorsGetCreatorErrors[keyof CreatorsGetCreatorErrors];
+
+export type CreatorsGetCreatorResponses = {
+    /**
+     * Successful Response
+     */
+    200: CreatorPublic;
+};
+
+export type CreatorsGetCreatorResponse = CreatorsGetCreatorResponses[keyof CreatorsGetCreatorResponses];
+
+export type CreatorsUpdateCreatorData = {
+    body: CreatorUpdate;
+    path: {
+        /**
+         * Creator Id
+         */
+        creator_id: string;
+    };
+    query: {
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    url: '/api/v1/creators/{creator_id}';
+};
+
+export type CreatorsUpdateCreatorErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreatorsUpdateCreatorError = CreatorsUpdateCreatorErrors[keyof CreatorsUpdateCreatorErrors];
+
+export type CreatorsUpdateCreatorResponses = {
+    /**
+     * Successful Response
+     */
+    200: CreatorPublic;
+};
+
+export type CreatorsUpdateCreatorResponse = CreatorsUpdateCreatorResponses[keyof CreatorsUpdateCreatorResponses];
+
+export type CreatorsSearchCreatorsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Q
+         */
+        q: string;
+    };
+    url: '/api/v1/creators/search/';
+};
+
+export type CreatorsSearchCreatorsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreatorsSearchCreatorsError = CreatorsSearchCreatorsErrors[keyof CreatorsSearchCreatorsErrors];
+
+export type CreatorsSearchCreatorsResponses = {
+    /**
+     * Successful Response
+     */
+    200: CreatorSearchResponse;
+};
+
+export type CreatorsSearchCreatorsResponse = CreatorsSearchCreatorsResponses[keyof CreatorsSearchCreatorsResponses];
+
+export type CreatorsSearchAndSaveFirstData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Q
+         */
+        q: string;
+        /**
+         * Organization Id
+         */
+        organization_id: string;
+    };
+    url: '/api/v1/creators/search/save-first/';
+};
+
+export type CreatorsSearchAndSaveFirstErrors = {
+    /**
+     * Bad Request
+     */
+    400: ErrorResponse;
+    /**
+     * Unauthorized
+     */
+    401: ErrorResponse;
+    /**
+     * Forbidden
+     */
+    403: ErrorResponse;
+    /**
+     * Not Found
+     */
+    404: ErrorResponse;
+    /**
+     * Conflict
+     */
+    409: ErrorResponse;
+    /**
+     * Content Too Large
+     */
+    413: ErrorResponse;
+    /**
+     * Unprocessable Content
+     */
+    422: ErrorResponse;
+    /**
+     * Too Many Requests
+     */
+    429: ErrorResponse;
+    /**
+     * Internal Server Error
+     */
+    500: ErrorResponse;
+    /**
+     * Bad Gateway
+     */
+    502: ErrorResponse;
+    /**
+     * Service Unavailable
+     */
+    503: ErrorResponse;
+};
+
+export type CreatorsSearchAndSaveFirstError = CreatorsSearchAndSaveFirstErrors[keyof CreatorsSearchAndSaveFirstErrors];
+
+export type CreatorsSearchAndSaveFirstResponses = {
+    /**
+     * Successful Response
+     */
+    201: CreatorPublic;
+};
+
+export type CreatorsSearchAndSaveFirstResponse = CreatorsSearchAndSaveFirstResponses[keyof CreatorsSearchAndSaveFirstResponses];
 
 export type IndustriesReadIndustriesData = {
     body?: never;

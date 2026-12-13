@@ -406,17 +406,6 @@ export const zCampaignsPublic = z.object({
 });
 
 /**
- * CandidateEvidenceItem
- */
-export const zCandidateEvidenceItem = z.object({
-    source_record_id: z.string(),
-    url: z.string(),
-    title: z.string(),
-    publisher: z.string(),
-    excerpt: z.string()
-});
-
-/**
  * ChatMessageCreate
  */
 export const zChatMessageCreate = z.object({
@@ -485,67 +474,27 @@ export const zCountriesPublic = z.object({
 });
 
 /**
- * CreatorDiscoverRequest
+ * CreatorUpdate
  */
-export const zCreatorDiscoverRequest = z.object({
-    max_candidates_per_category: z.int().gte(1).lte(8).optional().default(4)
-});
-
-/**
- * CreatorScoreComponent
- */
-export const zCreatorScoreComponent = z.object({
-    score: z.union([
-        z.literal(0),
-        z.literal(1),
-        z.literal(2)
-    ]).nullish(),
-    reason: z.string(),
-    evidence_ids: z.array(z.string()).optional(),
-    unknown_reason: z.string().nullish()
-});
-
-/**
- * CreatorScoreEntry
- */
-export const zCreatorScoreEntry = z.object({
-    candidate_id: z.string(),
-    category: z.enum([
-        'singer_musician',
-        'youtuber',
-        'other_public_figure'
-    ]),
-    display_name: z.string(),
-    handle: z.string(),
-    source_role_fit: zCreatorScoreComponent,
-    content_style: zCreatorScoreComponent,
-    follower_count: zCreatorScoreComponent,
-    target_country_popularity: zCreatorScoreComponent,
-    brand_safety: zCreatorScoreComponent,
-    total_score: z.int().optional().default(0),
-    known_components_count: z.int().optional().default(0)
-});
-
-/**
- * CreatorScoreCategoryGroup
- */
-export const zCreatorScoreCategoryGroup = z.object({
-    category: z.enum([
-        'singer_musician',
-        'youtuber',
-        'other_public_figure'
-    ]),
-    label: z.string(),
-    scores: z.array(zCreatorScoreEntry).optional()
-});
-
-/**
- * CreatorScoresPayload
- */
-export const zCreatorScoresPayload = z.object({
-    schema_version: z.string().optional().default('1'),
-    analogy_disclaimer: z.string().optional().default('Recommended creators are possible target-market analogs based on cited public evidence, not exact equivalents to the source creator.'),
-    categories: z.array(zCreatorScoreCategoryGroup).optional()
+export const zCreatorUpdate = z.object({
+    display_name: z.string().nullish(),
+    avatar_url: z.string().nullish(),
+    bio: z.string().nullish(),
+    external_url: z.string().nullish(),
+    is_verified: z.boolean().nullish(),
+    is_private: z.boolean().nullish(),
+    is_business_account: z.boolean().nullish(),
+    category_name: z.string().nullish(),
+    followers_count: z.int().nullish(),
+    following_count: z.int().nullish(),
+    posts_count: z.int().nullish(),
+    bio_links: z.array(z.record(z.string(), z.unknown())).nullish(),
+    business_address: z.record(z.string(), z.unknown()).nullish(),
+    contact_email: z.string().nullish(),
+    contact_phone: z.string().nullish(),
+    is_paid_ugc_suitable: z.boolean().nullish(),
+    raw_profile: z.record(z.string(), z.unknown()).nullish(),
+    last_fetched_at: z.iso.datetime().nullish()
 });
 
 /**
@@ -826,13 +775,6 @@ export const zExportResponse = z.object({
 });
 
 /**
- * GenerateOutreachDraftsRequest
- */
-export const zGenerateOutreachDraftsRequest = z.object({
-    candidate_ids: z.array(z.string()).nullish()
-});
-
-/**
  * GroupType
  */
 export const zGroupType = z.enum([
@@ -1015,15 +957,6 @@ export const zLanguagesPublic = z.object({
     data: z.array(zLanguagePublic),
     count: z.int(),
     attribution: z.string()
-});
-
-/**
- * LinkCreatorLibraryResponse
- */
-export const zLinkCreatorLibraryResponse = z.object({
-    candidate_id: z.string(),
-    creator_id: z.uuid(),
-    already_existed: z.boolean()
 });
 
 /**
@@ -1267,63 +1200,6 @@ export const zOrganizationsPublic = z.object({
 });
 
 /**
- * OutreachDraftItem
- */
-export const zOutreachDraftItem = z.object({
-    draft_id: z.string(),
-    candidate_id: z.string(),
-    candidate_name: z.string(),
-    category: z.enum([
-        'singer_musician',
-        'youtuber',
-        'other_public_figure'
-    ]),
-    work_email: z.string(),
-    email_source_url: z.string(),
-    target_language: z.string(),
-    subject: z.string(),
-    body: z.string(),
-    requested_deliverables: z.array(z.string()).optional(),
-    paid_usage_rights_terms: z.string(),
-    personalization_evidence_ids: z.array(z.string()).optional(),
-    status: z.enum([
-        'draft',
-        'approved',
-        'rejected'
-    ]).optional().default('draft'),
-    version: z.int().optional().default(1),
-    decided_by_user_id: z.uuid().nullish(),
-    decided_at: z.iso.datetime().nullish(),
-    decision_note: z.string().nullish()
-});
-
-/**
- * OutreachDraftUpdateRequest
- */
-export const zOutreachDraftUpdateRequest = z.object({
-    subject: z.string().min(1).max(300).nullish(),
-    body: z.string().min(1).max(6000).nullish(),
-    requested_deliverables: z.array(z.string()).nullish(),
-    paid_usage_rights_terms: z.string().min(1).max(2000).nullish(),
-    status: z.enum([
-        'draft',
-        'approved',
-        'rejected'
-    ]).nullish(),
-    decision_note: z.string().max(1000).nullish()
-});
-
-/**
- * OutreachDraftsPayload
- */
-export const zOutreachDraftsPayload = z.object({
-    schema_version: z.string().optional().default('1'),
-    send_capability_enabled: z.boolean().optional().default(false),
-    review_note: z.string().optional().default('Drafts are for human review only. No email or direct-message sending capability exists in Outreacher.'),
-    drafts: z.array(zOutreachDraftItem).optional()
-});
-
-/**
  * Payer
  */
 export const zPayer = z.enum([
@@ -1346,26 +1222,98 @@ export const zPlatform = z.enum([
 ]);
 
 /**
- * ManualCreatorCandidateRequest
+ * CreatorCreate
  */
-export const zManualCreatorCandidateRequest = z.object({
-    category: z.enum([
-        'singer_musician',
-        'youtuber',
-        'other_public_figure'
-    ]),
-    display_name: z.string().min(1).max(255),
-    handle: z.string().min(1).max(128),
-    platform: zPlatform.optional().default('other'),
-    profile_url: z.string().min(8).max(2048),
-    work_email: z.string().min(5).max(320),
-    email_source_url: z.string().min(8).max(2048),
-    email_source_excerpt: z.string().max(500).nullish(),
-    followers_count: z.int().gte(0).nullish(),
-    followers_source_url: z.string().max(2048).nullish(),
-    local_popularity_summary: z.string().max(1000).nullish(),
-    local_popularity_source_url: z.string().max(2048).nullish(),
-    source_role_fit_notes: z.string().min(5).max(1000)
+export const zCreatorCreate = z.object({
+    platform: zPlatform,
+    external_id: z.string(),
+    username: z.string(),
+    display_name: z.string().nullish(),
+    profile_url: z.string(),
+    avatar_url: z.string().nullish(),
+    bio: z.string().nullish(),
+    external_url: z.string().nullish(),
+    is_verified: z.boolean().optional().default(false),
+    is_private: z.boolean().optional().default(false),
+    is_business_account: z.boolean().nullish(),
+    category_name: z.string().nullish(),
+    followers_count: z.int().nullish(),
+    following_count: z.int().nullish(),
+    posts_count: z.int().nullish(),
+    bio_links: z.array(z.record(z.string(), z.unknown())).optional(),
+    business_address: z.record(z.string(), z.unknown()).nullish(),
+    contact_email: z.string().nullish(),
+    contact_phone: z.string().nullish(),
+    is_paid_ugc_suitable: z.boolean().nullish(),
+    organization_id: z.uuid(),
+    raw_profile: z.record(z.string(), z.unknown()).nullish(),
+    last_fetched_at: z.iso.datetime().nullish()
+});
+
+/**
+ * CreatorPublic
+ */
+export const zCreatorPublic = z.object({
+    platform: zPlatform,
+    external_id: z.string(),
+    username: z.string(),
+    display_name: z.string().nullish(),
+    profile_url: z.string(),
+    avatar_url: z.string().nullish(),
+    bio: z.string().nullish(),
+    external_url: z.string().nullish(),
+    is_verified: z.boolean().optional().default(false),
+    is_private: z.boolean().optional().default(false),
+    is_business_account: z.boolean().nullish(),
+    category_name: z.string().nullish(),
+    followers_count: z.int().nullish(),
+    following_count: z.int().nullish(),
+    posts_count: z.int().nullish(),
+    bio_links: z.array(z.record(z.string(), z.unknown())).optional(),
+    business_address: z.record(z.string(), z.unknown()).nullish(),
+    contact_email: z.string().nullish(),
+    contact_phone: z.string().nullish(),
+    is_paid_ugc_suitable: z.boolean().nullish(),
+    id: z.uuid(),
+    organization_id: z.uuid(),
+    raw_profile: z.record(z.string(), z.unknown()).nullish(),
+    last_fetched_at: z.iso.datetime().nullish(),
+    created_at: z.iso.datetime(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * CreatorSearchResult
+ *
+ * One creator row returned by an external no-auth search endpoint.
+ */
+export const zCreatorSearchResult = z.object({
+    platform: zPlatform,
+    external_id: z.string(),
+    username: z.string(),
+    display_name: z.string().nullish(),
+    profile_url: z.string(),
+    avatar_url: z.string().nullish(),
+    is_verified: z.boolean().optional().default(false),
+    followers_count: z.int().nullish(),
+    following_count: z.int().nullish(),
+    posts_count: z.int().nullish(),
+    bio: z.string().nullish(),
+    bio_links: z.array(z.record(z.string(), z.unknown())).optional(),
+    external_url: z.string().nullish(),
+    contact_email: z.string().nullish(),
+    raw: z.record(z.string(), z.unknown()).nullish()
+});
+
+/**
+ * CreatorSearchResponse
+ *
+ * Aggregated results across both no-auth search endpoints.
+ */
+export const zCreatorSearchResponse = z.object({
+    query: z.string(),
+    instagram: z.array(zCreatorSearchResult),
+    tiktok: z.array(zCreatorSearchResult)
 });
 
 /**
@@ -1629,23 +1577,6 @@ export const zBrandPublic = z.object({
 });
 
 /**
- * SourceCreatorRoleConfirmRequest
- */
-export const zSourceCreatorRoleConfirmRequest = z.object({
-    creator_name: z.string().max(255).nullish(),
-    creator_handle: z.string().max(128).nullish(),
-    proposed_role: z.string().min(2).max(255),
-    role_category: z.enum([
-        'singer_musician',
-        'youtuber',
-        'other_public_figure',
-        'unknown'
-    ]).optional().default('other_public_figure'),
-    role_summary: z.string().min(5).max(2000),
-    confirmation_note: z.string().max(1000).nullish()
-});
-
-/**
  * SourceFetchRequest
  */
 export const zSourceFetchRequest = z.object({
@@ -1708,43 +1639,6 @@ export const zSourceRecordsPublic = z.object({
 });
 
 /**
- * SourceRoleEvidenceItem
- */
-export const zSourceRoleEvidenceItem = z.object({
-    source_label: z.string(),
-    excerpt: z.string(),
-    source_record_id: z.string().nullish(),
-    url: z.string().nullish()
-});
-
-/**
- * SourceCreatorRolePayload
- */
-export const zSourceCreatorRolePayload = z.object({
-    schema_version: z.string().optional().default('1'),
-    creator_name: z.string().nullish(),
-    creator_handle: z.string().nullish(),
-    proposed_role: z.string().nullish(),
-    role_category: z.enum([
-        'singer_musician',
-        'youtuber',
-        'other_public_figure',
-        'unknown'
-    ]).optional().default('unknown'),
-    role_summary: z.string(),
-    evidence: z.array(zSourceRoleEvidenceItem).optional(),
-    unknown_reason: z.string().nullish(),
-    status: z.enum([
-        'proposed',
-        'confirmed',
-        'unknown'
-    ]).optional().default('proposed'),
-    confirmed_by_user_id: z.uuid().nullish(),
-    confirmed_at: z.iso.datetime().nullish(),
-    confirmation_note: z.string().nullish()
-});
-
-/**
  * SourceStatus
  */
 export const zSourceStatus = z.enum([
@@ -1753,99 +1647,6 @@ export const zSourceStatus = z.enum([
     'unavailable',
     'failed'
 ]);
-
-/**
- * TargetCountryPopularity
- */
-export const zTargetCountryPopularity = z.object({
-    status: z.enum(['evidenced', 'unknown']).optional().default('unknown'),
-    summary: z.string().nullish(),
-    evidence_urls: z.array(z.string()).optional(),
-    unknown_reason: z.string().nullish().default('No public evidence verified popularity specifically in the target country.')
-});
-
-/**
- * CreatorCandidateItem
- */
-export const zCreatorCandidateItem = z.object({
-    candidate_id: z.string(),
-    category: z.enum([
-        'singer_musician',
-        'youtuber',
-        'other_public_figure'
-    ]),
-    display_name: z.string(),
-    handle: z.string(),
-    platform: zPlatform,
-    profile_url: z.string(),
-    work_email: z.string(),
-    email_source_url: z.string(),
-    email_source_excerpt: z.string().nullish(),
-    followers_count: z.int().nullish(),
-    followers_source_url: z.string().nullish(),
-    target_country_popularity: zTargetCountryPopularity.optional(),
-    source_role_fit_notes: z.string(),
-    paid_ugc_suitability: z.enum([
-        'suitable',
-        'unsuitable',
-        'unknown'
-    ]).optional().default('unknown'),
-    paid_ugc_basis: z.string().nullish(),
-    evidence_source_record_ids: z.array(z.string()).optional(),
-    evidence_items: z.array(zCandidateEvidenceItem).optional(),
-    linked_creator_id: z.uuid().nullish(),
-    source_origin: z.enum(['public_search', 'manual']).optional().default('public_search')
-});
-
-/**
- * CreatorCategoryGroup
- */
-export const zCreatorCategoryGroup = z.object({
-    category: z.enum([
-        'singer_musician',
-        'youtuber',
-        'other_public_figure'
-    ]),
-    label: z.string(),
-    candidates: z.array(zCreatorCandidateItem).optional()
-});
-
-/**
- * CreatorCandidatesPayload
- */
-export const zCreatorCandidatesPayload = z.object({
-    schema_version: z.string().optional().default('1'),
-    status: z.enum([
-        'ok',
-        'insufficient_evidence',
-        'unavailable'
-    ]),
-    status_reason: z.string(),
-    minimum_required: z.int().optional().default(3),
-    total_eligible: z.int().optional().default(0),
-    filtered_missing_email_count: z.int().optional().default(0),
-    access_limitations: z.array(z.string()).optional(),
-    analogy_disclaimer: z.string().optional().default('Recommended creators are possible target-market analogs based on cited public evidence, not exact equivalents to the source creator.'),
-    categories: z.array(zCreatorCategoryGroup).optional()
-});
-
-/**
- * CreatorAnalogsOverview
- */
-export const zCreatorAnalogsOverview = z.object({
-    run_id: z.uuid(),
-    campaign_id: z.uuid(),
-    country_code: z.string(),
-    target_language_code: z.string().nullish(),
-    source_role: zSourceCreatorRolePayload.nullish(),
-    source_role_artifact_id: z.uuid().nullish(),
-    candidates: zCreatorCandidatesPayload.nullish(),
-    candidates_artifact_id: z.uuid().nullish(),
-    scores: zCreatorScoresPayload.nullish(),
-    scores_artifact_id: z.uuid().nullish(),
-    outreach_drafts: zOutreachDraftsPayload.nullish(),
-    outreach_drafts_artifact_id: z.uuid().nullish()
-});
 
 /**
  * UpdatePassword
@@ -2224,90 +2025,6 @@ export const zCampaignWorkflowCreateCampaignWorkflowApprovalPath = z.object({
  */
 export const zCampaignWorkflowCreateCampaignWorkflowApprovalResponse = zCampaignWorkflowApprovalPublic;
 
-export const zCampaignWorkflowGetCreatorAnalogsOverviewPath = z.object({
-    run_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zCampaignWorkflowGetCreatorAnalogsOverviewResponse = zCreatorAnalogsOverview;
-
-export const zCampaignWorkflowExtractSourceCreatorRolePath = z.object({
-    run_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zCampaignWorkflowExtractSourceCreatorRoleResponse = zSourceCreatorRolePayload;
-
-export const zCampaignWorkflowConfirmSourceCreatorRoleBody = zSourceCreatorRoleConfirmRequest;
-
-export const zCampaignWorkflowConfirmSourceCreatorRolePath = z.object({
-    run_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zCampaignWorkflowConfirmSourceCreatorRoleResponse = zSourceCreatorRolePayload;
-
-export const zCampaignWorkflowDiscoverCreatorAnalogsBody = zCreatorDiscoverRequest;
-
-export const zCampaignWorkflowDiscoverCreatorAnalogsPath = z.object({
-    run_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zCampaignWorkflowDiscoverCreatorAnalogsResponse = zCreatorAnalogsOverview;
-
-export const zCampaignWorkflowAddManualCreatorCandidateBody = zManualCreatorCandidateRequest;
-
-export const zCampaignWorkflowAddManualCreatorCandidatePath = z.object({
-    run_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zCampaignWorkflowAddManualCreatorCandidateResponse = zCreatorAnalogsOverview;
-
-export const zCampaignWorkflowLinkCreatorCandidateToLibraryPath = z.object({
-    run_id: z.uuid(),
-    candidate_id: z.string()
-});
-
-/**
- * Successful Response
- */
-export const zCampaignWorkflowLinkCreatorCandidateToLibraryResponse = zLinkCreatorLibraryResponse;
-
-export const zCampaignWorkflowGenerateCreatorOutreachDraftsBody = zGenerateOutreachDraftsRequest;
-
-export const zCampaignWorkflowGenerateCreatorOutreachDraftsPath = z.object({
-    run_id: z.uuid()
-});
-
-/**
- * Successful Response
- */
-export const zCampaignWorkflowGenerateCreatorOutreachDraftsResponse = zOutreachDraftsPayload;
-
-export const zCampaignWorkflowUpdateCreatorOutreachDraftBody = zOutreachDraftUpdateRequest;
-
-export const zCampaignWorkflowUpdateCreatorOutreachDraftPath = z.object({
-    run_id: z.uuid(),
-    draft_id: z.string()
-});
-
-/**
- * Successful Response
- */
-export const zCampaignWorkflowUpdateCreatorOutreachDraftResponse = zOutreachDraftsPayload;
-
 export const zCampaignWorkflowGetCampaignWorkflowExportPath = z.object({
     run_id: z.uuid()
 });
@@ -2544,6 +2261,84 @@ export const zCountriesReadCountryDefaultLanguagePath = z.object({
  * Successful Response
  */
 export const zCountriesReadCountryDefaultLanguageResponse = zLanguagePublic.nullable();
+
+export const zCreatorsListCreatorsQuery = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Response Creators-List Creators
+ *
+ * Successful Response
+ */
+export const zCreatorsListCreatorsResponse = z.array(zCreatorPublic);
+
+export const zCreatorsCreateCreatorBody = zCreatorCreate;
+
+/**
+ * Successful Response
+ */
+export const zCreatorsCreateCreatorResponse = zCreatorPublic;
+
+export const zCreatorsDeleteCreatorPath = z.object({
+    creator_id: z.uuid()
+});
+
+export const zCreatorsDeleteCreatorQuery = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCreatorsDeleteCreatorResponse = z.void();
+
+export const zCreatorsGetCreatorPath = z.object({
+    creator_id: z.uuid()
+});
+
+export const zCreatorsGetCreatorQuery = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCreatorsGetCreatorResponse = zCreatorPublic;
+
+export const zCreatorsUpdateCreatorBody = zCreatorUpdate;
+
+export const zCreatorsUpdateCreatorPath = z.object({
+    creator_id: z.uuid()
+});
+
+export const zCreatorsUpdateCreatorQuery = z.object({
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCreatorsUpdateCreatorResponse = zCreatorPublic;
+
+export const zCreatorsSearchCreatorsQuery = z.object({
+    q: z.string().min(1)
+});
+
+/**
+ * Successful Response
+ */
+export const zCreatorsSearchCreatorsResponse = zCreatorSearchResponse;
+
+export const zCreatorsSearchAndSaveFirstQuery = z.object({
+    q: z.string().min(1),
+    organization_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCreatorsSearchAndSaveFirstResponse = zCreatorPublic;
 
 export const zIndustriesReadIndustriesQuery = z.object({
     skip: z.int().gte(0).optional().default(0),
