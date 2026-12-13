@@ -34,7 +34,7 @@ REQUIRED_RESEARCH_AREAS: tuple[ResearchArea, ...] = (
     "platform_policy",
 )
 N06_PROMPT_ID = "campaign_generation.plan_research"
-N06_PROMPT_VERSION = "1.1"
+N06_PROMPT_VERSION = "1.2"
 MAX_RESEARCH_QUERIES = 20
 MAX_RESEARCH_FETCHES = 40
 
@@ -191,10 +191,8 @@ class ResearchPlanResult(BaseModel):
             item.query is not None for item in self.required_areas
         ):
             raise ValueError("a budget-exhausted plan cannot contain market queries")
-        if self.status == "planned" and any(
-            item.query is None for item in self.required_areas
-        ):
-            raise ValueError("a planned result must include a query for every area")
+        if self.status == "planned" and self.query_count() < 1:
+            raise ValueError("a planned result must include at least one query")
         return self
 
     def query_count(self) -> int:

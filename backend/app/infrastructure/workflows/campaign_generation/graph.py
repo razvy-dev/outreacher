@@ -96,7 +96,6 @@ from app.modules.campaign_workflow.export_service import (
     PackageExportService,
     SqlExportDataSource,
 )
-from app.modules.campaign_workflow.service import WorkflowGateStore
 from app.modules.campaign_workflow.snapshot_service import CampaignSnapshotService
 
 __all__ = ["RECURSION_LIMIT", "build_campaign_generation_graph", "build_graph_nodes"]
@@ -115,7 +114,6 @@ def build_graph_nodes(deps: CampaignGraphDeps) -> dict[str, NodeFn]:
     """Real node callables for one run, keyed by node id."""
     session = deps.session
     persistence = deps.persistence
-    gate_store = WorkflowGateStore(session)
     evidence = CampaignEvidenceServiceAdapter(session)
     research = _ResearchNodeServices(
         research=CampaignResearchServiceAdapter(
@@ -141,7 +139,7 @@ def build_graph_nodes(deps: CampaignGraphDeps) -> dict[str, NodeFn]:
         "N10": build_assess_consumer_and_offer_fit_node(research),
         "N11": build_verify_placement_constraints_node(research),
         "N12": build_synthesize_strategy_node(research),
-        "N13": build_await_strategy_approval_node(gate_store),
+        "N13": build_await_strategy_approval_node(),
         "N14": build_draft_localized_copy_graph_node(deps),
         "N15": build_plan_video_edit_graph_node(deps),
         "N16": build_preflight_render_node(media_validation, persistence),
@@ -153,7 +151,7 @@ def build_graph_nodes(deps: CampaignGraphDeps) -> dict[str, NodeFn]:
         "N22": build_validate_render_technically_node(media_validation, persistence),
         "N23": build_review_render_semantically_graph_node(deps),
         "N24": build_resolve_render_issues_graph_node(deps),
-        "N25": build_await_final_review_node(gate_store),
+        "N25": build_await_final_review_node(),
         "N26": build_package_and_export_node(
             persistence, PackageExportService(SqlExportDataSource(session))
         ),

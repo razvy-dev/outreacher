@@ -163,10 +163,7 @@ def build_plan_research_node(
         token_reservation = 0
         provider_started = False
         try:
-            if (
-                remaining_queries < len(REQUIRED_RESEARCH_AREAS)
-                or remaining_model_calls < 1
-            ):
+            if remaining_queries < 1 or remaining_model_calls < 1:
                 result = _budget_exhausted_result()
             else:
                 prompt = prompts.load(N06_PROMPT_ID, N06_PROMPT_VERSION)

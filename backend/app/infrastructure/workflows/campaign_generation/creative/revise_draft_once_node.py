@@ -91,6 +91,11 @@ SCHEMA_VERSION = "n18-revision-v1"
 INPUT_NODES = ["N11", "N12", "N14", "N15", "N16", "N17"]
 
 
+def _quality_score_percent(evaluation: DraftEvaluation) -> float | None:
+    known = [item.score for item in evaluation.rubric if item.score is not None]
+    return round(sum(known) / (2 * len(known)) * 100, 1) if known else None
+
+
 def _sum_usage(*llms: CreativeLLM | None) -> dict[str, Any]:
     present = [llm for llm in llms if llm is not None]
     return {
@@ -409,6 +414,10 @@ def build_revise_draft_once_graph_node(
                 "revised_rubric_scores": {
                     f.dimension: f.score for f in outcome.evaluation.rubric
                 },
+                "revised_quality_score_percent": _quality_score_percent(
+                    outcome.evaluation
+                ),
+                "original_quality_score_percent": _quality_score_percent(original_eval),
                 "revised_overall_status": outcome.evaluation.overall_status,
                 "remaining_actionable_issues": outcome.actionable_issues,
                 "issues_fixed": sum(

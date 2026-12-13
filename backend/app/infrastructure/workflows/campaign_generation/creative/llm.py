@@ -113,8 +113,8 @@ def load_prompt(
 # while adding immutable campaign facts, claim qualifiers and visual evidence.
 _PROMPT_VERSIONS: dict[str, str] = {
     "analyze_source_strategy": "1.1",
-    "evaluate_draft": "1.5",
-    "draft_localized_copy": "1.3",
+    "evaluate_draft": "1.6",
+    "draft_localized_copy": "1.4",
     "revise_draft_once": "1.3",
     "plan_video_edit": "1.4",
 }

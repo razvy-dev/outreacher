@@ -309,17 +309,9 @@ class ApprovedStrategy:
     result: StrategyResult
     artifact_id: UUID
     payload_hash: str
-    # True when N12 reported insufficient evidence and a human approved that
-    # exact version at N13: downstream copy stays within the strategy's
-    # conservative, evidence-backed claims.
+    # True when N12 reported insufficient evidence; downstream copy stays
+    # within conservative, evidence-backed claims without waiting for review.
     conservative: bool = False
-
-
-def _human_approved(state: CampaignGenerationState, strategy_id: UUID) -> bool:
-    gate = output(state, "N13")
-    return gate.get("decision") == "approved" and str(
-        gate.get("artifact_id") or ""
-    ) == str(strategy_id)
 
 
 def read_strategy(
@@ -327,9 +319,8 @@ def read_strategy(
 ) -> tuple[ApprovedStrategy | None, str | None]:
     """Return the usable N12 strategy or an ``unavailable`` reason code.
 
-    A ``ready`` strategy is usable; an ``insufficient_evidence`` one is usable
-    only after a human approved that exact artifact at the N13 strategy gate.
-    ``blocked`` never is.
+    A ``ready`` strategy is usable. An ``insufficient_evidence`` strategy is
+    usable in conservative mode; ``blocked`` never is.
     """
     payload = output(state, "N12")
     if not payload:
@@ -338,9 +329,7 @@ def read_strategy(
     if strategy_id is None:
         return None, "strategy_artifact_id_missing"
     status = payload.get("status")
-    conservative = status == "insufficient_evidence" and _human_approved(
-        state, strategy_id
-    )
+    conservative = status == "insufficient_evidence"
     if status != "ready" and not conservative:
         return None, "strategy_not_ready"
     try:

@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.infrastructure.workflows.campaign_generation.artifacts import AssetReference
 
-EXPORT_SCHEMA_VERSION: Literal["n26.export.v1"] = "n26.export.v1"
+EXPORT_SCHEMA_VERSION: Literal["n26.export.v2"] = "n26.export.v2"
 
 
 class _Frozen(BaseModel):
@@ -36,7 +36,7 @@ class ExportFinalOutput(_Frozen):
     artifact_id: str
     node_id: str
     output_hash: str
-    approval_id: str
+    approval_id: str | None = None
 
 
 class ExportApproval(_Frozen):
@@ -78,9 +78,9 @@ class ExportVideo(_Frozen):
 
 
 class ExportManifest(_Frozen):
-    schema_version: Literal["n26.export.v1"] = EXPORT_SCHEMA_VERSION
+    schema_version: Literal["n26.export.v2"] = EXPORT_SCHEMA_VERSION
     run: ExportRunInfo
-    generated_at: str = Field(description="Stored final-approval timestamp (UTC).")
+    generated_at: str = Field(description="Final output artifact creation time (UTC).")
     final_output: ExportFinalOutput
     video: ExportVideo
     artifacts: list[ExportArtifactRef]
