@@ -8,6 +8,7 @@ import {
   useRefreshCampaignWorkflow,
 } from "@/hooks/use-campaign-workflow";
 import { ArtifactViewer } from "@/components/campaigns/workflow/artifact-viewer";
+import { CreatorAnalogsPanel } from "@/components/campaigns/workflow/creators/creator-analogs-panel";
 import { ExportPanel } from "@/components/campaigns/workflow/export-panel";
 import { StageTimeline } from "@/components/campaigns/workflow/stage-timeline";
 import {
@@ -127,6 +128,11 @@ export function WorkflowRunDetail({
       </div>
 
       <ExportPanel runId={detail.id} />
+
+      <CreatorAnalogsPanel
+        runId={detail.id}
+        countryName={countryName}
+      />
     </div>
   );
 }

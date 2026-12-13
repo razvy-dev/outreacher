@@ -1,6 +1,6 @@
 import uuid
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session, col, func, select
 
 from app.modules.creators.models import Creator
 
@@ -38,6 +38,37 @@ class CreatorRepository:
                 col(Creator.organization_id) == organization_id,
                 col(Creator.platform) == platform,
                 col(Creator.external_id) == external_id,
+            )
+        ).first()
+
+    def find_by_username(
+        self, organization_id: uuid.UUID, platform: str, username: str
+    ) -> Creator | None:
+        return self.session.exec(
+            select(Creator).where(
+                col(Creator.organization_id) == organization_id,
+                col(Creator.platform) == platform,
+                func.lower(col(Creator.username)) == username.lower(),
+            )
+        ).first()
+
+    def find_by_contact_email(
+        self, organization_id: uuid.UUID, email: str
+    ) -> Creator | None:
+        return self.session.exec(
+            select(Creator).where(
+                col(Creator.organization_id) == organization_id,
+                func.lower(col(Creator.contact_email)) == email.lower(),
+            )
+        ).first()
+
+    def find_by_profile_url(
+        self, organization_id: uuid.UUID, profile_url: str
+    ) -> Creator | None:
+        return self.session.exec(
+            select(Creator).where(
+                col(Creator.organization_id) == organization_id,
+                col(Creator.profile_url) == profile_url,
             )
         ).first()
 

@@ -124,6 +124,23 @@ export const zBodyShortsCreateShort = z.object({
 });
 
 /**
+ * BusinessContact
+ */
+export const zBusinessContact = z.object({
+    email: z.string(),
+    source_url: z.string(),
+    source_title: z.string(),
+    source_excerpt: z.string().max(300),
+    source_relation: z.enum(['own_page', 'linked_business_page']),
+    linked_from_url: z.string().nullish(),
+    business_label: z.string(),
+    verification: z.literal('verbatim_on_fetched_public_page').optional().default('verbatim_on_fetched_public_page'),
+    evidence_id: z.string(),
+    retrieved_at: z.iso.datetime(),
+    other_emails_on_page: z.array(z.string()).max(2).optional()
+});
+
+/**
  * CalendarSignal
  */
 export const zCalendarSignal = z.object({
@@ -406,6 +423,21 @@ export const zCampaignsPublic = z.object({
 });
 
 /**
+ * CandidateLibraryLink
+ */
+export const zCandidateLibraryLink = z.object({
+    expected_artifact_id: z.uuid()
+});
+
+/**
+ * CandidateUpdate
+ */
+export const zCandidateUpdate = z.object({
+    expected_artifact_id: z.uuid(),
+    dismissed: z.boolean()
+});
+
+/**
  * ChatMessageCreate
  */
 export const zChatMessageCreate = z.object({
@@ -471,6 +503,54 @@ export const zCountryPublic = z.object({
 export const zCountriesPublic = z.object({
     data: z.array(zCountryPublic),
     count: z.int()
+});
+
+/**
+ * CreatorAnalogsGates
+ */
+export const zCreatorAnalogsGates = z.object({
+    discovery_allowed: z.boolean(),
+    discovery_blocked_code: z.string().nullish(),
+    drafts_allowed: z.boolean(),
+    drafts_blocked_code: z.string().nullish(),
+    discovery_attempts_used: z.int(),
+    discovery_attempts_max: z.int()
+});
+
+/**
+ * CreatorAnalogsJobAccepted
+ */
+export const zCreatorAnalogsJobAccepted = z.object({
+    job: z.enum([
+        'source_role',
+        'discovery',
+        'outreach_drafts'
+    ]),
+    attempt_id: z.uuid(),
+    status: z.literal('running').optional().default('running')
+});
+
+/**
+ * CreatorSignal
+ */
+export const zCreatorSignal = z.object({
+    key: z.enum([
+        'role_topic',
+        'style',
+        'followers',
+        'local_popularity',
+        'brand_safety'
+    ]),
+    status: z.enum(['evidenced', 'unknown']),
+    rating: z.enum([
+        'positive',
+        'mixed',
+        'negative'
+    ]).nullish(),
+    value: z.string().max(120).nullish(),
+    summary: z.string().max(500).nullish(),
+    evidence_ids: z.array(z.string()).optional(),
+    unknown_reason: z.string().nullish()
 });
 
 /**
@@ -657,6 +737,43 @@ export const zErrorResponse = z.object({
 });
 
 /**
+ * EvidenceItem
+ */
+export const zEvidenceItem = z.object({
+    evidence_id: z.string(),
+    kind: z.enum(['search_citation', 'fetched_page']),
+    excerpt_origin: z.enum(['search_provider_summary', 'page_text']),
+    url: z.string(),
+    title: z.string(),
+    publisher: z.string(),
+    excerpt: z.string().max(900),
+    source_record_id: z.uuid().nullish(),
+    retrieved_at: z.iso.datetime()
+});
+
+/**
+ * ExclusionCount
+ */
+export const zExclusionCount = z.object({
+    reason: z.enum([
+        'name_not_in_evidence',
+        'no_evidence',
+        'no_fit_evidence',
+        'no_fetchable_own_page',
+        'platform_page_not_publicly_readable',
+        'own_page_not_confirmed',
+        'robots_disallowed',
+        'fetch_failed',
+        'no_email_on_page',
+        'email_obfuscated',
+        'email_not_business_labeled',
+        'verification_time_budget_exhausted',
+        'over_candidate_cap'
+    ]),
+    count: z.int()
+});
+
+/**
  * ExportApproval
  */
 export const zExportApproval = z.object({
@@ -708,7 +825,7 @@ export const zExportFinalOutput = z.object({
     artifact_id: z.string(),
     node_id: z.string(),
     output_hash: z.string(),
-    approval_id: z.string()
+    approval_id: z.string().nullish()
 });
 
 /**
@@ -748,7 +865,7 @@ export const zExportVideo = z.object({
  * ExportManifest
  */
 export const zExportManifest = z.object({
-    schema_version: z.literal('n26.export.v1').optional().default('n26.export.v1'),
+    schema_version: z.literal('n26.export.v2').optional().default('n26.export.v2'),
     run: zExportRunInfo,
     generated_at: z.string(),
     final_output: zExportFinalOutput,
@@ -935,6 +1052,32 @@ export const zInterestMatchResult = z.object({
 });
 
 /**
+ * JobState
+ */
+export const zJobState = z.object({
+    status: z.enum([
+        'idle',
+        'running',
+        'succeeded',
+        'failed'
+    ]),
+    attempt_id: z.uuid().nullish(),
+    started_at: z.iso.datetime().nullish(),
+    finished_at: z.iso.datetime().nullish(),
+    error_code: z.string().nullish(),
+    error_message: z.string().nullish()
+});
+
+/**
+ * CreatorAnalogsJobs
+ */
+export const zCreatorAnalogsJobs = z.object({
+    source_role: zJobState,
+    discovery: zJobState,
+    outreach_drafts: zJobState
+});
+
+/**
  * LanguagePublic
  */
 export const zLanguagePublic = z.object({
@@ -979,6 +1122,18 @@ export const zMarketPublic = z.object({
 export const zMarketsPublic = z.object({
     data: z.array(zMarketPublic),
     count: z.int()
+});
+
+/**
+ * MaterialRead
+ */
+export const zMaterialRead = z.object({
+    material_id: z.string(),
+    kind: z.string(),
+    label: z.string(),
+    chars: z.int(),
+    truncated: z.boolean(),
+    available: z.boolean()
 });
 
 /**
@@ -1200,6 +1355,101 @@ export const zOrganizationsPublic = z.object({
 });
 
 /**
+ * OutreachDraftDecision
+ */
+export const zOutreachDraftDecision = z.object({
+    expected_artifact_id: z.uuid(),
+    decision: z.enum(['approved', 'rejected']),
+    note: z.string().max(2000).nullish()
+});
+
+/**
+ * OutreachDraftUpdate
+ */
+export const zOutreachDraftUpdate = z.object({
+    expected_artifact_id: z.uuid(),
+    subject: z.string().min(1).max(200),
+    body: z.string().min(1).max(3000)
+});
+
+/**
+ * OutreachDraftVersion
+ */
+export const zOutreachDraftVersion = z.object({
+    version: z.int(),
+    subject: z.string().max(200),
+    body: z.string().max(3000),
+    origin: z.enum(['generated', 'edited']),
+    created_at: z.iso.datetime(),
+    created_by_user_id: z.uuid().nullish()
+});
+
+/**
+ * OutreachDraft
+ */
+export const zOutreachDraft = z.object({
+    draft_id: z.string(),
+    candidate_id: z.string(),
+    candidate_name: z.string(),
+    recipient_email: z.string(),
+    email_source_url: z.string(),
+    language_code: z.string().nullish(),
+    status: z.enum([
+        'draft',
+        'approved',
+        'rejected'
+    ]).optional().default('draft'),
+    current_version: z.int(),
+    versions: z.array(zOutreachDraftVersion).max(10),
+    requested_deliverables: z.string().max(1000).nullish(),
+    usage_rights_terms: z.string().max(1000).nullish(),
+    terms_confirmed: z.literal(false).optional().default(false),
+    personalization_evidence_ids: z.array(z.string()).optional(),
+    candidates_artifact_id: z.uuid(),
+    decided_by_user_id: z.uuid().nullish(),
+    decided_at: z.iso.datetime().nullish(),
+    decision_note: z.string().max(2000).nullish()
+});
+
+/**
+ * OutreachDraftsGenerate
+ */
+export const zOutreachDraftsGenerate = z.object({
+    expected_candidates_artifact_id: z.uuid(),
+    candidate_ids: z.array(z.string()).min(1).max(6),
+    requested_deliverables: z.string().max(1000).nullish(),
+    usage_rights_terms: z.string().max(1000).nullish(),
+    regenerate: z.boolean().optional().default(false)
+});
+
+/**
+ * OutreachDraftsPayload
+ */
+export const zOutreachDraftsPayload = z.object({
+    schema_version: z.literal('ca03.v1').optional().default('ca03.v1'),
+    revision: z.int().gte(1),
+    role_artifact_id: z.uuid(),
+    candidates_artifact_id: z.uuid(),
+    drafts: z.array(zOutreachDraft).optional(),
+    send_capability_enabled: z.literal(false).optional().default(false),
+    review_note: z.string(),
+    warnings: z.array(z.string()).optional(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * OutreachDraftsArtifact
+ */
+export const zOutreachDraftsArtifact = z.object({
+    artifact_id: z.uuid(),
+    output_hash: z.string(),
+    created_at: z.iso.datetime(),
+    stale: z.boolean(),
+    stale_draft_ids: z.array(z.string()).optional(),
+    payload: zOutreachDraftsPayload
+});
+
+/**
  * Payer
  */
 export const zPayer = z.enum([
@@ -1398,6 +1648,42 @@ export const zProductsPublic = z.object({
 });
 
 /**
+ * ProfileLink
+ */
+export const zProfileLink = z.object({
+    platform: z.string(),
+    url: z.string(),
+    handle: z.string().nullish()
+});
+
+/**
+ * CreatorCandidate
+ */
+export const zCreatorCandidate = z.object({
+    candidate_id: z.string(),
+    name: z.string(),
+    category: z.enum([
+        'singer_musician',
+        'youtuber',
+        'other_public_figure'
+    ]),
+    summary: z.string().max(500).nullish(),
+    official_url: z.string().nullish(),
+    profile_urls: z.array(zProfileLink).optional(),
+    contact: zBusinessContact,
+    signals: z.array(zCreatorSignal),
+    evidenced_signal_count: z.int(),
+    identity_evidence_ids: z.array(z.string()).optional(),
+    dismissed: z.boolean().optional().default(false),
+    linked_creator_id: z.uuid().nullish(),
+    library_match: z.enum([
+        'none',
+        'existing',
+        'created'
+    ]).optional().default('none')
+});
+
+/**
  * PurchasingPower
  */
 export const zPurchasingPower = z.enum([
@@ -1501,12 +1787,94 @@ export const zRawPayloadPublic = z.object({
 });
 
 /**
+ * RoleEvidence
+ */
+export const zRoleEvidence = z.object({
+    evidence_id: z.string(),
+    kind: z.enum(['campaign_material', 'web_citation']),
+    material_id: z.string().nullish(),
+    label: z.string(),
+    quote: z.string().max(900),
+    url: z.string().nullish(),
+    title: z.string().nullish(),
+    source_record_id: z.uuid().nullish(),
+    supports: z.array(z.enum([
+        'creator_name',
+        'category',
+        'campaign_role',
+        'public_role',
+        'genre_or_topic',
+        'audience',
+        'style'
+    ])).optional()
+});
+
+/**
  * SearchResultsPublic
  */
 export const zSearchResultsPublic = z.object({
     query: z.string(),
     products: z.array(zProductPublic).optional(),
     campaigns: z.array(zCampaignPublic).optional()
+});
+
+/**
+ * SearchStats
+ */
+export const zSearchStats = z.object({
+    provider: z.literal('openai_web_search').optional().default('openai_web_search'),
+    adapter_version: z.string(),
+    model: z.string(),
+    calls_planned: z.int(),
+    calls_succeeded: z.int(),
+    calls_failed: z.int(),
+    citations_kept: z.int(),
+    citations_dropped: z.record(z.string(), z.int()).optional(),
+    pages_fetched: z.int(),
+    pages_failed: z.int()
+});
+
+/**
+ * CreatorCandidatesPayload
+ */
+export const zCreatorCandidatesPayload = z.object({
+    schema_version: z.literal('ca02.v1').optional().default('ca02.v1'),
+    revision: z.int().gte(1),
+    role_artifact_id: z.uuid(),
+    target_country_code: z.string(),
+    target_country_name: z.string(),
+    status: z.enum([
+        'ok',
+        'insufficient_evidence',
+        'unavailable'
+    ]),
+    status_reason: z.enum([
+        'fewer_than_minimum_contactable',
+        'no_public_evidence_found',
+        'candidate_pages_not_accessible'
+    ]).nullish(),
+    status_message: z.string().nullish(),
+    minimum_required: z.int().optional().default(3),
+    contactable_count: z.int(),
+    candidates: z.array(zCreatorCandidate).optional(),
+    evidence: z.array(zEvidenceItem).optional(),
+    excluded: z.array(zExclusionCount).optional(),
+    search: zSearchStats,
+    access_limitations: z.array(z.string()).optional(),
+    analogy_disclaimer: z.string(),
+    generated_at: z.iso.datetime(),
+    updated_at: z.iso.datetime()
+});
+
+/**
+ * CandidatesArtifact
+ */
+export const zCandidatesArtifact = z.object({
+    artifact_id: z.uuid(),
+    output_hash: z.string(),
+    created_at: z.iso.datetime(),
+    stale: z.boolean(),
+    payload: zCreatorCandidatesPayload
 });
 
 /**
@@ -1577,6 +1945,55 @@ export const zBrandPublic = z.object({
 });
 
 /**
+ * SourceCreatorRolePayload
+ */
+export const zSourceCreatorRolePayload = z.object({
+    schema_version: z.literal('ca01.v1').optional().default('ca01.v1'),
+    revision: z.int().gte(1),
+    status: z.enum([
+        'proposed',
+        'confirmed',
+        'unknown',
+        'no_creator'
+    ]),
+    creator_name: z.string().max(200).nullish(),
+    category: z.enum([
+        'singer_musician',
+        'youtuber',
+        'other_public_figure'
+    ]).nullish(),
+    campaign_role: z.string().max(500).nullish(),
+    public_role: z.string().max(300).nullish(),
+    genre_or_topic: z.string().max(300).nullish(),
+    audience: z.string().max(300).nullish(),
+    style: z.string().max(300).nullish(),
+    field_provenance: z.record(z.string(), z.enum([
+        'materials',
+        'public_source',
+        'user',
+        'unknown'
+    ])).optional(),
+    evidence: z.array(zRoleEvidence).optional(),
+    unknown_reason: z.string().nullish(),
+    materials_read: z.array(zMaterialRead).optional(),
+    access_limitations: z.array(z.string()).optional(),
+    user_edited_fields: z.array(z.enum([
+        'creator_name',
+        'category',
+        'campaign_role',
+        'public_role',
+        'genre_or_topic',
+        'audience',
+        'style'
+    ])).optional(),
+    proposed_at: z.iso.datetime().nullish(),
+    confirmed_by_user_id: z.uuid().nullish(),
+    confirmed_at: z.iso.datetime().nullish(),
+    confirmation_note: z.string().max(2000).nullish(),
+    updated_at: z.iso.datetime()
+});
+
+/**
  * SourceFetchRequest
  */
 export const zSourceFetchRequest = z.object({
@@ -1636,6 +2053,56 @@ export const zSourceRecordPublic = z.object({
 export const zSourceRecordsPublic = z.object({
     data: z.array(zSourceRecordPublic),
     count: z.int()
+});
+
+/**
+ * SourceRoleArtifact
+ */
+export const zSourceRoleArtifact = z.object({
+    artifact_id: z.uuid(),
+    output_hash: z.string(),
+    created_at: z.iso.datetime(),
+    payload: zSourceCreatorRolePayload
+});
+
+/**
+ * CreatorAnalogsOverview
+ */
+export const zCreatorAnalogsOverview = z.object({
+    run_id: z.uuid(),
+    campaign_id: z.uuid(),
+    target_country_code: z.string(),
+    target_country_name: z.string(),
+    source_country_name: z.string(),
+    target_language_code: z.string().nullish(),
+    source_role: zSourceRoleArtifact.nullish(),
+    candidates: zCandidatesArtifact.nullish(),
+    outreach_drafts: zOutreachDraftsArtifact.nullish(),
+    jobs: zCreatorAnalogsJobs,
+    gates: zCreatorAnalogsGates,
+    category_labels: z.record(z.string(), z.string()),
+    analogy_disclaimer: z.string(),
+    review_note: z.string()
+});
+
+/**
+ * SourceRoleDecision
+ */
+export const zSourceRoleDecision = z.object({
+    expected_artifact_id: z.uuid().nullish(),
+    decision: z.enum(['confirm', 'no_creator']),
+    creator_name: z.string().min(1).max(200).nullish(),
+    category: z.enum([
+        'singer_musician',
+        'youtuber',
+        'other_public_figure'
+    ]).nullish(),
+    campaign_role: z.string().max(500).nullish(),
+    public_role: z.string().max(300).nullish(),
+    genre_or_topic: z.string().max(300).nullish(),
+    audience: z.string().max(300).nullish(),
+    style: z.string().max(300).nullish(),
+    note: z.string().max(2000).nullish()
 });
 
 /**
@@ -2042,6 +2509,103 @@ export const zCampaignWorkflowGetCampaignWorkflowExportReportPath = z.object({
  * Successful Response
  */
 export const zCampaignWorkflowGetCampaignWorkflowExportReportResponse = z.string();
+
+export const zCampaignWorkflowGetCreatorAnalogsPath = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignWorkflowGetCreatorAnalogsResponse = zCreatorAnalogsOverview;
+
+export const zCampaignWorkflowProposeSourceCreatorRolePath = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignWorkflowProposeSourceCreatorRoleResponse = zCreatorAnalogsJobAccepted;
+
+export const zCampaignWorkflowDecideSourceCreatorRoleBody = zSourceRoleDecision;
+
+export const zCampaignWorkflowDecideSourceCreatorRolePath = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignWorkflowDecideSourceCreatorRoleResponse = zCreatorAnalogsOverview;
+
+export const zCampaignWorkflowStartCreatorDiscoveryPath = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignWorkflowStartCreatorDiscoveryResponse = zCreatorAnalogsJobAccepted;
+
+export const zCampaignWorkflowUpdateCreatorCandidateBody = zCandidateUpdate;
+
+export const zCampaignWorkflowUpdateCreatorCandidatePath = z.object({
+    run_id: z.uuid(),
+    candidate_id: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignWorkflowUpdateCreatorCandidateResponse = zCreatorAnalogsOverview;
+
+export const zCampaignWorkflowLinkCreatorCandidateToLibraryBody = zCandidateLibraryLink;
+
+export const zCampaignWorkflowLinkCreatorCandidateToLibraryPath = z.object({
+    run_id: z.uuid(),
+    candidate_id: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignWorkflowLinkCreatorCandidateToLibraryResponse = zCreatorAnalogsOverview;
+
+export const zCampaignWorkflowGenerateCreatorOutreachDraftsBody = zOutreachDraftsGenerate;
+
+export const zCampaignWorkflowGenerateCreatorOutreachDraftsPath = z.object({
+    run_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignWorkflowGenerateCreatorOutreachDraftsResponse = zCreatorAnalogsJobAccepted;
+
+export const zCampaignWorkflowUpdateCreatorOutreachDraftBody = zOutreachDraftUpdate;
+
+export const zCampaignWorkflowUpdateCreatorOutreachDraftPath = z.object({
+    run_id: z.uuid(),
+    draft_id: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignWorkflowUpdateCreatorOutreachDraftResponse = zCreatorAnalogsOverview;
+
+export const zCampaignWorkflowDecideCreatorOutreachDraftBody = zOutreachDraftDecision;
+
+export const zCampaignWorkflowDecideCreatorOutreachDraftPath = z.object({
+    run_id: z.uuid(),
+    draft_id: z.string()
+});
+
+/**
+ * Successful Response
+ */
+export const zCampaignWorkflowDecideCreatorOutreachDraftResponse = zCreatorAnalogsOverview;
 
 /**
  * Successful Response

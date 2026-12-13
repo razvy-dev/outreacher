@@ -51,6 +51,8 @@ def hydrate_state(
 ) -> CampaignGenerationState:
     """Fresh graph state for ``run`` built from its newest artifact per node."""
     latest = store.latest_artifacts_by_node(run.id)
+    # Creator-analog artifacts (CA*) are run-level review data, never graph state.
+    latest = {k: v for k, v in latest.items() if not k.startswith("CA")}
     if entry == "N13":
         latest = {
             node_id: artifact

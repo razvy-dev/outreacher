@@ -47,7 +47,8 @@ services:
       --workers ${CAMPAIGN_TASKIQ_WORKERS:-3} --max-async-tasks 1
       app.infrastructure.tasks.email app.infrastructure.tasks.assets
       app.infrastructure.tasks.shorts
-      app.infrastructure.tasks.campaign_internationalization"
+      app.infrastructure.tasks.campaign_internationalization
+      app.infrastructure.tasks.creator_analogs"
     env_file:
       - ./backend/.env
     volumes:
@@ -70,7 +71,8 @@ services:
       && exec uv run taskiq scheduler app.infrastructure.tasks.broker:scheduler
       app.infrastructure.tasks.email app.infrastructure.tasks.assets
       app.infrastructure.tasks.shorts
-      app.infrastructure.tasks.campaign_internationalization"
+      app.infrastructure.tasks.campaign_internationalization
+      app.infrastructure.tasks.creator_analogs"
     env_file:
       - ./backend/.env
     volumes:

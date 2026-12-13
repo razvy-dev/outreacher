@@ -45,6 +45,10 @@ from app.modules.campaign_workflow.export_schemas import (
 
 EXPORT_NODE_ID = "N26"
 FINAL_GATE = "final_output"
+# The optional creator-analogs bonus (nodes CA01-CA03, gate creator_role) is not part
+# of the localized-campaign export and must not change its manifest.
+BONUS_NODE_PREFIX = "CA"
+BONUS_GATE = "creator_role"
 # Gated final render: N24 (resolved render) when present, otherwise N21 (compiled).
 FINAL_OUTPUT_NODES: tuple[str, ...] = ("N24", "N21")
 # Roadmap N26 report sections -> producing node. Missing ones render as unavailable.
@@ -178,12 +182,20 @@ class PackageExportService:
 
     def collect_inputs(self, run: CampaignWorkflowRun) -> ExportInputs:
         artifacts = [
-            a for a in self.source.list_artifacts(run.id) if a.node_id != EXPORT_NODE_ID
+            a
+            for a in self.source.list_artifacts(run.id)
+            if a.node_id != EXPORT_NODE_ID
+            and not a.node_id.startswith(BONUS_NODE_PREFIX)
         ]
         attempts = [
-            a for a in self.source.list_attempts(run.id) if a.node_id != EXPORT_NODE_ID
+            a
+            for a in self.source.list_attempts(run.id)
+            if a.node_id != EXPORT_NODE_ID
+            and not a.node_id.startswith(BONUS_NODE_PREFIX)
         ]
-        approvals = self.source.list_approvals(run.id)
+        approvals = [
+            ap for ap in self.source.list_approvals(run.id) if ap.gate != BONUS_GATE
+        ]
 
         final_artifact: CampaignWorkflowArtifact | None = None
         for node_id in FINAL_OUTPUT_NODES:

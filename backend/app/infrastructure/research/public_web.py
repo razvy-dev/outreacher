@@ -274,6 +274,11 @@ async def _fetch(
     raise PublicWebError("redirect_limit_exceeded")
 
 
+async def fetch_public_document(url: str) -> tuple[str, str, bytes, int]:
+    """Bounded public HTTPS GET (honest User-Agent, SSRF guard, redirect and size limits, no auth, no rendering) for callers that parse the body themselves."""
+    return await _fetch(url)
+
+
 class PublicWebResearchClient:
     async def discover(self, query: str, language: str, limit: int = 5) -> list[str]:
         _url, content_type, body, _ = await _fetch(

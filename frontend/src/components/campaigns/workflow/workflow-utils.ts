@@ -40,6 +40,9 @@ export const NODE_LABELS: Record<string, string> = {
   N24: "Resolve render issues",
   N25: "Legacy final review gate",
   N26: "Package and export",
+  CA01: "Source creator role",
+  CA02: "Comparable creator candidates",
+  CA03: "Creator outreach drafts",
 };
 
 export function nodeLabel(nodeId: string): string {

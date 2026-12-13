@@ -1994,6 +1994,26 @@ Playwright: view at least 3 candidates with evidence, edit a draft, approve it. 
 JOURNAL: journal/sebi/<date>-b-4-creator-outreach-ui.md
 ````
 
+#### Implementation record (2026-12-13): creator analogs
+
+Priority is unchanged (Bonus/P2). B-1..B-4 above are not rewritten; this records what the implementation found. Journal: `journal/sebi/2026-12-13-creator-analogs.md`.
+
+**Stage placement (B-1 left it open).** Run-level endpoints under `/campaign-workflow-runs/{run_id}/creator-analogs` plus a Taskiq job, not a LangGraph node: the source-role confirmation is a human gate and the graph currently runs with no human gates (`GATES = ()`). Results are stored as `campaign_workflow_artifact` rows `CA01` (source creator role), `CA02` (candidates with signals and evidence), `CA03` (outreach drafts); the role confirmation is a `campaign_workflow_approval` row with gate `creator_role`. No migration.
+
+**Mismatches between the plan and the code**
+- D-14 / W2-3 / P-4 describe a `SearchProvider` protocol with a Brave adapter (`BRAVE_SEARCH_API_KEY`). Neither exists. The configured provider is `OpenAIWebSearchClient` (OpenAI Responses web_search): 6 calls per client, at most 6 cited sources per call, HTTPS only; each excerpt (<= 900 chars) is a provider summary, not page text; its instructions are hard-coded.
+- B-1 says creator lookups use the creators service with impersonation off behind `CREATOR_LOOKUP_IMPERSONATION=false`. That setting does not exist; `creators/service.py` always uses `curl_cffi` Chrome impersonation and embedded profile JSON. Discovery does not call it; Instagram, TikTok, Facebook, X, YouTube and LinkedIn pages are recorded as not publicly readable.
+- B-2 defines four components (topic, style, audience_evidence, brand_safety) scored 0/1/2. The agreed spec needs five separate signals (role/topic, style, followers, local popularity, brand safety), each with evidence or "unknown". Implemented as five rated signals without a summed score and without a separate `creator_scores` artifact.
+- The plan's `ArtifactKind` enum (`creator_candidates`, `creator_scores`, `outreach_drafts`) does not exist; artifacts are keyed by `node_id`.
+- `PublicWebResearchClient.fetch` cannot verify emails: it replaces them with `[email removed]`, drops header/footer/nav text and can fall back to browser rendering. A separate bounded reader (`infrastructure/research/contact_pages.py`) uses the same transport through `fetch_public_document`, with no rendering. `public_web.py` has no robots.txt check; only the new reader checks it.
+- Email verification limit: an address counts only when found verbatim on a page fetched by plain public HTTPS GET, on a page whose host or title names the creator or on a contact page linked from it. Website ownership cannot be proven beyond that; creators whose email is only on social profiles (or behind YouTube's captcha) are excluded.
+- Alex's attempt (`7e81bb7`) and its revert (`84605be`) exist only on `origin/production`; `origin/main` never contained them. The rebuild uses new file paths on a branch from `origin/main`, so no revert-of-revert is involved.
+- N02/N03/N04 payloads carry no speaker or person identity. The source creator is identified only when named in copy, transcripts or on-screen text; otherwise the status is "unknown" and the role is entered manually.
+- `record_human_approval` hard-codes its gate list, so the `creator_role` approval row is inserted by the creator_analogs repository (gate and decision are plain string columns). Draft approve/reject is stored on the draft inside CA03.
+- `ResearchService.record_web_citations` dedupes by URL without country scope, appends a payload on every call and needs the requesting `User`; the job loads that user. The known `fetch_source` gap (canonical URL can overwrite `url`, possible duplicate source records) is unchanged.
+- Product spec M6 marks influencer discovery as "Remains P0 to P1" while D-19 and the acceptance list schedule it as Bonus. Left unchanged.
+- The generated frontend client on main already lags the backend (`CampaignWorkflowExport.approval_id` nullable, `schema_version` `n26.export.v2`); regenerating includes that drift.
+
 ---
 
 ## 11. P1/P2 backlog prompts (after W7, or when an owner has no P0 work left)
