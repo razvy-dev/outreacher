@@ -106,8 +106,31 @@ class WorkflowPersistence:
             col(CampaignWorkflowRun.generation_id) == generation_input.generation_id,
             col(CampaignWorkflowRun.input_hash) == input_hash,
         )
+        configured_budget = {
+            "queries": settings.CAMPAIGN_GENERATION_QUERY_BUDGET,
+            "fetches": settings.CAMPAIGN_GENERATION_FETCH_BUDGET,
+            "model_calls": settings.CAMPAIGN_GENERATION_MODEL_CALL_BUDGET,
+            "tokens": settings.CAMPAIGN_GENERATION_TOKEN_BUDGET,
+            "cost_micros": settings.CAMPAIGN_GENERATION_COST_BUDGET_MICROS,
+        }
         run = self.session.exec(statement).first()
         if run is not None:
+            if run.status == WorkflowStatus.FAILED:
+                existing_budget = dict(run.budget or {})
+                refreshed = {
+                    key: (
+                        max(existing_budget[key], value)
+                        if isinstance(existing_budget.get(key), int)
+                        and isinstance(value, int)
+                        else value
+                    )
+                    for key, value in configured_budget.items()
+                }
+                if refreshed != existing_budget:
+                    run.budget = refreshed
+                    self.session.add(run)
+                    self.session.commit()
+                    self.session.refresh(run)
             return run
         run = CampaignWorkflowRun(
             organization_id=generation_input.organization_id,
@@ -116,13 +139,7 @@ class WorkflowPersistence:
             country_code=generation_input.target_country_code,
             input_hash=input_hash,
             snapshot=snapshot,
-            budget={
-                "queries": settings.CAMPAIGN_GENERATION_QUERY_BUDGET,
-                "fetches": settings.CAMPAIGN_GENERATION_FETCH_BUDGET,
-                "model_calls": settings.CAMPAIGN_GENERATION_MODEL_CALL_BUDGET,
-                "tokens": settings.CAMPAIGN_GENERATION_TOKEN_BUDGET,
-                "cost_micros": settings.CAMPAIGN_GENERATION_COST_BUDGET_MICROS,
-            },
+            budget=configured_budget,
             status=WorkflowStatus.RUNNING,
         )
         self.session.add(run)

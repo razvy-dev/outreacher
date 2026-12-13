@@ -41,8 +41,8 @@ class Settings(BaseSettings):
     CAMPAIGN_GENERATION_FETCH_BUDGET: int = Field(default=40, ge=1, le=200)
     CAMPAIGN_RESEARCH_BROWSER_ENABLED: bool = False
     CAMPAIGN_RESEARCH_SOURCE_TTL_HOURS: int = Field(default=24, ge=1, le=720)
-    CAMPAIGN_GENERATION_MODEL_CALL_BUDGET: int = Field(default=24, ge=1, le=200)
-    CAMPAIGN_GENERATION_TOKEN_BUDGET: int = Field(default=50000, ge=1000, le=500000)
+    CAMPAIGN_GENERATION_MODEL_CALL_BUDGET: int = Field(default=60, ge=1, le=200)
+    CAMPAIGN_GENERATION_TOKEN_BUDGET: int = Field(default=250000, ge=1000, le=500000)
     CAMPAIGN_GENERATION_COST_BUDGET_MICROS: int | None = Field(default=None, ge=1)
 
     # Organization knowledge retrieval and grounded answers.
