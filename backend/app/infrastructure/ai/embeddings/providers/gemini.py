@@ -1,3 +1,4 @@
+import asyncio
 import math
 from collections.abc import Sequence
 
@@ -57,36 +58,47 @@ class GeminiEmbeddingClient:
         return vectors
 
     async def _embed_batch(self, batch: list[str], task_type: str) -> list[list[float]]:
-        try:
-            response = await self._client.aio.models.embed_content(
-                model=self._model,
-                contents=batch,
-                config=types.EmbedContentConfig(
-                    task_type=task_type,
-                    output_dimensionality=self.dimensions,
-                ),
-            )
-        except genai_errors.APIError as exc:
-            code = getattr(exc, "code", None)
-            if code in (401, 403):
+        max_retries = 3
+        response = None
+        for attempt in range(max_retries + 1):
+            try:
+                response = await self._client.aio.models.embed_content(
+                    model=self._model,
+                    contents=batch,
+                    config=types.EmbedContentConfig(
+                        task_type=task_type,
+                        output_dimensionality=self.dimensions,
+                    ),
+                )
+                break
+            except genai_errors.APIError as exc:
+                code = getattr(exc, "code", None)
+                if code in (401, 403):
+                    raise EmbeddingError(
+                        "embedding_provider_auth_failed",
+                        "The embedding provider rejected its configured credentials.",
+                    ) from exc
+                if (code == 429 or (isinstance(code, int) and code >= 500)) and attempt < max_retries:
+                    await asyncio.sleep(min(8.0, 1.5 * (2**attempt)))
+                    continue
+                if code == 429:
+                    raise EmbeddingError(
+                        "embedding_provider_rate_limited",
+                        "The embedding provider is temporarily rate limited.",
+                    ) from exc
                 raise EmbeddingError(
-                    "embedding_provider_auth_failed",
-                    "The embedding provider rejected its configured credentials.",
+                    "embedding_provider_error",
+                    "The embedding provider could not complete the request.",
                 ) from exc
-            if code == 429:
+            except Exception as exc:
+                if attempt < max_retries:
+                    await asyncio.sleep(min(8.0, 1.5 * (2**attempt)))
+                    continue
                 raise EmbeddingError(
-                    "embedding_provider_rate_limited",
-                    "The embedding provider is temporarily rate limited.",
+                    "embedding_provider_unavailable",
+                    "The embedding provider could not be reached.",
                 ) from exc
-            raise EmbeddingError(
-                "embedding_provider_error",
-                "The embedding provider could not complete the request.",
-            ) from exc
-        except Exception as exc:
-            raise EmbeddingError(
-                "embedding_provider_unavailable",
-                "The embedding provider could not be reached.",
-            ) from exc
+        assert response is not None
 
         embeddings = response.embeddings or []
         if len(embeddings) != len(batch):

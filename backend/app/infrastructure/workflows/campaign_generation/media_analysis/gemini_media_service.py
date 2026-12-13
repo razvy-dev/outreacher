@@ -26,6 +26,8 @@ _INLINE_LIMIT_BYTES = 18 * 1024 * 1024
 _MAX_VIDEO_BYTES = 200 * 1024 * 1024
 _FILE_POLL_INTERVAL_S = 2.0
 _FILE_POLL_TIMEOUT_S = 120.0
+_MAX_TRANSIENT_RETRIES = 4
+_MAX_JSON_ATTEMPTS = 2
 
 
 class MediaAnalysisError(Exception):
@@ -152,11 +154,32 @@ class GeminiMediaAnalysisService:
         )
 
     async def _upload(self, video_path: Path) -> types.File:
+        file: types.File | None = None
+        for attempt in range(_MAX_TRANSIENT_RETRIES + 1):
+            try:
+                file = await self._client.aio.files.upload(
+                    file=str(video_path),
+                    config=types.UploadFileConfig(mime_type="video/mp4"),
+                )
+                break
+            except errors.APIError as exc:
+                mapped = _api_error(exc)
+                if (
+                    mapped.code in {"provider_rate_limited", "provider_error"}
+                    and attempt < _MAX_TRANSIENT_RETRIES
+                ):
+                    delay = min(16.0, 2.0 * (2**attempt))
+                    logger.warning(
+                        "gemini_file_upload_retry code=%s attempt=%s delay=%s",
+                        mapped.code,
+                        attempt + 1,
+                        delay,
+                    )
+                    await asyncio.sleep(delay)
+                    continue
+                raise mapped from None
+        assert file is not None
         try:
-            file = await self._client.aio.files.upload(
-                file=str(video_path),
-                config=types.UploadFileConfig(mime_type="video/mp4"),
-            )
             deadline = time.monotonic() + _FILE_POLL_TIMEOUT_S
             while file.state == types.FileState.PROCESSING:
                 if time.monotonic() > deadline:
@@ -197,8 +220,10 @@ class GeminiMediaAnalysisService:
             types.Content(role="user", parts=[video_part, types.Part(text=context)])
         ]
         last_code = "provider_invalid_json"
-        attempts = 2 + len(self._fallback_models)
-        for attempt in range(attempts):
+        json_attempts = 0
+        transient_attempts = 0
+        max_transient_attempts = _MAX_TRANSIENT_RETRIES + len(self._fallback_models)
+        while json_attempts < _MAX_JSON_ATTEMPTS:
             try:
                 response = await asyncio.wait_for(
                     self._client.aio.models.generate_content(
@@ -207,30 +232,37 @@ class GeminiMediaAnalysisService:
                     timeout=self._timeout_s,
                 )
             except TimeoutError:
+                if transient_attempts < max_transient_attempts:
+                    delay = min(16.0, 2.0 * (2**transient_attempts))
+                    transient_attempts += 1
+                    logger.warning(
+                        "gemini_media_timeout; retry attempt=%s delay=%s model=%s",
+                        transient_attempts,
+                        delay,
+                        self._model,
+                    )
+                    await asyncio.sleep(delay)
+                    continue
                 raise MediaAnalysisError(
                     "provider_timeout", "Provider call timed out."
                 ) from None
             except errors.APIError as exc:
                 mapped = _api_error(exc)
-                if mapped.code == "provider_rate_limited" and self._fallback_models:
-                    # Free-tier quotas are per model: rotate to the next model.
-                    self._model = self._fallback_models.pop(0)
-                    logger.warning(
-                        "gemini_media_rate_limited; fallback model=%s", self._model
-                    )
-                    continue
-                if mapped.code == "provider_error" and attempt < attempts - 1:
-                    # Transient 5xx (overloaded/unavailable): back off, then try
-                    # the next model when one is configured.
-                    await asyncio.sleep(3.0 * (attempt + 1))
-                    if self._fallback_models:
-                        self._model = self._fallback_models.pop(0)
-                    logger.warning(
-                        "gemini_media_provider_error %s; retry model=%s",
-                        mapped.message,
-                        self._model,
-                    )
-                    continue
+                if mapped.code in {"provider_rate_limited", "provider_error"}:
+                    if transient_attempts < max_transient_attempts:
+                        delay = min(16.0, 2.0 * (2**transient_attempts))
+                        transient_attempts += 1
+                        if self._fallback_models:
+                            self._model = self._fallback_models.pop(0)
+                        logger.warning(
+                            "gemini_media_retry code=%s attempt=%s delay=%s model=%s",
+                            mapped.code,
+                            transient_attempts,
+                            delay,
+                            self._model,
+                        )
+                        await asyncio.sleep(delay)
+                        continue
                 raise mapped from None
             usage.calls += 1
             usage.add(response)
@@ -240,6 +272,7 @@ class GeminiMediaAnalysisService:
             try:
                 return response_model.model_validate(json.loads(text))
             except (ValueError, ValidationError):
+                json_attempts += 1
                 last_code = (
                     "provider_output_truncated"
                     if finish == "MAX_TOKENS"
@@ -247,7 +280,7 @@ class GeminiMediaAnalysisService:
                 )
                 logger.warning(
                     "gemini_media_invalid_json attempt=%s finish=%s chars=%s",
-                    attempt + 1,
+                    json_attempts,
                     finish,
                     len(text),
                 )
