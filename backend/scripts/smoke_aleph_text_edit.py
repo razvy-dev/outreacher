@@ -5,8 +5,10 @@
 
 Without ``--live`` a fake editor tints the whole clip magenta: only the
 composited text bands should come out tinted, everything else must match the
-source. ``--live`` calls Runway Aleph with RUNWAY_API_KEY (costs credits;
-results are cached in ``<work-dir>/aleph-cache``, so reruns are free).
+source. ``--live`` uses the real Runway Aleph editor but only through its cache
+in ``<work-dir>/aleph-cache``: a chunk that is not cached fails with
+``runway_spend_blocked`` (that replacement falls back to the cover box) so the
+smoke never spends credits. Add ``--allow-runway-spend`` to really call Runway.
 """
 
 from __future__ import annotations
@@ -18,7 +20,10 @@ import logging
 import shutil
 from pathlib import Path
 
-from app.infrastructure.generate_video.runway_aleph import TextEditError
+from app.infrastructure.generate_video.runway_aleph import (
+    TextEditError,
+    VideoTextEditor,
+)
 from app.infrastructure.workflows.campaign_generation.artifacts import (
     EditDecisionList,
 )
@@ -59,6 +64,19 @@ class FakeTintEditor:
             raise TextEditError("fake_failed", "fake tint failed")
 
 
+class CacheOnlyEditor:
+    """Same model id as the real editor (cache keys match); never calls Runway."""
+
+    def __init__(self, model: str) -> None:
+        self.model = model
+
+    async def edit(self, *, clip_path: Path, prompt: str, output_path: Path) -> None:
+        raise TextEditError(
+            "runway_spend_blocked",
+            "Chunk not in the Aleph cache; rerun with --allow-runway-spend to pay.",
+        )
+
+
 async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", type=Path, required=True)
@@ -66,13 +84,18 @@ async def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--work-dir", type=Path, default=Path("/tmp/aleph-smoke"))
     parser.add_argument("--live", action="store_true")
+    parser.add_argument("--allow-runway-spend", action="store_true")
     args = parser.parse_args()
 
     edl = EditDecisionList.model_validate(json.loads(args.edl.read_text()))
     edl, snaps = await snap_replacements(edl, args.source, [])
     for snap in snaps:
         logger.info("snap %s", snap.summary())
-    editor = text_editor_from_settings() if args.live else FakeTintEditor()
+    editor: VideoTextEditor | None = (
+        text_editor_from_settings() if args.live else FakeTintEditor()
+    )
+    if args.live and editor is not None and not args.allow_runway_spend:
+        editor = CacheOnlyEditor(editor.model)
     plates = text_plates_from_settings()
     if editor is None or plates is None:
         raise SystemExit("RUNWAY_API_KEY/OPENAI_API_KEY missing or text edit disabled")

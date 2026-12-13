@@ -52,7 +52,7 @@ logger = logging.getLogger(__name__)
 
 NODE_ID = "N23"
 PROMPT_ID = "campaign_generation.review_render_semantically"
-PROMPT_VERSION = "1.2"
+PROMPT_VERSION = "1.3"
 SERVICE_VERSION = f"media_analysis.review_render.2+gemini.{GEMINI_SERVICE_VERSION}"
 _RENDER_NODES = ("N24", "N21")
 _MAX_CONTEXT_CHARS = 24_000

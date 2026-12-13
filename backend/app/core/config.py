@@ -185,6 +185,19 @@ class Settings(BaseSettings):
     RUNWAY_TASK_TIMEOUT_S: int = Field(default=900, ge=60, le=3600)
     # Hard cap on Aleph seconds billed per render (28 credits/s, 56 minimum).
     RUNWAY_MAX_SECONDS_PER_RENDER: int = Field(default=60, ge=2, le=300)
+    # Credit pricing used by the pre-flight estimate (aleph_budget.py): 28 credits per
+    # second with a 56-credit minimum per generation.
+    RUNWAY_CREDITS_PER_SECOND: int = Field(default=28, ge=1)
+    RUNWAY_MIN_CREDITS_PER_TASK: int = Field(default=56, ge=0)
+    # Optional credit cap per render; None means only the seconds cap applies.
+    RUNWAY_MAX_CREDITS_PER_RENDER: int | None = Field(default=None, ge=1)
+    # "all_or_nothing": if the uncached chunks do not fit the caps, skip Aleph for the
+    # whole render (one caption look, no mid-render fallback to cover boxes).
+    # "partial": spend until a cap is hit, the rest falls back to cover boxes.
+    RUNWAY_BUDGET_POLICY: Literal["all_or_nothing", "partial"] = "all_or_nothing"
+    # Level of the source audio bed under the narration in the "mix_approved" mix.
+    # 0 drops the source bed entirely (narration-only sources leave no ghost speech).
+    VOICEOVER_SOURCE_BED_VOLUME: float = Field(default=0.5, ge=0.0, le=1.0)
     # Image model (OpenAI key) that draws the translated caption in the source
     # video's own typeface after Aleph erased the original caption.
     TEXT_PLATE_MODEL: str = "gpt-image-2"

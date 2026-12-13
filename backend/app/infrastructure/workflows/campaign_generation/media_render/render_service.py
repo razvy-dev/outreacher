@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 from dataclasses import dataclass
 from typing import Any
@@ -160,7 +161,11 @@ async def render_edl(
     )
     warnings = [
         *warnings,
-        *(f"Text edit: {w}" for w in render.text_edit_warnings),
+        *(
+            f"Text edit: {w}"
+            for w in render.text_edit_warnings
+            if not _is_budget_estimate(w)
+        ),
     ]
     try:
         data = await read_file_bytes(render.output_path)
@@ -230,6 +235,65 @@ def text_plates_from_settings() -> OpenAITextPlateMaker | None:
     )
 
 
+ALEPH_METHOD = "aleph_erase_plate"
+_WARNING_CODE_RE = re.compile(r"\(([a-z][a-z0-9_]*)[:)]")
+
+
+BUDGET_PREFIX = "aleph_budget_preflight:"
+
+
+def _is_budget_estimate(warning: str) -> bool:
+    """The informational preflight estimate line (not a warning)."""
+    return (
+        warning.startswith(BUDGET_PREFIX)
+        and "skipped for the whole render" not in warning
+        and "estimate failed" not in warning
+    )
+
+
+def _warning_code(warning: str) -> str:
+    """Stable reason code for one engine warning (derived from its text)."""
+    if warning.startswith(BUDGET_PREFIX):
+        if "skipped for the whole render" in warning:
+            return "aleph_budget_preflight"
+        if "estimate failed" in warning:
+            return "aleph_budget_estimate_failed"
+    match = _WARNING_CODE_RE.search(warning)
+    if match:
+        return match.group(1)
+    lowered = warning.lower()
+    if "no measurable video" in lowered:
+        return "no_measurable_video"
+    if "window must be" in lowered:
+        return "window_out_of_range"
+    if "stricter prompt" in lowered:
+        return "erase_retry"
+    return "other"
+
+
+def text_edit_summary(render: CompiledRender) -> dict[str, Any]:
+    """Per-render count of how each localized text was produced.
+
+    Records written by the Aleph engine carry method "aleph_erase_plate"; the
+    compiler's own cover-box layouts carry no method, so they count as cover_box.
+    """
+    methods = [r.get("method") for r in render.text_replacements]
+    aleph = sum(1 for m in methods if m == ALEPH_METHOD)
+    warnings = [w for w in render.text_edit_warnings if not _is_budget_estimate(w)]
+    estimate = next(
+        (w for w in render.text_edit_warnings if _is_budget_estimate(w)), None
+    )
+    codes = sorted({_warning_code(w) for w in warnings})
+    return {
+        "replacements_total": len(methods),
+        "aleph_erase_plate": aleph,
+        "cover_box": len(methods) - aleph,
+        "skipped_reason_codes": codes,
+        "warning_count": len(warnings),
+        "budget_estimate": estimate,
+    }
+
+
 def render_payload(outcome: RenderOutcome, *, status: str) -> dict[str, Any]:
     """Payload fields shared by N21 and a recompiling N24."""
     render = outcome.render
@@ -251,6 +315,7 @@ def render_payload(outcome: RenderOutcome, *, status: str) -> dict[str, Any]:
             "reencoded_without_changes": render.reencoded_without_changes,
             "text_replacements": render.text_replacements,
             "text_edit_warnings": render.text_edit_warnings,
+            "text_edit_summary": text_edit_summary(render),
             "text_edit_billed_seconds": render.text_edit_billed_seconds,
             "box_snaps": outcome.box_snaps,
         },
