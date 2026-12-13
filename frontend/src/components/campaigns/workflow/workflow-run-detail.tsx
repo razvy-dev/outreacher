@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/buttons/button";
 import {
@@ -9,6 +10,7 @@ import {
 } from "@/hooks/use-campaign-workflow";
 import { ApprovalGates } from "@/components/campaigns/workflow/approval-gates";
 import { ArtifactViewer } from "@/components/campaigns/workflow/artifact-viewer";
+import { CreatorsAnalogsPanel } from "@/components/campaigns/workflow/creators/creators-analogs-panel";
 import { ExportPanel } from "@/components/campaigns/workflow/export-panel";
 import { StageTimeline } from "@/components/campaigns/workflow/stage-timeline";
 import {
@@ -32,9 +34,16 @@ export function WorkflowRunDetail({
 }) {
   const run = useCampaignWorkflowRun(runId);
   const refresh = useRefreshCampaignWorkflow();
+  const searchParams = useSearchParams();
   const [selectedArtifactId, setSelectedArtifactId] = useState<string | null>(
     null,
   );
+  const [tabOverride, setTabOverride] = useState<"pipeline" | "creators" | null>(
+    null,
+  );
+  const activeTab: "pipeline" | "creators" =
+    tabOverride ??
+    (searchParams.get("tab") === "creators" ? "creators" : "pipeline");
 
   function viewArtifact(artifactId: string) {
     setSelectedArtifactId(artifactId);
@@ -110,26 +119,57 @@ export function WorkflowRunDetail({
         </Button>
       </div>
 
-      <ApprovalGates run={detail} />
-
-      <StageTimeline
-        attempts={detail.attempts}
-        artifacts={detail.artifacts}
-        onViewArtifact={viewArtifact}
-      />
-
       <div
-        id="workflow-artifacts"
-        className="scroll-mt-6"
+        role="tablist"
+        aria-label="Run sections"
+        className="flex gap-2 border-b border-border-subtle pb-2"
       >
-        <ArtifactViewer
-          artifacts={detail.artifacts}
-          selectedId={selectedArtifactId}
-          onSelect={setSelectedArtifactId}
-        />
+        <Button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "pipeline"}
+          variant={activeTab === "pipeline" ? "primary" : "secondary"}
+          onClick={() => setTabOverride("pipeline")}
+        >
+          Pipeline & Artifacts
+        </Button>
+        <Button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "creators"}
+          variant={activeTab === "creators" ? "primary" : "secondary"}
+          onClick={() => setTabOverride("creators")}
+        >
+          Creators & Outreach
+        </Button>
       </div>
 
-      <ExportPanel runId={detail.id} />
+      {activeTab === "creators" ? (
+        <CreatorsAnalogsPanel runId={detail.id} />
+      ) : (
+        <>
+          <ApprovalGates run={detail} />
+
+          <StageTimeline
+            attempts={detail.attempts}
+            artifacts={detail.artifacts}
+            onViewArtifact={viewArtifact}
+          />
+
+          <div
+            id="workflow-artifacts"
+            className="scroll-mt-6"
+          >
+            <ArtifactViewer
+              artifacts={detail.artifacts}
+              selectedId={selectedArtifactId}
+              onSelect={setSelectedArtifactId}
+            />
+          </div>
+
+          <ExportPanel runId={detail.id} />
+        </>
+      )}
     </div>
   );
 }

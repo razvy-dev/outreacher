@@ -6,7 +6,7 @@ import { z } from "zod";
 import { Button } from "@/components/buttons/button";
 import { Field } from "@/components/inputs/field";
 import { Input, Textarea } from "@/components/inputs/input";
-import type { CreatorPublic } from "@/lib/api/generated/types.gen";
+import type { CreatorPublic } from "@/lib/api/creators-compat";
 
 const schema = z.object({
   display_name: z.string().trim().max(255, "Keep it under 255 characters"),

@@ -7,18 +7,15 @@ import {
 } from "@tanstack/react-query";
 import { client } from "@/lib/api/client";
 import {
-  creatorsDeleteCreatorMutation,
   creatorsListCreatorsOptions,
   creatorsListCreatorsQueryKey,
-  creatorsSearchAndSaveFirstMutation,
-  creatorsUpdateCreatorMutation,
-} from "@/lib/api/generated/@tanstack/react-query.gen";
-import { creatorsSearchCreators as searchCreatorsCall } from "@/lib/api/generated/sdk.gen";
-import type { CreatorUpdate } from "@/lib/api/generated/types.gen";
+  creatorsSearchCreators as searchCreatorsCall,
+  type CreatorPublic,
+  type CreatorUpdate,
+} from "@/lib/api/creators-compat";
 
 function listKey(organizationId: string) {
   return creatorsListCreatorsQueryKey({
-    client,
     query: { organization_id: organizationId },
   });
 }
@@ -61,7 +58,11 @@ export function useCreatorPreview() {
 export function useAddCreator(organizationId: string) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    ...creatorsSearchAndSaveFirstMutation({ client }),
+    mutationFn: async (_vars: {
+      query: { q: string; organization_id: string };
+    }): Promise<CreatorPublic> => {
+      throw new Error("Creator platform search is disabled.");
+    },
     retry: false,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: listKey(organizationId) });
@@ -82,7 +83,13 @@ export function useAddCreator(organizationId: string) {
 export function useUpdateCreator(organizationId: string) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    ...creatorsUpdateCreatorMutation({ client }),
+    mutationFn: async (_vars: {
+      path: { creator_id: string };
+      query: { organization_id: string };
+      body: CreatorUpdate;
+    }): Promise<CreatorPublic> => {
+      throw new Error("Creator library editing is disabled.");
+    },
     retry: false,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: listKey(organizationId) });
@@ -104,7 +111,12 @@ export function useUpdateCreator(organizationId: string) {
 export function useDeleteCreator(organizationId: string) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
-    ...creatorsDeleteCreatorMutation({ client }),
+    mutationFn: async (_vars: {
+      path: { creator_id: string };
+      query: { organization_id: string };
+    }): Promise<void> => {
+      throw new Error("Creator library deletion is disabled.");
+    },
     retry: false,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: listKey(organizationId) });

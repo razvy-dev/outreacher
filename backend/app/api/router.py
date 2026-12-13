@@ -8,6 +8,9 @@ from app.modules.campaign_day.router import router as campaign_day_router
 from app.modules.campaign_internationalization.router import (
     router as campaign_internationalization_router,
 )
+from app.modules.campaign_workflow.creator_analogs_router import (
+    router as creator_analogs_router,
+)
 from app.modules.campaign_workflow.export_router import (
     router as campaign_workflow_export_router,
 )
@@ -42,6 +45,7 @@ api_router.include_router(campaign_router)
 api_router.include_router(campaign_day_router)
 api_router.include_router(campaign_internationalization_router)
 api_router.include_router(campaign_workflow_router)
+api_router.include_router(creator_analogs_router)
 api_router.include_router(campaign_workflow_export_router)
 api_router.include_router(chat_router)
 api_router.include_router(auth_router)
