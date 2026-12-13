@@ -189,7 +189,9 @@ def _count_revision(node: NodeFn) -> NodeFn:
                 "node_outputs": outputs,
                 "workflow_artifact_ids": artifact_ids,
             }
-        return {**update, "revision_count": 1}
+        # Record N18 as the stage so a run that ends here reports N18_<status>
+        # (N16 was the last node that set current_stage, which was misleading).
+        return {"current_stage": "N18", **update, "revision_count": 1}
 
     return counted
 

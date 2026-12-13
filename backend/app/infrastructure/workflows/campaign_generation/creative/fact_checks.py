@@ -534,7 +534,9 @@ def _name_candidates(text: str, target: str) -> list[str]:
     return candidates
 
 
-def _is_known_name(candidate: str, vocab: set[str], common: set[str]) -> bool:
+def _is_known_name(
+    candidate: str, vocab: set[str], common: set[str], target: str = ""
+) -> bool:
     tokens = [_fold(t) for t in candidate.split()]
     unknown = []
     for tok in tokens:
@@ -544,6 +546,10 @@ def _is_known_name(candidate: str, vocab: set[str], common: set[str]) -> bool:
         if len(tok) >= 4 and any(c.startswith(stem) for c in common):
             continue
         unknown.append(tok)
+    if target == "de":
+        # German capitalizes every noun, so one unknown capitalized word next to
+        # a known name ("Ken Carson Frühpreis") is a noun, not a new name.
+        return len(unknown) < 2
     return not unknown
 
 
@@ -566,7 +572,7 @@ def check_lineup(inp: FactCheckInputs) -> tuple[list[DraftIssue], dict[str, Any]
         # names carried over verbatim from the source OCR are reported there.
         caps_replacement = name.startswith("replacement[") and text == text.upper()
         for cand in _name_candidates(text, target):
-            if _is_known_name(cand, vocab, common):
+            if _is_known_name(cand, vocab, common, target):
                 continue
             if caps_replacement and not all(
                 _fold(tok) in source_ocr_folded for tok in cand.split()

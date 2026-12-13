@@ -234,12 +234,23 @@ async def evaluate_draft(
         for boundary in draft.offer_boundaries
         if boundary and not meaning_preserved(boundary, copy_text)
     )
+    # Markers that are also part of the approved grounding (offer, offer
+    # boundaries, first-party product facts, claim qualifiers) are not
+    # unresolved: e.g. "only 'from 189 EUR' is approved" must not block "189".
+    approved_grounding = " ".join(
+        [
+            draft.offer,
+            *draft.offer_boundaries,
+            *draft.landing_page_facts,
+            *draft.claim_qualifiers.values(),
+        ]
+    ).casefold()
     unresolved_hits = sorted(
         {
             marker
             for claim in draft.unresolved_claims
             for marker in _unresolved_markers(claim)
-            if marker and marker in copy_text
+            if marker and marker in copy_text and marker not in approved_grounding
         }
     )
     issues.extend(
