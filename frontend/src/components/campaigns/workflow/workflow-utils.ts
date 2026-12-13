@@ -26,7 +26,7 @@ export const NODE_LABELS: Record<string, string> = {
   N10: "Assess consumer and offer fit",
   N11: "Verify placement constraints",
   N12: "Synthesize strategy",
-  N13: "Await strategy approval",
+  N13: "Legacy strategy gate",
   N14: "Draft localized copy",
   N15: "Plan video edit",
   N16: "Preflight render",
@@ -38,7 +38,7 @@ export const NODE_LABELS: Record<string, string> = {
   N22: "Validate render technically",
   N23: "Review render semantically",
   N24: "Resolve render issues",
-  N25: "Await final review",
+  N25: "Legacy final review gate",
   N26: "Package and export",
 };
 

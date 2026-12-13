@@ -19,17 +19,28 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import shutil
 import uuid
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.config import settings
 from app.infrastructure.generate_video.probe import probe_media
+from app.infrastructure.generate_video.runway_aleph import VideoTextEditor
+from app.infrastructure.generate_video.text_plate import TextPlateMaker
 from app.infrastructure.generate_video.types import MediaProbe
 from app.infrastructure.workflows.campaign_generation.artifacts import (
     EditDecisionList,
     EditScene,
+)
+from app.infrastructure.workflows.campaign_generation.media_render.aleph_budget import (
+    AlephCostEstimate,
+    estimate_aleph_cost,
+)
+from app.infrastructure.workflows.campaign_generation.media_render.aleph_text_edit import (
+    apply_aleph_text_edits,
 )
 from app.infrastructure.workflows.campaign_generation.media_render.captions import (
     CANVAS_HEIGHT,
@@ -64,9 +75,10 @@ DURATION_TOLERANCE_MS = 150
 # Voiceover fitting: speed up at most this much; longer narration is reported, never cut.
 VOICEOVER_MAX_TEMPO = 1.15
 VOICEOVER_TAIL_MARGIN_MS = 100
-# "mix_approved" treatment: the source bed sits at SOURCE_BED_VOLUME and is
-# sidechain-compressed by the narration, landing around 0.15-0.25x under speech.
-SOURCE_BED_VOLUME = 0.5
+# "mix_approved" treatment: the source bed sits at SOURCE_BED_VOLUME (setting
+# VOICEOVER_SOURCE_BED_VOLUME, default 0.5) and is sidechain-compressed by the
+# narration, landing around 0.15-0.25x under speech. At 0 the bed is dropped.
+SOURCE_BED_VOLUME = settings.VOICEOVER_SOURCE_BED_VOLUME
 DUCK_THRESHOLD = 0.02
 DUCK_RATIO = 10
 DUCK_ATTACK_MS = 15
@@ -74,6 +86,8 @@ DUCK_RELEASE_MS = 400
 DUCKING_DESCRIPTION = (
     f"source audio at {SOURCE_BED_VOLUME}x, sidechain-compressed by the narration "
     f"(ratio {DUCK_RATIO}:1, attack {DUCK_ATTACK_MS} ms, release {DUCK_RELEASE_MS} ms)"
+    if SOURCE_BED_VOLUME > 0
+    else "source audio dropped under the narration (source bed volume 0)"
 )
 # Passthrough / audio stream copy only for containers and codecs MP4 can carry.
 PASSTHROUGH_VIDEO_CODECS = frozenset({"h264"})
@@ -128,6 +142,10 @@ class CompiledRender(BaseModel):
     # output is re-encoded and no longer bit-identical to the source (X11).
     reencoded_without_changes: bool = False
     text_replacements: list[dict[str, object]] = Field(default_factory=list)
+    # Replacements rewritten in place by the video-to-video editor (Aleph);
+    # the rest used the cover-box fallback. Warnings explain every fallback.
+    text_edit_warnings: list[str] = Field(default_factory=list)
+    text_edit_billed_seconds: int = Field(default=0, ge=0)
 
 
 def unsupported_scene_problems(edl: EditDecisionList) -> list[str]:
@@ -268,8 +286,33 @@ def _checked(path: Path) -> str:
 class FfmpegEdlCompiler:
     """Executes a validated EDL against one local source file."""
 
-    def __init__(self, options: CompileOptions | None = None) -> None:
+    def __init__(
+        self,
+        options: CompileOptions | None = None,
+        *,
+        text_editor: VideoTextEditor | None = None,
+        text_plates: TextPlateMaker | None = None,
+        text_edit_max_seconds: int = 60,
+        text_edit_max_credits: int | None = None,
+        budget_policy: Literal["all_or_nothing", "partial"] | None = None,
+        source_bed_volume: float | None = None,
+    ) -> None:
         self.options = options or CompileOptions()
+        self.text_editor = text_editor
+        self.text_plates = text_plates
+        self.text_edit_max_seconds = text_edit_max_seconds
+        # Not passed by older callers: fall back to the app settings.
+        self.text_edit_max_credits = (
+            text_edit_max_credits
+            if text_edit_max_credits is not None
+            else settings.RUNWAY_MAX_CREDITS_PER_RENDER
+        )
+        self.budget_policy = budget_policy or settings.RUNWAY_BUDGET_POLICY
+        self.source_bed_volume = (
+            source_bed_volume
+            if source_bed_volume is not None
+            else settings.VOICEOVER_SOURCE_BED_VOLUME
+        )
 
     async def compile(
         self,
@@ -284,9 +327,145 @@ class FfmpegEdlCompiler:
     ) -> CompiledRender:
         """Render the EDL.
 
+        Text replacements are first erased by ``text_editor`` (Aleph) and
+        re-lettered in the source's own typeface by ``text_plates`` when both
+        are configured; those that fail keep the cover-box path.
         ``replacement_expand`` maps (scene index, replacement index) to a box
         growth factor; N24 uses it for its single collision-repair recompile.
+        Edited clips are cached under ``work_dir`` so a recompile is free.
         """
+        problems = unsupported_scene_problems(edl)
+        if problems:
+            raise MediaCompileError("unsupported_edit_operation", "; ".join(problems))
+        ordered = ordered_scenes(edl)
+        aleph_dir = work_dir / f"aleph-{uuid.uuid4().hex}"
+        aleph_dir.mkdir(mode=0o700, parents=True, exist_ok=False)
+        preflight_warnings, skip_aleph = await self._aleph_preflight(
+            ordered=ordered, source_path=source_path, work_dir=work_dir
+        )
+        try:
+            aleph = await apply_aleph_text_edits(
+                editor=None if skip_aleph else self.text_editor,
+                plates=self.text_plates,
+                ordered=ordered,
+                source_path=source_path,
+                job_dir=aleph_dir,
+                cache_dir=work_dir / "aleph-cache",
+                max_billed_seconds=self.text_edit_max_seconds,
+            )
+            rendered = await self._compile(
+                edl=edl,
+                source_path=aleph.edited_source or source_path,
+                cues=cues,
+                audio=audio,
+                work_dir=work_dir,
+                voiceover_path=voiceover_path,
+                replacement_expand=replacement_expand,
+                skip_replacements=aleph.handled,
+            )
+        finally:
+            shutil.rmtree(aleph_dir, ignore_errors=True)
+        aleph.warnings[:0] = preflight_warnings
+        if not aleph.records and not aleph.warnings:
+            return rendered
+        out_start: dict[int, int] = {}
+        cursor = 0
+        for index, scene in ordered:
+            out_start[index] = cursor
+            cursor += scene_duration_ms(scene)
+        scenes = dict(ordered)
+        records: list[dict[str, object]] = []
+        for record in aleph.records:
+            index = int(str(record["scene_index"]))
+            scene = scenes[index]
+            delta = out_start[index] - scene.source_in_ms
+            records.append(
+                {
+                    **record,
+                    "start_ms": int(str(record["start_ms"])) + delta,
+                    "end_ms": int(str(record["end_ms"])) + delta,
+                }
+            )
+        return rendered.model_copy(
+            update={
+                "text_replacements": [*rendered.text_replacements, *records],
+                "text_edit_warnings": aleph.warnings,
+                "text_edit_billed_seconds": aleph.billed_seconds,
+            }
+        )
+
+    async def _aleph_preflight(
+        self,
+        *,
+        ordered: list[tuple[int, EditScene]],
+        source_path: Path,
+        work_dir: Path,
+    ) -> tuple[list[str], bool]:
+        """Estimate Aleph credits before spending; (warnings, skip Aleph entirely).
+
+        Under ``all_or_nothing`` an over-cap estimate skips Aleph for the whole
+        render so the video never mixes Aleph-erased and cover-box captions. A
+        failing estimate never fails the render.
+        """
+        if self.text_editor is None or self.text_plates is None:
+            return [], False
+        try:
+            estimate = await estimate_aleph_cost(
+                ordered=ordered,
+                source_path=source_path,
+                cache_dir=work_dir / "aleph-cache",
+                editor_model=self.text_editor.model,
+                credits_per_second=settings.RUNWAY_CREDITS_PER_SECOND,
+                min_credits=settings.RUNWAY_MIN_CREDITS_PER_TASK,
+            )
+        except Exception as exc:  # noqa: BLE001 - estimate must never fail a render
+            logger.warning("aleph_budget_preflight estimate failed: %s", exc)
+            return [
+                f"aleph_budget_preflight: estimate failed ({exc}); continuing."
+            ], False
+        if not estimate.chunks:
+            return [], False
+        warnings = [self._estimate_summary(estimate)]
+        logger.info(warnings[0])
+        over_seconds = estimate.uncached_seconds > self.text_edit_max_seconds
+        over_credits = (
+            self.text_edit_max_credits is not None
+            and estimate.uncached_credits > self.text_edit_max_credits
+        )
+        if self.budget_policy == "all_or_nothing" and (over_seconds or over_credits):
+            cap = f"{self.text_edit_max_seconds} s"
+            if self.text_edit_max_credits is not None:
+                cap += f" / {self.text_edit_max_credits} credits"
+            warnings.append(
+                f"aleph_budget_preflight: needs {estimate.uncached_seconds} s / "
+                f"{estimate.uncached_credits} credits uncached, cap is {cap}; "
+                "text edit skipped for the whole render"
+            )
+            return warnings, True
+        return warnings, False
+
+    @staticmethod
+    def _estimate_summary(estimate: AlephCostEstimate) -> str:
+        return (
+            f"aleph_budget_preflight: {len(estimate.chunks)} chunks, "
+            f"{estimate.uncached_seconds}/{estimate.total_seconds} s uncached, "
+            f"{estimate.uncached_credits} credits "
+            f"(worst case {estimate.worst_case_credits}), "
+            f"{estimate.cached_share:.0%} cached"
+        )
+
+    async def _compile(
+        self,
+        *,
+        edl: EditDecisionList,
+        source_path: Path,
+        cues: list[CaptionCue],
+        audio: list[SceneAudioDecision],
+        work_dir: Path,
+        voiceover_path: Path | None,
+        replacement_expand: dict[tuple[int, int], float] | None,
+        skip_replacements: set[tuple[int, int]],
+    ) -> CompiledRender:
         problems = unsupported_scene_problems(edl)
         if problems:
             raise MediaCompileError("unsupported_edit_operation", "; ".join(problems))
@@ -306,11 +485,12 @@ class FfmpegEdlCompiler:
         ordered = ordered_scenes(edl)
         total_ms = sum(scene_duration_ms(scene) for _, scene in ordered)
         layouts = await self._layout_replacements(
-            ordered, source_path, replacement_expand or {}
+            ordered, source_path, replacement_expand or {}, skip_replacements
         )
         full_source = _covers_full_source(ordered, decisions, source_probe.duration_ms)
         no_changes = (
-            full_source
+            not skip_replacements
+            and full_source
             and not cues
             and not layouts
             and all(s.operation == "keep" and not s.overlay_text for _, s in ordered)
@@ -391,6 +571,7 @@ class FfmpegEdlCompiler:
                     voiceover_input=vo_in,
                     dur_s=dur_s,
                     label=f"a{position}",
+                    source_bed_volume=self.source_bed_volume,
                 )
             )
             concat_inputs.append(f"[v{position}][a{position}]")
@@ -659,6 +840,7 @@ class FfmpegEdlCompiler:
         ordered: list[tuple[int, EditScene]],
         source_path: Path,
         expand: dict[tuple[int, int], float],
+        skip: set[tuple[int, int]] | None = None,
     ) -> list[ReplacementLayout]:
         if not any(scene.text_replacements for _, scene in ordered):
             return []
@@ -669,6 +851,8 @@ class FfmpegEdlCompiler:
         for scene_index, scene in ordered:
             duration = scene_duration_ms(scene)
             for r_index, replacement in enumerate(scene.text_replacements):
+                if skip and (scene_index, r_index) in skip:
+                    continue
                 if replacement.start_ms >= duration:
                     raise MediaCompileError(
                         "text_replacement_out_of_scene",
@@ -868,6 +1052,7 @@ class FfmpegEdlCompiler:
         voiceover_input: int | None,
         dur_s: str,
         label: str,
+        source_bed_volume: float = SOURCE_BED_VOLUME,
     ) -> str:
         norm = (
             f"asetpts=PTS-STARTPTS,aresample={AUDIO_RATE},"
@@ -882,13 +1067,13 @@ class FfmpegEdlCompiler:
             return f"[{voiceover_input}:a]atrim=duration={dur_s},{norm}[{label}]"
         if effective == "mix" and voiceover_input is not None:
             voice = f"[{voiceover_input}:a]atrim=duration={dur_s},{norm}"
-            if source_input is None:
+            if source_input is None or source_bed_volume <= 0:
                 return f"{voice}[{label}]"
             # Narration keys a sidechain compressor on the source bed so the source
             # speech/music duck under it and recover in the pauses.
             return (
                 f"[{source_input}:a]atrim=duration={dur_s},{norm},"
-                f"volume={SOURCE_BED_VOLUME}[{label}s];"
+                f"volume={source_bed_volume}[{label}s];"
                 f"{voice},asplit=2[{label}k][{label}v];"
                 f"[{label}s][{label}k]sidechaincompress=threshold={DUCK_THRESHOLD}:"
                 f"ratio={DUCK_RATIO}:attack={DUCK_ATTACK_MS}:release={DUCK_RELEASE_MS}:"

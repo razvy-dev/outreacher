@@ -1,8 +1,8 @@
 """N26 package/export: deterministic manifest + HTML report from stored workflow rows.
 
-Everything here is derived from persisted run/artifact/attempt/approval rows. No
-clock reads, no provider calls, no signed URLs: repeated exports of the same
-approved snapshot are byte-identical.
+Everything is derived from persisted run/artifact/attempt rows plus optional
+historical approvals. No provider calls or signed URLs: repeated exports of the
+same stored output are byte-identical.
 """
 
 import html
@@ -106,7 +106,7 @@ class SqlExportDataSource:
 
 @dataclass(frozen=True)
 class ExportInputs:
-    """Pinned rows an export is computed from (before gating)."""
+    """Pinned rows an export is computed from."""
 
     run: CampaignWorkflowRun
     artifacts: list[CampaignWorkflowArtifact]
@@ -120,7 +120,7 @@ class ExportInputs:
         return [artifact.id for artifact in self.artifacts]
 
     def input_hash(self) -> str:
-        """Hash of pinned artifact versions + the gating approval (or none)."""
+        """Hash of pinned artifact versions and any linked historical approval."""
         return canonical_hash(
             {
                 "schema_version": EXPORT_SCHEMA_VERSION,
@@ -199,7 +199,8 @@ class PackageExportService:
                 if ap.gate == FINAL_GATE and ap.artifact_id == final_artifact.id
             )
 
-        # Pin to the snapshot the reviewer approved: later activity cannot alter it.
+        # Preserve the snapshot of historical human-reviewed exports. Automated
+        # prototype exports use the current final artifact directly.
         if final_approval is not None:
             cutoff = _utc(final_approval.created_at)
             artifacts = [a for a in artifacts if _utc(a.created_at) <= cutoff]
@@ -215,29 +216,20 @@ class PackageExportService:
             final_approval=final_approval,
         )
 
-    # -- gating + manifest ------------------------------------------------------
+    # -- manifest ---------------------------------------------------------------
 
     @staticmethod
-    def require_final_approval(
-        inputs: ExportInputs,
-    ) -> tuple[CampaignWorkflowArtifact, CampaignWorkflowApproval]:
-        artifact, approval = inputs.final_artifact, inputs.final_approval
-        if (
-            artifact is None
-            or approval is None
-            or approval.decision != "approved"
-            or approval.artifact_hash != artifact.output_hash
-        ):
+    def require_final_output(inputs: ExportInputs) -> CampaignWorkflowArtifact:
+        artifact = inputs.final_artifact
+        if artifact is None:
             raise AppError(
-                409,
-                "final_approval_required",
-                "Export requires an approved final_output decision bound to the "
-                "current final render hash.",
+                409, "final_output_missing", "No final output artifact is available."
             )
-        return artifact, approval
+        return artifact
 
     def build_manifest(self, inputs: ExportInputs) -> ExportManifest:
-        final_artifact, final_approval = self.require_final_approval(inputs)
+        final_artifact = self.require_final_output(inputs)
+        final_approval = inputs.final_approval
         run = inputs.run
         warnings: set[str] = set()
 
@@ -288,12 +280,12 @@ class PackageExportService:
                 snapshot_input_hash=run.input_hash,
                 config_version=run.config_version,
             ),
-            generated_at=format_timestamp(final_approval.created_at),
+            generated_at=format_timestamp(final_artifact.created_at),
             final_output=ExportFinalOutput(
                 artifact_id=str(final_artifact.id),
                 node_id=final_artifact.node_id,
                 output_hash=final_artifact.output_hash,
-                approval_id=str(final_approval.id),
+                approval_id=str(final_approval.id) if final_approval else None,
             ),
             video=(
                 ExportVideo(status="available", asset=video_asset)
@@ -325,7 +317,12 @@ class PackageExportService:
                     inputs.approvals, key=lambda ap: (_utc(ap.created_at), str(ap.id))
                 )
             ],
-            attempts=_summarize_attempts(inputs.attempts, final_approval.created_at),
+            attempts=_summarize_attempts(
+                inputs.attempts,
+                final_approval.created_at
+                if final_approval
+                else final_artifact.created_at,
+            ),
             evidence=sorted(
                 evidence.values(), key=lambda e: (e.kind, e.reference_id, e.artifact_id)
             ),
@@ -454,7 +451,7 @@ def render_report_html(manifest: ExportManifest) -> str:
             ["Field", "Value"],
             [
                 ["Schema", manifest.schema_version],
-                ["Generated at (final approval)", manifest.generated_at],
+                ["Generated at", manifest.generated_at],
                 ["Run", run.run_id],
                 ["Organization", run.organization_id],
                 ["Campaign", run.campaign_id],
@@ -466,7 +463,7 @@ def render_report_html(manifest: ExportManifest) -> str:
         ),
         "<h2>Final output</h2>",
         _table(
-            ["Artifact", "Node", "Output hash", "Approval"],
+            ["Artifact", "Node", "Output hash", "Approval record"],
             [
                 [
                     manifest.final_output.artifact_id,

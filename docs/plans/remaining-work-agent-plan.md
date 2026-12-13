@@ -159,7 +159,7 @@ How the table is used:
 | D-16 | **Placement rules are seeded `placement_rule_version` rows for the three placements**, taken from official public help pages with a source URL and checked date. Their status is `unverified` until a human verifies them. The seeding is owned by Razvan (T23 owner; Alex's handoff says Razvan supplies source-backed rule records). | Spec L114, L296 |
 | D-17 | **Budgets and freshness:** spec L94 budgets are configuration defaults (20 searches, 40 pages, 12 model calls, 3 retries, 1 revision, 1 render per worker). Freshness is 30 days for offers, trends and platform rules, and 180 days for category and cultural findings. | Spec L94, L147 |
 | D-18 | **Interest scoring stays role-only and qualitative.** The calibrated threshold is 0.55, and `score_mode=qualitative` is labeled. Matches made with `draft` role versions are returned as `provisional`. Roles become `reviewed` only through a human (the target-market reviewer, prerequisite P-6). Versions are always ordered by version, highest first. | Razvan journal `interest-matching-engine`; spec L249-251 |
-| D-19 | **Creators (T45–T47) are scheduled as the "Bonus" wave**, after both demo paths (product §5 L232 and the scope table say bonus/P2). `curl_cffi` TLS impersonation goes behind `CREATOR_LOOKUP_IMPERSONATION=false` and is not extended. Discovery comes from research results plus manual handles. Outreach stays drafts only, with no send (OQ-12). | Product §2, §5, §7 |
+| D-19 | **Creators (T45–T47) are scheduled as the "Bonus" wave**, after both demo paths. Start from the creator used/referenced in the source campaign, extract and human-confirm their campaign role, then find target-market analogs grouped as singers/musicians, YouTubers and other locally well-known people. Require an easy-to-find public work email; rank by follower count and evidenced target-country popularity, marking unsupported signals unknown. Use public search results and public profile/business pages only; do not extend `curl_cffi` impersonation or bypass access controls. Outreach stays drafts only, with no send (OQ-12). | Product M6, §5, §7 |
 | D-20 | **The campaign schedule proposal is not built in P0.** Scheduling is a non-goal in both specs. Remove the two non-persisted wizard steps (schedule and calendar). `campaign-calendar.tsx` stays in the tree, unreferenced. | Product non-goals; tech spec §12 last paragraph; `docs/plans/sebi/campaign-schedule-proposal.md` |
 | D-21 | **Meilisearch is optional and off the critical path.** Set a master key and bind it to localhost. The app must keep working when it is down. | Tech spec L24-36; T55 |
 | D-22 | **Brand JSON keys stay in English as in the code** (`hex`, `role`, `name`, `asset_id`). They get typed schemas with a `schema_version`. | Sebi journal `font-asset-link-proposal` |
@@ -1900,7 +1900,7 @@ JOURNAL: journal/razvan/<date>-w7-1-t48-acceptance.md
 
 ````text
 CONTRIBUTOR_NAME: razvan
-TASK: B-1 in docs/plans/remaining-work-agent-plan.md: T45, the "creators" discovery step for a run. Discover public creators from research and the strategy, plus manual handles. Collect evidence, public business contacts only, and a paid-UGC suitability signal. Require at least 3 evidenced candidates.
+TASK: B-1 in docs/plans/remaining-work-agent-plan.md: T45, the source-creator analog discovery step for a run. Extract the source creator's campaign role from supplied campaign materials and cited public evidence, then let the user confirm or correct it. Discover target-market analogs in separate singer/musician, YouTuber and other locally well-known-person categories. Include only candidates with an easy-to-find public work email on a profile or linked public business page. Collect evidence for role fit, follower count, target-country popularity, and paid-UGC suitability; leave unsupported signals unknown.
 
 STARTUP
 1. Follow AGENTS.md. Your task file is docs/spec/razvan/razvan-tasks.md.
@@ -1909,14 +1909,15 @@ STARTUP
 4. Read journal razvan/2026-12-12-creator-model.md and the W0-4 journal.
 
 BUILD
-1. Run bounded searches through W2-3 for the market, recommended segment, topic and platform. Candidates come only from the URLs and handles in the results, plus handles a user enters manually.
-2. Look up profiles through the existing creators service, with impersonation off by default. When a profile is blocked, record "unavailable" with the reason.
-3. Store a creator_candidates artifact for the run. Each candidate has: handle, platform, profile URL, public business contact if it is shown publicly on the profile (never scraped from private sources), evidence (source record ids), topic and style notes, and a paid-UGC suitability signal with its basis or "unknown". Link the existing Creator rows (the organization library).
-4. Require at least 3 evidenced candidates; otherwise produce an explicit insufficient-evidence result.
-5. Add a "creators" stage, run after strategy approval and outside the critical path, or a POST /runs/{id}/creators action. Choose one and record it.
+1. Extract the source creator's campaign role and evidence from the source brief/media analysis and relevant public research. Store it as a proposed role and require user confirmation or correction before target-market discovery.
+2. Run bounded searches through W2-3 for that role in the target country, producing separate candidate lists for singers/musicians, YouTubers and other locally well-known people. Candidate handles and URLs must come from public search results or be entered manually.
+3. Keep only candidates whose public profile or linked public business page clearly exposes a work email. Do not search private databases, use login-gated sources or bypass platform access controls. Use the existing profile lookup only where the public page is accessible; when blocked, record "unavailable" with the reason.
+4. Store a creator_candidates artifact for the run. Each candidate has: category, handle, platform, profile URL, public work email and where it was found, follower count, evidence of target-country popularity, source-role fit notes, evidence source record ids, and paid-UGC suitability with its basis or "unknown". Link existing Creator rows where applicable.
+5. Require at least 3 evidenced, contactable candidates overall or return an explicit insufficient-evidence result; do not fill category gaps with invented candidates.
+6. Add a "creators" stage, run after strategy approval and outside the critical path, or a POST /runs/{id}/creators action. Choose one and record it.
 
 ACCEPTANCE
-At least 3 candidates, each with evidence links, or an explicit insufficient-evidence result. No private contact data. lint.sh is green.
+At least 3 candidates with public work emails and evidence links, or an explicit insufficient-evidence result. Categories remain separate; target-country popularity is evidence-backed or unknown. No private contact data or access bypass. lint.sh is green.
 
 JOURNAL: journal/razvan/<date>-b-1-t45-creator-discovery.md
 ````
@@ -1926,7 +1927,7 @@ JOURNAL: journal/razvan/<date>-b-1-t45-creator-discovery.md
 
 ````text
 CONTRIBUTOR_NAME: razvan
-TASK: B-2 in docs/plans/remaining-work-agent-plan.md: T46. A fixed component rubric for creator fit: topic, style, audience evidence and brand safety, each scored 0-2 with a reason and evidence. Missing demographics stay unknown.
+TASK: B-2 in docs/plans/remaining-work-agent-plan.md: T46. A fixed, evidence-backed rubric for source-role fit, content style, follower count, target-country popularity and brand safety. Keep the three discovery categories separate. Public work email is a B-1 eligibility filter, not a fit score. Missing signals stay unknown.
 
 STARTUP
 1. Follow AGENTS.md. Your task file is docs/spec/razvan/razvan-tasks.md.
@@ -1935,12 +1936,12 @@ STARTUP
 4. Read the B-1 journal.
 
 BUILD
-1. Store a creator_scores artifact holding, per candidate, components (topic, style, audience_evidence, brand_safety) scored 0, 1 or 2. Each component has a reason and evidence ids; an unknown component is null with unknown_reason, never a default score.
-2. The total is a deterministic function of the components and is shown with every reason visible.
-3. Alex supplies model-assisted semantic judgments for topic and style through ai/messages; you own validation and scoring.
+1. Store a creator_scores artifact holding, per candidate, components (source_role_fit, content_style, follower_count, target_country_popularity, brand_safety) scored 0, 1 or 2. Each component has a reason and evidence ids; an unknown component is null with unknown_reason, never a default score. Popularity evidence must support relevance in the target country; total followers alone do not establish local popularity.
+2. Keep singer/musician, YouTuber and other locally well-known-person results in separate groups. Rank within each group using the deterministic component total and show every reason.
+3. Alex supplies model-assisted semantic judgments for role fit and content style through ai/messages; you own validation and scoring.
 
 ACCEPTANCE
-Scores are reproducible for the same inputs. Missing audience data shows "unknown". lint.sh is green.
+Scores are reproducible for the same inputs. Unsupported target-country popularity and demographics show "unknown". lint.sh is green.
 
 JOURNAL: journal/razvan/<date>-b-2-t46-creator-scoring.md
 ````

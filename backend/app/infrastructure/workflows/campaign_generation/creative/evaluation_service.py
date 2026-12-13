@@ -580,6 +580,10 @@ def evaluation_payload(
         "rubric_scores": {f.dimension: f.score for f in outcome.evaluation.rubric},
         "rubric_total_known": sum(known),
         "rubric_max_known": 2 * len(known),
+        "quality_score_percent": (
+            round(sum(known) / (2 * len(known)) * 100, 1) if known else None
+        ),
+        "quality_score_coverage": f"{len(known)}/{len(scores)}",
         "unknown_dimensions": [
             f.dimension for f in outcome.evaluation.rubric if f.score is None
         ],

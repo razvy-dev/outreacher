@@ -21,7 +21,6 @@ from app.modules.campaign_workflow.export_service import ExportInputs, manifest_
 
 NODE_ID = "N26"
 SERVICE_VERSION = "n26-export-1"
-FINAL_APPROVAL_REQUIRED = "FINAL_APPROVAL_REQUIRED"
 
 
 class PackageExportPersistence(Protocol):
@@ -84,8 +83,8 @@ def build_package_and_export_node(
             manifest = export_service.build_manifest(inputs)
         except AppError as error:
             code = (
-                FINAL_APPROVAL_REQUIRED
-                if error.code == "final_approval_required"
+                "FINAL_OUTPUT_MISSING"
+                if error.code == "final_output_missing"
                 else "EXPORT_FAILED"
             )
             persistence.fail_attempt(attempt, code=code, message=error.message)

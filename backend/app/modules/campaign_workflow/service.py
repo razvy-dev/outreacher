@@ -41,7 +41,9 @@ GATE_NODES: dict[str, tuple[str, ...]] = {
     "strategy": ("N12",),
     "final_output": ("N24", "N21"),
 }
-GATES: tuple[WorkflowGate, ...] = ("strategy", "final_output")
+# New prototype runs advance automatically. Historical approval records remain
+# readable, but no gate is exposed as pending in the workflow UI.
+GATES: tuple[WorkflowGate, ...] = ()
 
 
 class WorkflowGateStore(WorkflowPersistence):

@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
+from app.core.config import settings
+from app.infrastructure.generate_video.runway_aleph import RunwayAlephEditor
+from app.infrastructure.generate_video.text_plate import OpenAITextPlateMaker
 from app.infrastructure.workflows.campaign_generation.artifacts import EditDecisionList
 from app.infrastructure.workflows.campaign_generation.media_render.box_snap import (
     keep_regions_from_n15,
@@ -124,7 +128,12 @@ async def render_edl(
         else None
     )
     decisions = decide_scene_audio(edl, voiceover_available=vo_path is not None)
-    compiler = FfmpegEdlCompiler(options)
+    compiler = FfmpegEdlCompiler(
+        options,
+        text_editor=text_editor_from_settings(),
+        text_plates=text_plates_from_settings(),
+        text_edit_max_seconds=settings.RUNWAY_MAX_SECONDS_PER_RENDER,
+    )
     # OCR boxes/windows are imprecise: snap replacements onto the real text in
     # the footage before compiling (deterministic; never onto kept text).
     n15 = state.get("node_outputs", {}).get("N15")
@@ -150,6 +159,14 @@ async def render_edl(
         voiceover_path=vo_path,
         replacement_expand=replacement_expand,
     )
+    warnings = [
+        *warnings,
+        *(
+            f"Text edit: {w}"
+            for w in render.text_edit_warnings
+            if not _is_budget_estimate(w)
+        ),
+    ]
     try:
         data = await read_file_bytes(render.output_path)
         meta = render.metadata
@@ -195,6 +212,88 @@ async def render_edl(
     return outcome, warnings
 
 
+def text_editor_from_settings() -> RunwayAlephEditor | None:
+    """Aleph editor when enabled and keyed; None keeps the cover-box path."""
+    if not settings.RUNWAY_TEXT_EDIT_ENABLED or settings.RUNWAY_API_KEY is None:
+        return None
+    return RunwayAlephEditor(
+        api_key=settings.RUNWAY_API_KEY.get_secret_value(),
+        base_url=settings.RUNWAY_API_BASE,
+        api_version=settings.RUNWAY_API_VERSION,
+        model=settings.RUNWAY_ALEPH_MODEL,
+        timeout_s=float(settings.RUNWAY_TASK_TIMEOUT_S),
+    )
+
+
+def text_plates_from_settings() -> OpenAITextPlateMaker | None:
+    """Image model that re-letters captions in the source typeface."""
+    if not settings.RUNWAY_TEXT_EDIT_ENABLED or settings.OPENAI_API_KEY is None:
+        return None
+    return OpenAITextPlateMaker(
+        api_key=settings.OPENAI_API_KEY.get_secret_value(),
+        model=settings.TEXT_PLATE_MODEL,
+    )
+
+
+ALEPH_METHOD = "aleph_erase_plate"
+_WARNING_CODE_RE = re.compile(r"\(([a-z][a-z0-9_]*)[:)]")
+
+
+BUDGET_PREFIX = "aleph_budget_preflight:"
+
+
+def _is_budget_estimate(warning: str) -> bool:
+    """The informational preflight estimate line (not a warning)."""
+    return (
+        warning.startswith(BUDGET_PREFIX)
+        and "skipped for the whole render" not in warning
+        and "estimate failed" not in warning
+    )
+
+
+def _warning_code(warning: str) -> str:
+    """Stable reason code for one engine warning (derived from its text)."""
+    if warning.startswith(BUDGET_PREFIX):
+        if "skipped for the whole render" in warning:
+            return "aleph_budget_preflight"
+        if "estimate failed" in warning:
+            return "aleph_budget_estimate_failed"
+    match = _WARNING_CODE_RE.search(warning)
+    if match:
+        return match.group(1)
+    lowered = warning.lower()
+    if "no measurable video" in lowered:
+        return "no_measurable_video"
+    if "window must be" in lowered:
+        return "window_out_of_range"
+    if "stricter prompt" in lowered:
+        return "erase_retry"
+    return "other"
+
+
+def text_edit_summary(render: CompiledRender) -> dict[str, Any]:
+    """Per-render count of how each localized text was produced.
+
+    Records written by the Aleph engine carry method "aleph_erase_plate"; the
+    compiler's own cover-box layouts carry no method, so they count as cover_box.
+    """
+    methods = [r.get("method") for r in render.text_replacements]
+    aleph = sum(1 for m in methods if m == ALEPH_METHOD)
+    warnings = [w for w in render.text_edit_warnings if not _is_budget_estimate(w)]
+    estimate = next(
+        (w for w in render.text_edit_warnings if _is_budget_estimate(w)), None
+    )
+    codes = sorted({_warning_code(w) for w in warnings})
+    return {
+        "replacements_total": len(methods),
+        "aleph_erase_plate": aleph,
+        "cover_box": len(methods) - aleph,
+        "skipped_reason_codes": codes,
+        "warning_count": len(warnings),
+        "budget_estimate": estimate,
+    }
+
+
 def render_payload(outcome: RenderOutcome, *, status: str) -> dict[str, Any]:
     """Payload fields shared by N21 and a recompiling N24."""
     render = outcome.render
@@ -215,6 +314,9 @@ def render_payload(outcome: RenderOutcome, *, status: str) -> dict[str, Any]:
             "audio_copied": render.audio_copied,
             "reencoded_without_changes": render.reencoded_without_changes,
             "text_replacements": render.text_replacements,
+            "text_edit_warnings": render.text_edit_warnings,
+            "text_edit_summary": text_edit_summary(render),
+            "text_edit_billed_seconds": render.text_edit_billed_seconds,
             "box_snaps": outcome.box_snaps,
         },
         "caption_style": plan.style.model_dump(mode="json"),

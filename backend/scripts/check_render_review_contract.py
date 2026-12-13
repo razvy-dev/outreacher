@@ -11,7 +11,7 @@ asserts docs/plans/sebi/minimal-change-localization-plan.md contract C4:
 - every rich review issue maps to a ``SemanticReviewIssue``-valid dict, never
   ``critical``, with ``replacement_defect`` -> ``source_text_visible`` which is
   in N24's ``REPLACEMENT_FIX_CODES``;
-- prompt ``campaign_generation.review_render_semantically`` v1.2 loads (faithful replacements).
+- prompt ``campaign_generation.review_render_semantically`` v1.3 loads (faithful replacements).
 
 Usage (from ``backend/``)::
 
@@ -235,7 +235,7 @@ def roundtrip(label: str, context: dict[str, Any]) -> dict[str, Any]:
 def dry_run() -> None:
     print("Prompt")
     prompt = FileCampaignGenerationPromptService().load(PROMPT_ID, PROMPT_VERSION)
-    check("prompt version is 1.2", prompt.version == "1.2", prompt.version)
+    check("prompt version is 1.3", prompt.version == "1.3", prompt.version)
     check(
         "prompt treats faithful replacements as kept wording",
         "Faithful replacements" in prompt.content

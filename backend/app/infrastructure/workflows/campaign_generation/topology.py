@@ -15,26 +15,27 @@ Parallel groups (LangGraph supersteps, explicit joins):
   which routes to N12 or END when any branch failed (a missing branch never
   counts as success).
 
-Everything else is sequential: N12 -> N13 gate -> N14 -> N15 (consumes N14
-captions) -> N16 -> N17 -> N18 once -> (N16 -> N17) -> render -> N25 gate ->
-N26 -> END. The render segment has three shapes, chosen from ``node_outputs``
-by ``render_gates`` (minimal-change localization, default is KEEP):
+Everything else is sequential: N12 -> N14 -> N15 (consumes N14 captions) ->
+N16 -> N17 -> N18 once -> (N16 -> N17) -> render -> N26 -> END. N13/N25
+remain available only to resume runs paused by older graph versions. The render
+segment has three shapes, chosen from ``node_outputs`` by ``render_gates``
+(minimal-change localization, default is KEEP):
 
 - full (a voiceover is needed: direct-address speech, no singing, script and
   audio plan agree): N19 -> N20 -> N21 -> N22 -> N23 -> N24 -> at most one
-  rerender re-check (N22 -> N23) -> N25.
+  rerender re-check (N22 -> N23) -> N26.
 - no voice (text replacement only, or nothing to say): N19 is routed around,
-  N17/N18 go straight to N20 -> N21 -> N22 -> N23 -> N24 -> N25.
+  N17/N18 go straight to N20 -> N21 -> N22 -> N23 -> N24 -> N26.
 - no change (``edit_rules.no_change`` and no voice): passthrough re-mux,
-  N20 -> N21 -> N22 -> N25. N23/N24 are skipped (nothing to review or fix), so
+  N20 -> N21 -> N22 -> N26. N23/N24 are skipped (nothing to review or fix), so
   the "second failed technical check ends the run" rule cannot apply.
 
 ``render_gates.voice_mode`` is the single seam for a future dubbing node.
 
 Text-only runs (no source Short) skip N02-N04 and N15/N16/N19-N26:
-N14 -> N17 -> N18 once -> N17 -> END. The final-output gate and export need a
-rendered video artifact, so a text-only run finishes after the copy QA (its
-strategy was already human-approved at N13).
+N14 -> N17 -> N18 once -> N17 -> END. Export needs a rendered video artifact,
+so a text-only run finishes after copy QA (an insufficient-evidence strategy
+runs in conservative mode).
 """
 
 from __future__ import annotations
@@ -287,8 +288,8 @@ def route_after_n17(state: CampaignGenerationState) -> str:
 
 def route_after_n18(state: CampaignGenerationState) -> str:
     status = _status(state, "N18")
-    # "strategy_change_required" needs a new N12 + human approval at N13; the
-    # graph stops instead of rendering an unapproved strategy change.
+    # A strategy/offer change exceeds the single bounded revision. Stop this
+    # run and surface the proposed change; do not silently alter approved facts.
     if _error(state, "N18") or status in {"blocked", "strategy_change_required"}:
         return END
     if status == "revised":
@@ -305,13 +306,13 @@ def route_after_n22(state: CampaignGenerationState) -> str:
         return END
     if state.get("rerender_count", 0) >= 1 and _status(state, "N22") == "failed":
         return END  # the single rerender did not pass technical QA
-    return _n("N25") if is_no_change(state) else _n("N23")
+    return _n("N26") if is_no_change(state) else _n("N23")
 
 
 def route_after_n23(state: CampaignGenerationState) -> str:
     if _error(state, "N23"):
         return END
-    return _n("N25") if state.get("rerender_count", 0) >= 1 else _n("N24")
+    return _n("N26") if state.get("rerender_count", 0) >= 1 else _n("N24")
 
 
 def route_after_n24(state: CampaignGenerationState) -> str:
@@ -319,7 +320,7 @@ def route_after_n24(state: CampaignGenerationState) -> str:
         return END
     if _status(state, "N24") == "rerendered":
         return _n("N22")  # bounded: N24 never runs again after a rerender
-    return _n("N25")
+    return _n("N26")
 
 
 def compose_campaign_graph(
@@ -369,7 +370,7 @@ def compose_campaign_graph(
         JOIN_RESEARCH, route_after_join_research, [_n("N12"), END]
     )
     builder.add_conditional_edges(
-        _n("N12"), _next_or_end("N12", _n("N13")), [_n("N13"), END]
+        _n("N12"), _next_or_end("N12", _n("N14")), [_n("N14"), END]
     )
     builder.add_conditional_edges(
         _n("N13"), _route_gate("N13", _n("N14")), [_n("N14"), END]
@@ -399,13 +400,13 @@ def compose_campaign_graph(
         _n("N21"), _next_or_end("N21", _n("N22")), [_n("N22"), END]
     )
     builder.add_conditional_edges(
-        _n("N22"), route_after_n22, [_n("N23"), _n("N25"), END]
+        _n("N22"), route_after_n22, [_n("N23"), _n("N26"), END]
     )
     builder.add_conditional_edges(
-        _n("N23"), route_after_n23, [_n("N24"), _n("N25"), END]
+        _n("N23"), route_after_n23, [_n("N24"), _n("N26"), END]
     )
     builder.add_conditional_edges(
-        _n("N24"), route_after_n24, [_n("N22"), _n("N25"), END]
+        _n("N24"), route_after_n24, [_n("N22"), _n("N26"), END]
     )
     builder.add_conditional_edges(
         _n("N25"), _route_gate("N25", _n("N26")), [_n("N26"), END]

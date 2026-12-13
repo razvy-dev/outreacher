@@ -456,13 +456,13 @@ Shared task: **T35 (M9)** implements M5.5 final copy/media QA, including languag
 | [ ] | T39 P1 — M5.4 | T36 | D/H: configurable granular audience/research/creative gates; baseline profile/strategy/final P0 approvals remain |
 | [ ] | T40 P1 — M5.6 | T37 | D: archive manifest with MP4, subtitles, copy/report and checksums; complete package verified |
 
-### 9.7 M6 — Influencer discovery and outreach (P0/P1)
+### 9.7 M6 — Source creator analogs and outreach (Bonus/P2)
 
 | Done | Task / priority / product IDs | Depends | Implementation and acceptance |
 |---|---|---|---|
-| [ ] | T45 P0/P1 — M6.1 [P0], M6.3 [P1] | T17, T24 | N/D: public creator search/profiles/business contacts, URLs and paid-UGC suitability; at least three evidenced candidates; profile display/business-contact presentation is P1 |
-| [ ] | T46 P0 — M6.2 | T45 | D/A: fixed component rubric for topic/style/audience evidence/brand safety; missing demographics stay unknown and score reasons visible |
-| [ ] | T47 P0 — M6.4, M6.5 | T46 | A/H: personalized outreach drafts requesting deliverables/paid usage rights; review required and no send capability in hackathon |
+| [ ] | T45 P2 — M6.1–M6.4 | T17, T24 | N/D: extract/confirm source creator role; discover target-market analogs grouped as singers, YouTubers and other locally well-known people; require an easy-to-find public work email; evidence follower counts and local popularity, leaving unsupported signals unknown |
+| [ ] | T46 P2 — M6.2–M6.4 | T45 | D/A: compare campaign-role fit, content style, follower count, evidenced target-country popularity and brand safety; show evidence and unknowns, with no claimed exact equivalence |
+| [ ] | T47 P2 — M6.5–M6.6 | T46 | A/H: personalized outreach drafts requesting deliverables/paid usage rights; human review required; no send capability |
 
 ### 9.8 M8 — Strategic reconstruction and local market intelligence
 

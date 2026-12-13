@@ -7,7 +7,6 @@ import {
   useCampaignWorkflowRun,
   useRefreshCampaignWorkflow,
 } from "@/hooks/use-campaign-workflow";
-import { ApprovalGates } from "@/components/campaigns/workflow/approval-gates";
 import { ArtifactViewer } from "@/components/campaigns/workflow/artifact-viewer";
 import { ExportPanel } from "@/components/campaigns/workflow/export-panel";
 import { StageTimeline } from "@/components/campaigns/workflow/stage-timeline";
@@ -22,7 +21,7 @@ import {
   formatDateTime,
 } from "@/components/campaigns/workflow/workflow-utils";
 
-/** Everything about one run: gates first, then history, artifacts, export. */
+/** Review one automated run's stages, artifacts and export. */
 export function WorkflowRunDetail({
   runId,
   countryName,
@@ -109,8 +108,6 @@ export function WorkflowRunDetail({
           {run.isFetching ? "Refreshing…" : "Refresh"}
         </Button>
       </div>
-
-      <ApprovalGates run={detail} />
 
       <StageTimeline
         attempts={detail.attempts}
