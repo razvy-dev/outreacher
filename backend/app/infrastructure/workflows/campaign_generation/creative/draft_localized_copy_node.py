@@ -11,6 +11,9 @@ from app.infrastructure.workflows.campaign_generation.creative.copy_service impo
     copy_payload,
     generate_localized_copy,
 )
+from app.infrastructure.workflows.campaign_generation.creative.guardrail_inputs import (
+    copy_guardrail_context,
+)
 from app.infrastructure.workflows.campaign_generation.creative.inputs import (
     as_list,
     output,
@@ -118,6 +121,9 @@ def build_draft_localized_copy_graph_node(
                 audio_plan=audio.report(),
                 voiceover_budget=budget,
             )
+            guardrails = copy_guardrail_context(state)
+            if guardrails is not None:
+                extra["cultural_guardrails"] = guardrails
             generation = await generate_localized_copy(
                 llm,
                 copy_context=copy_context,

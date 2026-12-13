@@ -1,11 +1,17 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from sqlmodel import Field, SQLModel
 
 from app.modules.campaign.enums import CampaignStatus
 from app.modules.campaign_internationalization.models import (
     CampaignCountryGenerationStatus,
+)
+from app.modules.cultural_guardrails.schemas import (
+    CalendarFitAssessment,
+    CulturalRiskAssessment,
+    GuardrailReviewDecision,
 )
 
 
@@ -36,6 +42,7 @@ class CampaignShortGenerationPublic(SQLModel):
     rationale: str | None = None
     video_asset_id: uuid.UUID | None = None
     error_message: str | None = None
+    cultural_risk: CulturalRiskAssessment | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -53,9 +60,25 @@ class CampaignCountryGenerationPublic(SQLModel):
     rationale: str | None = None
     video_asset_id: uuid.UUID | None = None
     error_message: str | None = None
+    guardrail_status: Literal["clear", "review_required", "blocked", "unknown"] = (
+        "unknown"
+    )
+    guardrail_artifact_id: uuid.UUID | None = None
+    guardrail_artifact_hash: str | None = None
+    cultural_risk: CulturalRiskAssessment | None = None
+    calendar_fit: CalendarFitAssessment | None = None
+    guardrail_approvals: list[GuardrailReviewDecision] = Field(default_factory=list)
     shorts: list[CampaignShortGenerationPublic] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
+
+
+class GuardrailReviewRequest(SQLModel):
+    artifact_id: uuid.UUID
+    artifact_hash: str = Field(min_length=64, max_length=64)
+    gate: Literal["cultural_guardrail", "calendar_guardrail"]
+    decision: Literal["approved", "overridden", "rejected"]
+    rationale: str | None = Field(default=None, max_length=2000)
 
 
 class CampaignCountryGenerationsPublic(SQLModel):

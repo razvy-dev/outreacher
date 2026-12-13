@@ -52,6 +52,11 @@ class EvaluationDraftInput(BaseModel):
     placement_status: Literal["verified", "unverified", "unavailable"] = "unverified"
     placement_checks: list[str] = Field(default_factory=list, max_length=50)
     critical_issues: list[str] = Field(default_factory=list, max_length=100)
+    cultural_risk_status: Literal["clear", "review_required", "blocked"] = "clear"
+    calendar_fit_status: Literal[
+        "clear", "review_required", "conflict_detected", "unknown"
+    ] = "clear"
+    cultural_prohibitions: list[str] = Field(default_factory=list, max_length=100)
     strategy_artifact_id: UUID | None = None
     copy_artifact_id: UUID | None = None
     edit_plan_artifact_id: UUID | None = None
@@ -173,11 +178,31 @@ async def evaluate_draft(
         for issue in draft.critical_issues
     )
 
+    issues.extend(
+        DraftIssue(
+            code="confirmed_cultural_prohibition",
+            severity="critical",
+            message=f"Draft contains a confirmed cultural prohibition: {pattern}.",
+            suggested_fix="Remove or rephrase the flagged expression.",
+        )
+        for pattern in draft.cultural_prohibitions
+        if pattern
+        and pattern.casefold()
+        in f"{draft.headline}\n{draft.body}\n{draft.call_to_action}".casefold()
+    )
+
     status: Literal["ready_for_revision", "blocked", "review_required"]
-    if any(issue.severity == "critical" for issue in issues):
+    if (
+        any(issue.severity == "critical" for issue in issues)
+        or draft.cultural_risk_status == "blocked"
+    ):
         status = "blocked"
-    elif draft.placement_status != "verified" or any(
-        finding.score is None for finding in result.rubric
+    elif (
+        draft.placement_status != "verified"
+        or draft.cultural_risk_status == "review_required"
+        or draft.calendar_fit_status
+        in {"review_required", "conflict_detected", "unknown"}
+        or any(finding.score is None for finding in result.rubric)
     ):
         status = "review_required"
     else:

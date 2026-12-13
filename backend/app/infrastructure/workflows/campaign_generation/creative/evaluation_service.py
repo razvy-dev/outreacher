@@ -181,6 +181,11 @@ def build_evaluation_input(
     source_text: str | None = None,
     research_payload: dict[str, Any] | None = None,
     source_media: dict[str, Any] | None = None,
+    cultural_risk_status: Literal["clear", "review_required", "blocked"] = "clear",
+    calendar_fit_status: Literal[
+        "clear", "review_required", "conflict_detected", "unknown"
+    ] = "clear",
+    cultural_prohibitions: list[str] | None = None,
 ) -> EvaluationDraftInput:
     """Build the N17 input. ``source_text`` (original copy), ``research_payload``
     (N10) and ``source_media`` (``{"N02": ..., "N03": ...}``) only feed the
@@ -222,6 +227,9 @@ def build_evaluation_input(
         placement_status=status,
         placement_checks=[c[:500] for c in placement_checks][:50],
         critical_issues=[c[:2000] for c in critical_issues][:100],
+        cultural_risk_status=cultural_risk_status,
+        calendar_fit_status=calendar_fit_status,
+        cultural_prohibitions=list(cultural_prohibitions or [])[:100],
         # First-party facts from the organization's own product records,
         # frozen in the N01 snapshot (name, dates, price, ticket URL).
         landing_page_facts=[

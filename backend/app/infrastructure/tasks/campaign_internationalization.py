@@ -52,6 +52,11 @@ from app.infrastructure.tasks.campaign_outbox import (
     mark_queued,
     queue_country_generation,
 )
+from app.infrastructure.workflows.campaign_generation.artifacts import canonical_hash
+from app.infrastructure.workflows.campaign_generation.creative.guardrail_inputs import (
+    CAMPAIGN_GUARDRAIL_NODE,
+    short_guardrail_node,
+)
 from app.infrastructure.workflows.campaign_generation.graph import (
     RECURSION_LIMIT,
     build_campaign_generation_graph,
@@ -82,6 +87,7 @@ from app.infrastructure.workflows.campaign_generation.topology import (
 )
 from app.modules.assets.enums import AssetKind, AssetProcessingStatus
 from app.modules.assets.models import Asset
+from app.modules.brand.models import Brand
 from app.modules.campaign.models import (
     Campaign,
     CampaignInputVersion,
@@ -106,6 +112,17 @@ from app.modules.campaign_workflow.service import WorkflowGateStore
 from app.modules.country.iso639 import to_iso639_1
 from app.modules.country.models import Country
 from app.modules.country.service import CountryService
+from app.modules.cultural_guardrails.calendar_service import CalendarFitService
+from app.modules.cultural_guardrails.cultural_service import (
+    CulturalRiskService,
+    LlmCulturalCandidateDetector,
+)
+from app.modules.cultural_guardrails.schemas import (
+    AudienceSnapshot,
+    CulturalRiskAssessment,
+    GuardrailBundle,
+)
+from app.modules.icp.models import ICP
 from app.modules.language.models import Language
 from app.modules.organization.enums import DeletionState
 from app.modules.organization.models import Organization
@@ -294,6 +311,34 @@ def _load_generation_input(
                 saved_draft=saved_short_draft,
             )
         )
+    icp = session.exec(
+        select(ICP).where(col(ICP.organization_id) == campaign.organization_id)
+    ).first()
+    audience_snapshot = (
+        AudienceSnapshot(
+            icp_name=icp.name,
+            age_min=icp.age_min,
+            age_max=icp.age_max,
+            minors_share=icp.minors_share,
+            group_types=[str(item) for item in (icp.group_types or [])],
+            payer=str(icp.payer.value if hasattr(icp.payer, "value") else icp.payer),
+        )
+        if icp is not None
+        else None
+    )
+    brand = session.exec(
+        select(Brand).where(col(Brand.organization_id) == campaign.organization_id)
+    ).first()
+    org_prohibited_terms: list[str] = []
+    if brand is not None and isinstance(brand.voice, dict):
+        raw_terms = brand.voice.get("prohibitions") or brand.voice.get(
+            "forbidden_terms"
+        )
+        if isinstance(raw_terms, list):
+            org_prohibited_terms = [
+                str(item) for item in raw_terms if str(item).strip()
+            ]
+
     return CountryGenerationInput(
         campaign_id=campaign.id,
         organization_id=campaign.organization_id,
@@ -312,6 +357,10 @@ def _load_generation_input(
         shorts=country_shorts,
         generation_id=result.id,
         saved_draft=saved_draft,
+        campaign_start_date=campaign.start_date or source.start_date,
+        campaign_end_date=campaign.end_date or source.end_date,
+        audience=audience_snapshot,
+        org_prohibited_terms=org_prohibited_terms,
     )
 
 
@@ -643,6 +692,253 @@ def _set_short_generation_status(
         session.commit()
 
 
+# --------------------------------------------------------------------------- #
+# Cultural risk + calendar fit guardrails
+# --------------------------------------------------------------------------- #
+
+
+def _cultural_service() -> CulturalRiskService:
+    detector: LlmCulturalCandidateDetector | None = None
+    try:
+        detector = LlmCulturalCandidateDetector(
+            provider=settings.AI_PROVIDER,
+            api_key=_chat_api_key(),
+            model=settings.AI_MODEL,
+        )
+    except AppError:
+        detector = None
+    return CulturalRiskService(detector=detector)
+
+
+async def _assess_campaign_guardrails(
+    generation_input: CountryGenerationInput,
+    *,
+    draft: LocalizedCampaignDraft | None = None,
+) -> GuardrailBundle:
+    segments: list[dict[str, object]] = [
+        {"scope": "campaign_copy", "text": generation_input.original_text}
+    ]
+    if draft is not None:
+        segments.extend(
+            {"scope": "campaign_copy", "text": text}
+            for text in (draft.headline, draft.body, draft.call_to_action)
+        )
+    language_code = (
+        draft.language_code if draft else generation_input.target_language_code
+    )
+    cultural_risk = await _cultural_service().assess(
+        country_code=generation_input.target_country_code,
+        country_name=generation_input.target_country_name,
+        language_code=language_code,
+        event_format=generation_input.event_format,
+        segments=segments,
+        org_prohibited_terms=generation_input.org_prohibited_terms,
+    )
+    calendar_fit = await CalendarFitService().assess(
+        country_code=generation_input.target_country_code,
+        start_date=generation_input.campaign_start_date,
+        end_date=generation_input.campaign_end_date,
+        event_format=generation_input.event_format,
+        audience=generation_input.audience,
+        language_code=language_code,
+    )
+    overall_status = (
+        "blocked"
+        if cultural_risk.status == "blocked"
+        else "review_required"
+        if cultural_risk.status == "review_required"
+        or calendar_fit.status in {"review_required", "conflict_detected", "unknown"}
+        else "clear"
+    )
+    return GuardrailBundle(
+        country_code=generation_input.target_country_code,
+        overall_status=overall_status,  # type: ignore[arg-type]
+        cultural_risk=cultural_risk,
+        calendar_fit=calendar_fit,
+        input_hash=canonical_hash(
+            {
+                "generation_input": generation_input.model_dump(mode="json"),
+                "draft": draft.model_dump(mode="json") if draft else None,
+            }
+        ),
+        evaluated_at=datetime.now(UTC),
+    )
+
+
+async def _assess_short_cultural_risk(
+    generation_input: CountryGenerationInput,
+    source_short: CountryShortInput,
+    *,
+    draft: LocalizedShortDraft | None = None,
+) -> CulturalRiskAssessment:
+    segments: list[dict[str, object]] = []
+    if source_short.transcript:
+        segments.append(
+            {
+                "scope": "short_transcript",
+                "short_id": str(source_short.source_short_id),
+                "text": source_short.transcript,
+            }
+        )
+    if draft is not None:
+        segments.append(
+            {
+                "scope": "short_voiceover",
+                "short_id": str(source_short.source_short_id),
+                "text": f"{draft.localized_name}\n{draft.voiceover_text}",
+            }
+        )
+    return await _cultural_service().assess(
+        country_code=generation_input.target_country_code,
+        country_name=generation_input.target_country_name,
+        language_code=generation_input.target_language_code,
+        event_format=generation_input.event_format,
+        segments=segments,
+        org_prohibited_terms=generation_input.org_prohibited_terms,
+    )
+
+
+def _persist_guardrails(
+    run_id: UUID,
+    bundle: GuardrailBundle,
+    short_id: UUID | None,
+    short_risk: CulturalRiskAssessment | None,
+) -> tuple[dict[str, UUID], dict[str, dict[str, Any]]]:
+    """Save the guardrail artifacts on the run; return state seeds for them."""
+    artifact_ids: dict[str, UUID] = {}
+    payloads: dict[str, dict[str, Any]] = {}
+    with Session(engine) as session:
+        persistence = WorkflowPersistence(session)
+        run = persistence.get_run(run_id)
+        evidence = [
+            {"kind": "source", "reference_id": eid, "content_hash": None}
+            for finding in bundle.cultural_risk.findings
+            for eid in finding.evidence_ids
+        ] + [
+            {"kind": "source", "reference_id": eid, "content_hash": None}
+            for sig in bundle.calendar_fit.signals
+            for eid in sig.evidence_ids
+        ]
+        attempt = persistence.begin_attempt(
+            run=run, node_id=CAMPAIGN_GUARDRAIL_NODE, input_hash=bundle.input_hash
+        )
+        payload = bundle.model_dump(mode="json")
+        artifact = persistence.save_artifact(
+            run=run,
+            attempt=attempt,
+            payload=payload,
+            schema_version=bundle.schema_version,
+            evidence=evidence,
+            warnings=bundle.cultural_risk.warnings + bundle.calendar_fit.warnings,
+            prompt_id=bundle.cultural_risk.prompt_id,
+            prompt_hash=bundle.cultural_risk.prompt_hash,
+        )
+        artifact_ids[CAMPAIGN_GUARDRAIL_NODE] = artifact.id
+        payloads[CAMPAIGN_GUARDRAIL_NODE] = payload
+        if short_id is not None and short_risk is not None:
+            node_id = short_guardrail_node(short_id)
+            short_payload = short_risk.model_dump(mode="json")
+            s_attempt = persistence.begin_attempt(
+                run=run, node_id=node_id, input_hash=canonical_hash(short_payload)
+            )
+            s_artifact = persistence.save_artifact(
+                run=run,
+                attempt=s_attempt,
+                payload=short_payload,
+                schema_version=short_risk.schema_version,
+                warnings=short_risk.warnings,
+                prompt_id=short_risk.prompt_id,
+                prompt_hash=short_risk.prompt_hash,
+            )
+            artifact_ids[node_id] = s_artifact.id
+            payloads[node_id] = short_payload
+    return artifact_ids, payloads
+
+
+async def _pre_run_guardrails(
+    run_id: UUID, run_input: CountryGenerationInput, short: CountryShortInput | None
+) -> tuple[dict[str, UUID], dict[str, dict[str, Any]]]:
+    """Assess the source copy, calendar and focus Short before the run.
+
+    The results reach N14 (prohibitions to avoid) and N17/N18 (status
+    escalation) through ``node_outputs``; a block surfaces as an N17 blocked
+    evaluation, so the run's normal gates and error codes apply.
+    """
+    bundle = await _assess_campaign_guardrails(run_input)
+    short_risk = (
+        await _assess_short_cultural_risk(run_input, short)
+        if short is not None
+        else None
+    )
+    return _persist_guardrails(
+        run_id,
+        bundle,
+        short.source_short_id if short is not None else None,
+        short_risk,
+    )
+
+
+async def _post_run_guardrails(run_id: UUID) -> bool:
+    """Re-assess the localized copy once it exists; True when it is blocked.
+
+    Runs once per copy artifact (skipped when the newest guardrail artifact is
+    newer than the newest N14/N18 copy), so resumes do not repeat it.
+    """
+    with Session(engine) as session:
+        store = WorkflowPersistence(session)
+        run = store.get_run(run_id)
+        latest = store.latest_artifacts_by_node(run.id)
+        copy_rows = [latest[node] for node in ("N18", "N14") if node in latest]
+        if not copy_rows:
+            return False
+        newest_copy = max(row.created_at for row in copy_rows)
+        guard = latest.get(CAMPAIGN_GUARDRAIL_NODE)
+        if guard is not None and guard.created_at >= newest_copy:
+            return (guard.payload or {}).get("overall_status") == "blocked" or any(
+                (row.payload or {}).get("status") == "blocked"
+                for node, row in latest.items()
+                if node.startswith("localize_short_guardrails:")
+                and row.created_at >= newest_copy
+            )
+        outputs = {node: dict(row.payload or {}) for node, row in latest.items()}
+        snapshot = CountryGenerationInput.model_validate(run.snapshot)
+    copy = _latest_copy_payload(outputs)
+    campaign_draft = _validated(
+        LocalizedCampaignDraft, copy.get("legacy_campaign_draft")
+    )
+    short_draft = _validated(LocalizedShortDraft, copy.get("legacy_short_draft"))
+    if campaign_draft is None and short_draft is None:
+        return False
+    bundle = await _assess_campaign_guardrails(snapshot, draft=campaign_draft)
+    short = snapshot.shorts[0] if snapshot.shorts else None
+    short_risk = (
+        await _assess_short_cultural_risk(snapshot, short, draft=short_draft)
+        if short is not None
+        else None
+    )
+    _persist_guardrails(
+        run_id,
+        bundle,
+        short.source_short_id if short is not None else None,
+        short_risk,
+    )
+    return bundle.overall_status == "blocked" or (
+        short_risk is not None and short_risk.status == "blocked"
+    )
+
+
+def _block_short_for_cultural_risk(run_id: UUID) -> None:
+    with Session(engine) as session:
+        run = WorkflowPersistence(session).get_run(run_id)
+        snapshot = CountryGenerationInput.model_validate(run.snapshot)
+    if snapshot.shorts:
+        _set_short_generation_status(
+            snapshot.shorts[0].generation_id,
+            CampaignCountryGenerationStatus.FAILED,
+            "cultural_risk_blocked",
+        )
+
+
 def _campaign_is_live(session: Session, campaign_id: UUID) -> bool:
     campaign = session.get(Campaign, campaign_id)
     if campaign is None or campaign.source_campaign_id is None:
@@ -677,19 +973,25 @@ async def _run_short(
             _set_short_generation_status(
                 short.generation_id, CampaignCountryGenerationStatus.RUNNING
             )
+        guard_ids, guard_outputs = await _pre_run_guardrails(run_id, run_input, short)
         outcome = await _execute_run(
             run_id,
             {
                 "generation_input": run_input,
                 "workflow_run_id": run_id,
+                "workflow_artifact_ids": guard_ids,
+                "node_outputs": guard_outputs,
                 "stage_errors": {},
                 "revision_count": 0,
                 "rerender_count": 0,
             },
             ai,
         )
+    blocked = outcome.status != "skipped" and await _post_run_guardrails(run_id)
     if outcome.status != "skipped":
         _apply_run_results(run_id)
+    if blocked:
+        _block_short_for_cultural_risk(run_id)
     return outcome
 
 
@@ -781,7 +1083,10 @@ async def resume_workflow_run(run_id: UUID) -> RunOutcome:
         generation_id = run.generation_id
     outcome = await _execute_run(run_id, state, _ai_client())
     if outcome.status != "skipped":
+        blocked = await _post_run_guardrails(run_id)
         _apply_run_results(run_id)
+        if blocked:
+            _block_short_for_cultural_risk(run_id)
         _refresh_country_status(generation_id)
     return outcome
 

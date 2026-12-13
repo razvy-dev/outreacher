@@ -41,6 +41,10 @@ from app.infrastructure.workflows.campaign_generation.creative.evaluation_servic
     run_evaluation,
     video_context,
 )
+from app.infrastructure.workflows.campaign_generation.creative.guardrail_inputs import (
+    copy_guardrail_context,
+    evaluation_guardrail_fields,
+)
 from app.infrastructure.workflows.campaign_generation.creative.inputs import (
     artifact_id,
     output,
@@ -204,6 +208,9 @@ def build_revise_draft_once_graph_node(
                 },
                 voiceover_budget=budget,
             )
+            guardrails = copy_guardrail_context(state)
+            if guardrails is not None:
+                extra["cultural_guardrails"] = guardrails
             copy_generation = await generate_localized_copy(
                 revise_llm,
                 copy_context=build_copy_context(
@@ -337,6 +344,7 @@ def build_revise_draft_once_graph_node(
                     ),
                     copy_artifact_id=copy_artifact.id,
                     edit_artifact_id=edit_artifact_id or edit_id,
+                    **evaluation_guardrail_fields(state),
                 ),
                 video=video_context(edit_for_eval, {}),
                 prior_issue_codes=[

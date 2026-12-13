@@ -429,13 +429,24 @@ class WorkflowPersistence:
         organization = self.session.get(Organization, run.organization_id)
         if organization is None or organization.user_id != user_id:
             raise AppError(404, "workflow_run_not_found", "Workflow run not found.")
-        if decision not in {"approved", "rejected"}:
+        if decision not in {"approved", "overridden", "rejected"}:
             raise AppError(
                 422, "invalid_approval_decision", "Approval decision is invalid."
             )
-        if gate not in {"strategy", "final_output"}:
+        if gate not in {
+            "strategy",
+            "final_output",
+            "cultural_guardrail",
+            "calendar_guardrail",
+        }:
             raise AppError(422, "invalid_approval_gate", "Approval gate is invalid.")
-        expected_nodes = {"N12"} if gate == "strategy" else {"N21", "N24"}
+        expected_nodes = (
+            {"N12"}
+            if gate == "strategy"
+            else {"N21", "N24"}
+            if gate == "final_output"
+            else {"localize_campaign_guardrails"}
+        )
         if artifact.node_id not in expected_nodes:
             raise AppError(
                 409,

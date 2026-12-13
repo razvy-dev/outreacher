@@ -65,8 +65,7 @@ async def execute_and_persist_validation[ResultT: BaseModel](
             generation_input.organization_id != run.organization_id
             or generation_input.campaign_id != run.campaign_id
             or generation_input.generation_id != run.generation_id
-            or generation_input.target_country_code.upper()
-            != run.country_code.upper()
+            or generation_input.target_country_code.upper() != run.country_code.upper()
         ):
             raise AppError(
                 409,

@@ -12,6 +12,9 @@ from app.infrastructure.workflows.campaign_generation.creative.evaluation_servic
     run_evaluation,
     video_context,
 )
+from app.infrastructure.workflows.campaign_generation.creative.guardrail_inputs import (
+    evaluation_guardrail_fields,
+)
 from app.infrastructure.workflows.campaign_generation.creative.inputs import (
     latest_copy_payload,
     latest_edit_payload,
@@ -107,6 +110,7 @@ def build_evaluate_draft_graph_node(
                 source_text=generation_input.original_text,
                 research_payload=output(state, "N10"),
                 source_media={"N02": output(state, "N02"), "N03": output(state, "N03")},
+                **evaluation_guardrail_fields(state),
             )
             outcome = await run_evaluation(
                 llm, draft_input=draft_input, video=video_context(edit, preflight)
