@@ -47,6 +47,31 @@ LAYOUT_FIX_CODES = frozenset(
         "caption_timing_overlap",
     }
 )
+# N23 codes meaning burned-in source text shows through / collides with an
+# in-place replacement. The fix only grows that replacement's opaque box; the
+# localized copy itself is never changed or invented here.
+# Contract C4: N23 reports a defective in-place cover as these codes.
+REPLACEMENT_FIX_CODES = frozenset({"source_text_visible", "source_language_leakage"})
+_N23_CATEGORY_CODES = {"replacement_defect": "source_text_visible"}
+_N23_SEVERITY = {
+    "critical": "warning",  # N23 is advisory: never critical for N24 (C4)
+    "major": "warning",
+    "warning": "warning",
+    "minor": "info",
+    "info": "info",
+}
+_ISSUE_KEYS = (
+    "code",
+    "severity",
+    "description",
+    "confidence",
+    "frame_timestamp_ms",
+    "scene_index",
+    "evidence",
+    "recommended_action",
+)
+REPLACEMENT_EXPAND_FACTOR = 1.15
+REPLACEMENT_MATCH_SLACK_MS = 250
 FIXABLE_CODES = SAFE_FIX_CODES | LAYOUT_FIX_CODES
 # N22 reports free-text critical issues; only these map to deterministic fixes.
 _N22_FIXABLE_PREFIXES = {
@@ -62,6 +87,66 @@ def _finding(code: str, severity: str, message: str, source: str) -> dict[str, A
         "message": message[:1000],
         "source": source,
     }
+
+
+def _replacements_at(
+    state: CampaignGenerationState, timestamp_ms: int | None
+) -> list[tuple[int, int]]:
+    """(scene, replacement) keys of rendered replacements visible near a time."""
+    n21 = state.get("node_outputs", {}).get("N21") or {}
+    keys: list[tuple[int, int]] = []
+    for item in (n21.get("render") or {}).get("text_replacements") or []:
+        start, end = int(item.get("start_ms", 0)), int(item.get("end_ms", 0))
+        if timestamp_ms is None or (
+            start - REPLACEMENT_MATCH_SLACK_MS
+            <= timestamp_ms
+            < end + REPLACEMENT_MATCH_SLACK_MS
+        ):
+            keys.append((int(item["scene_index"]), int(item["replacement_index"])))
+    return keys
+
+
+def normalize_n23_issue(raw: object) -> SemanticReviewIssue | None:
+    """Coerce an N23 issue (C4 shape or the richer review shape) for N24."""
+    if not isinstance(raw, dict):
+        return None
+    try:
+        issue = SemanticReviewIssue.model_validate(raw)
+    except ValidationError:
+        pass
+    else:
+        # N23 is advisory (C4): never critical for N24.
+        if issue.severity == "critical":
+            issue = issue.model_copy(update={"severity": "warning"})
+        return issue
+    code = raw.get("code") or raw.get("category")
+    code = _N23_CATEGORY_CODES.get(str(code), code)
+    description = raw.get("description") or raw.get("message") or raw.get("title")
+    confidence = raw.get("confidence")
+    if isinstance(confidence, int | float) and not isinstance(confidence, bool):
+        confidence = (
+            "high" if confidence >= 0.8 else "medium" if confidence >= 0.5 else "low"
+        )
+    timestamp = raw.get("frame_timestamp_ms", raw.get("time_ms"))
+    candidate = {
+        key: raw.get(key) for key in _ISSUE_KEYS if raw.get(key) is not None
+    } | {
+        "code": str(code or "")[:64],
+        "severity": _N23_SEVERITY.get(str(raw.get("severity")), "warning"),
+        "description": str(description or "")[:3000],
+        "confidence": confidence
+        if confidence in {"high", "medium", "low", "unknown"}
+        else "unknown",
+        "frame_timestamp_ms": int(timestamp)
+        if isinstance(timestamp, int | float) and timestamp >= 0
+        else None,
+    }
+    if not isinstance(candidate.get("scene_index"), int):
+        candidate.pop("scene_index", None)
+    try:
+        return SemanticReviewIssue.model_validate(candidate)
+    except ValidationError:
+        return None
 
 
 def collect_findings(
@@ -101,12 +186,18 @@ def collect_findings(
             "Semantic review (N23) is unavailable; treated as no located issues."
         )
     for raw in n23.get("issues") or []:
-        try:
-            issue = SemanticReviewIssue.model_validate(raw)
-        except ValidationError:
+        issue = normalize_n23_issue(raw)
+        if issue is None:
             warnings.append("An N23 issue did not match the review schema; ignored.")
             continue
         finding = _finding(issue.code, issue.severity, issue.description, "N23")
+        if issue.code in REPLACEMENT_FIX_CODES:
+            keys = _replacements_at(state, issue.frame_timestamp_ms)
+            if keys:
+                fixable.append(
+                    {**finding, "code": "replacement_box_expand", "targets": keys}
+                )
+                continue
         if issue.code in FIXABLE_CODES:
             fixable.append(finding)
         elif issue.severity == "critical":
@@ -198,8 +289,19 @@ def build_resolve_render_issues_graph_node(deps: CampaignGraphDeps) -> GraphNode
                 if layout_fix
                 else previous_style
             )
+            replacement_expand = {
+                tuple(key): REPLACEMENT_EXPAND_FACTOR
+                for f in fixable
+                if f["code"] == "replacement_box_expand"
+                for key in f.get("targets", [])
+            }
             outcome, render_warnings = await render_edl(
-                deps=deps, state=state, edl=edl, node_id=NODE_ID, style=style
+                deps=deps,
+                state=state,
+                edl=edl,
+                node_id=NODE_ID,
+                style=style,
+                replacement_expand=replacement_expand or None,
             )
             warnings += render_warnings
             still_overflowing = any(cue.overflow for cue in outcome.caption_plan.cues)
@@ -225,6 +327,11 @@ def build_resolve_render_issues_graph_node(deps: CampaignGraphDeps) -> GraphNode
                         rationale=(
                             "Recompiled with smaller captions inside a tighter safe zone."
                             if f["code"] in LAYOUT_FIX_CODES
+                            else (
+                                "Recompiled with the affected text-replacement cover "
+                                f"box grown {REPLACEMENT_EXPAND_FACTOR}x; copy unchanged."
+                            )
+                            if f["code"] == "replacement_box_expand"
                             else f"Recompiled with exact audio pad/trim; drift {drift} ms."
                         ),
                     ).model_dump(mode="json")

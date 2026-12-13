@@ -18,6 +18,7 @@ from app.infrastructure.workflows.campaign_generation.artifacts import (
     EditDecisionList,
     EditScene,
     NormalizedBox,
+    TextReplacement,
 )
 from app.infrastructure.workflows.campaign_generation.creative.edit_rules import (
     END_CARD_MS,
@@ -486,9 +487,15 @@ def to_edit_decision_list(
     end_card_index: int | None,
     placement: PlacementContext,
     cta: str,
+    text_replacements: list[list[TextReplacement]] | None = None,
 ) -> EditDecisionList:
     scenes: list[EditScene] = []
     for index, item in enumerate(plan.scenes):
+        replacements = (
+            text_replacements[index]
+            if text_replacements and index < len(text_replacements)
+            else []
+        )
         box = (
             NormalizedBox(
                 x=item.overlay.x,
@@ -513,6 +520,7 @@ def to_edit_decision_list(
                 audio_action=item.audio_action,
                 evidence_ids=item.evidence_ids,
                 rationale=item.rationale,
+                text_replacements=replacements,
             )
         )
     edl = EditDecisionList(
@@ -559,6 +567,13 @@ def self_check(
                 issues.append(f"scene {index}: text operation lacks text or box")
             elif not box_inside(scene.overlay_box, placement.safe_zone):
                 issues.append(f"scene {index}: text box is outside the safe zone")
+        duration = scene.source_out_ms - scene.source_in_ms
+        for r in scene.text_replacements:
+            if r.end_ms > duration:
+                issues.append(
+                    f"scene {index}: text replacement {r.evidence_ids} ends after "
+                    "the scene"
+                )
     cursor = 0
     for index, scene in enumerate(sorted(edl.scenes, key=lambda s: s.output_start_ms)):
         if scene.output_start_ms != cursor:
@@ -566,20 +581,19 @@ def self_check(
         cursor = max(
             cursor, scene.output_start_ms + scene.source_out_ms - scene.source_in_ms
         )
-    if placement.min_duration_ms and cursor < placement.min_duration_ms:
-        issues.append("output is shorter than the verified minimum duration")
-    if placement.max_duration_ms and cursor > placement.max_duration_ms:
-        issues.append("output is longer than the verified maximum duration")
-    if (
-        not any(s.operation == "end_card" for s in edl.scenes)
-        and operations.get("reorder", 0) == 0
-    ):
-        issues.append("no non-translation change (end card or reorder) present")
+    # Minimal-change localization (2026-12-13): the source length is kept, so
+    # verified min/max durations are reported as N15 warnings, never failures
+    # here; no change beyond translation is required.
 
     expected: list[str] = []
     if any(s.operation in {"overlay", "caption"} for s in edl.scenes):
         expected.append(
             "N16 blocks text overlays until a deterministic font/text-measurement service exists."
+        )
+    if any(s.text_replacements for s in edl.scenes):
+        expected.append(
+            "N16/N20 must accept text_replacements (opaque cover + text fitted to "
+            "the OCR box by the renderer)."
         )
     if placement.status != "verified":
         expected.append(

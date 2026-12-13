@@ -9,7 +9,7 @@ validated.
 from __future__ import annotations
 
 import json
-from typing import Annotated, Any, TypeVar
+from typing import Annotated, Any, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -115,11 +115,20 @@ def load_prompt(
 # plan_video_edit 1.1: caption reading speed / display time, target output length,
 # covering burned-in source text, and flagging source text that contradicts the
 # approved strategy.
+# draft_localized_copy / revise_draft_once 1.2: voiceover_text only when
+# audio_plan.voiceover_required (direct-address speech), never lyrics.
+# plan_video_edit 1.2: minimal-change localization - the source video is kept
+# whole; the model only localizes the on-screen text items code marked CHANGE
+# (TextLocalizationResponse); no forced change beyond translation, no end card.
+# evaluate_draft / plan_video_edit 1.3: in-place replacements are faithful
+# translations with the same tone (no neutralizing source wording or names).
+# evaluate_draft 1.4: first-party source-copy / approved-offer claims are
+# approved; only what the draft says is judged.
 _PROMPT_VERSIONS: dict[str, str] = {
-    "evaluate_draft": "1.1",
-    "draft_localized_copy": "1.1",
-    "revise_draft_once": "1.1",
-    "plan_video_edit": "1.1",
+    "evaluate_draft": "1.4",
+    "draft_localized_copy": "1.2",
+    "revise_draft_once": "1.2",
+    "plan_video_edit": "1.3",
 }
 
 
@@ -136,7 +145,8 @@ class LocalizedCopyResponse(BaseModel):
     on_screen_hook: str = Field(min_length=1, max_length=120)
     caption_lines: list[CaptionLine] = Field(min_length=1, max_length=8)
     short_title: str = Field(min_length=1, max_length=255)
-    voiceover_text: str = Field(min_length=1, max_length=4000)
+    # "" when audio_plan.voiceover_required is false (prompt v1.2).
+    voiceover_text: str = Field(default="", max_length=4000)
     rationale: str = Field(min_length=1, max_length=2000)
     claim_refs: list[str] = Field(default_factory=list, max_length=100)
     disclaimer_texts: list[str] = Field(default_factory=list, max_length=30)
@@ -180,6 +190,27 @@ class EditBriefResponse(BaseModel):
     strategy_conflicting_text_ids: list[str] = Field(
         default_factory=list, max_length=40
     )
+    rationale: str = Field(min_length=1, max_length=2000)
+    warnings: list[str] = Field(default_factory=list, max_length=20)
+
+
+class LocalizedTextItem(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    evidence_id: str = Field(min_length=1, max_length=64)
+    # "change": localize in place; "keep": logo, brand/artist/place name, lyrics.
+    action: Literal["change", "keep"] = "change"
+    # message | logo | brand_name | artist_name | place_name | lyrics | other
+    kind: str | None = Field(default=None, max_length=32)
+    text: str | None = Field(default=None, max_length=500)
+
+
+class TextLocalizationResponse(BaseModel):
+    """plan_video_edit v1.2: target-language text for each on-screen item to replace."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    items: list[LocalizedTextItem] = Field(default_factory=list, max_length=60)
     rationale: str = Field(min_length=1, max_length=2000)
     warnings: list[str] = Field(default_factory=list, max_length=20)
 

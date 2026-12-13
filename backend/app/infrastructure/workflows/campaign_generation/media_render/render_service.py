@@ -8,6 +8,10 @@ from typing import Any
 from uuid import UUID
 
 from app.infrastructure.workflows.campaign_generation.artifacts import EditDecisionList
+from app.infrastructure.workflows.campaign_generation.media_render.box_snap import (
+    keep_regions_from_n15,
+    snap_replacements,
+)
 from app.infrastructure.workflows.campaign_generation.media_render.captions import (
     CaptionPlan,
     CaptionStyle,
@@ -43,6 +47,7 @@ class RenderOutcome:
     caption_plan: CaptionPlan
     audio_decisions: list[dict[str, Any]]
     source_asset_id: UUID
+    box_snaps: list[dict[str, Any]]
 
 
 def voiceover_asset_id(state: CampaignGenerationState) -> UUID | None:
@@ -86,6 +91,7 @@ async def render_edl(
     node_id: str,
     style: CaptionStyle | None = None,
     options: CompileOptions | None = None,
+    replacement_expand: dict[tuple[int, int], float] | None = None,
 ) -> tuple[RenderOutcome, list[str]]:
     generation_input = state.get("generation_input")
     if generation_input is None:
@@ -119,6 +125,22 @@ async def render_edl(
     )
     decisions = decide_scene_audio(edl, voiceover_available=vo_path is not None)
     compiler = FfmpegEdlCompiler(options)
+    # OCR boxes/windows are imprecise: snap replacements onto the real text in
+    # the footage before compiling (deterministic; never onto kept text).
+    n15 = state.get("node_outputs", {}).get("N15")
+    edl, snaps = await snap_replacements(
+        edl,
+        source.local_path,
+        keep_regions_from_n15(n15 if isinstance(n15, dict) else None),
+    )
+    warnings = [
+        *warnings,
+        *(
+            f"Text replacement {s.scene_index}/{s.replacement_index}: {w}"
+            for s in snaps
+            for w in s.warnings
+        ),
+    ]
     render = await compiler.compile(
         edl=edl,
         source_path=source.local_path,
@@ -126,6 +148,7 @@ async def render_edl(
         audio=decisions,
         work_dir=deps.work_dir,
         voiceover_path=vo_path,
+        replacement_expand=replacement_expand,
     )
     try:
         data = await read_file_bytes(render.output_path)
@@ -167,6 +190,7 @@ async def render_edl(
         caption_plan=plan,
         audio_decisions=[d.model_dump(mode="json") for d in decisions],
         source_asset_id=source.asset_id,
+        box_snaps=[s.summary() for s in snaps],
     )
     return outcome, warnings
 
@@ -187,6 +211,11 @@ def render_payload(outcome: RenderOutcome, *, status: str) -> dict[str, Any]:
             "audio_video_drift_ms": render.audio_video_drift_ms,
             "scene_order": render.scene_order,
             "cues_burned": render.cues_burned,
+            "passthrough": render.passthrough,
+            "audio_copied": render.audio_copied,
+            "reencoded_without_changes": render.reencoded_without_changes,
+            "text_replacements": render.text_replacements,
+            "box_snaps": outcome.box_snaps,
         },
         "caption_style": plan.style.model_dump(mode="json"),
         "caption_layout_version": plan.layout_version,

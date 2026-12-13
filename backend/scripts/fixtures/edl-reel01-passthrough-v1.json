@@ -1,0 +1,15 @@
+{
+  "schema_version": "1",
+  "strategy_id": "00000000-0000-4000-8000-000000000002",
+  "scenes": [
+    {
+      "source_asset_id": "00000000-0000-0000-0000-000000000000",
+      "source_in_ms": 0,
+      "source_out_ms": 42606,
+      "output_start_ms": 0,
+      "operation": "keep",
+      "audio_action": "keep",
+      "rationale": "no_change: nothing source-country specific needs localizing."
+    }
+  ]
+}

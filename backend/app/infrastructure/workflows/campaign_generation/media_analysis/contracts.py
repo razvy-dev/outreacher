@@ -9,9 +9,9 @@ invalid items into the strict persisted models (Alex's N03 ``SpeechSpan`` /
 from __future__ import annotations
 
 import re
-from typing import Literal, cast
+from typing import Any, Literal, cast, get_args
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app.infrastructure.workflows.campaign_generation.nodes.transcribe_and_ocr import (
     SpeechSpan,
@@ -24,6 +24,22 @@ _LANG_RE = re.compile(r"^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$")
 _MAX_SPEECH = 2000
 _MAX_TEXT = 2000
 _MAX_ISSUES = 200
+OCR_BOX_FORMAT = "box_2d_1000"
+LYRICS_WARNING = (
+    "Source vocals are sung; lyrics are kept in the original and never translated."
+)
+
+SpeechKind = Literal["direct_address", "dialogue", "singing", "unknown"]
+_SPEECH_KINDS: frozenset[str] = frozenset(get_args(SpeechKind))
+
+
+def normalize_speech_kind(value: Any) -> SpeechKind:
+    """Strip + lower-case; anything missing or unrecognized becomes ``unknown``."""
+    if isinstance(value, str):
+        kind = value.strip().lower()
+        if kind in _SPEECH_KINDS:
+            return cast(SpeechKind, kind)
+    return "unknown"
 
 
 # --------------------------------------------------------------------------- N03
@@ -34,16 +50,23 @@ class WireSpeechSegment(BaseModel):
     language: str | None = None
     confidence: float
     unintelligible: bool = False
+    # Loose on the wire (v1.1); normalized to ``SpeechKind`` in normalize_*.
+    speech_kind: str = "unknown"
 
 
 class WireOnScreenText(BaseModel):
+    """v1.1 sends ``box_2d``; v1.0 objects with ``x, y, width, height`` stay valid."""
+
     text: str
     start_ms: int
     end_ms: int
-    x: float
-    y: float
-    width: float
-    height: float
+    # [ymin, xmin, ymax, xmax], 0-1000, origin top-left (prompt v1.1). Floats
+    # are accepted so one fractional coordinate cannot reject the whole reply.
+    box_2d: list[float] | None = None
+    x: float | None = None
+    y: float | None = None
+    width: float | None = None
+    height: float | None = None
     confidence: float
 
 
@@ -68,13 +91,25 @@ class SpeechSegment(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0)
     unintelligible: bool = False
     needs_review: bool = False
+    # Absent on payloads persisted before prompt v1.1 -> ``unknown``.
+    speech_kind: SpeechKind = "unknown"
+
+    @field_validator("speech_kind", mode="before")
+    @classmethod
+    def _coerce_speech_kind(cls, value: Any) -> SpeechKind:
+        return normalize_speech_kind(value)
 
 
 class NormalizedTranscriptOcr(BaseModel):
     core: TranscriptOcrResult
+    # Every segment (singing included), time-ordered; tr-N ids index this list.
     speech_segments: list[SpeechSegment]
+    # True only when at least one non-singing segment exists.
     speech_present: bool
     music_present: bool
+    # Derived in code: {kind: count} over present kinds; any singing segment.
+    speech_kinds: dict[str, int]
+    lyrics_present: bool
     dropped_items: int
 
 
@@ -96,6 +131,23 @@ def _bounds(start_ms: int, end_ms: int, duration_ms: int | None) -> tuple[int, i
         start = min(start, max(0, duration_ms - 1))
         end = min(end, duration_ms)
     return start, end
+
+
+def _box_from_wire(item: WireOnScreenText) -> tuple[float, float, float, float] | None:
+    """``(x, y, width, height)`` in 0-1 from ``box_2d`` (preferred) or x/y/w/h."""
+    box = item.box_2d
+    if box is not None and len(box) == 4:
+        ymin, xmin, ymax, xmax = (max(0.0, min(1000.0, float(v))) for v in box)
+        if ymax > ymin and xmax > xmin:
+            return xmin / 1000, ymin / 1000, (xmax - xmin) / 1000, (ymax - ymin) / 1000
+    if None in (item.x, item.y, item.width, item.height):
+        return None
+    return (
+        float(cast(float, item.x)),
+        float(cast(float, item.y)),
+        float(cast(float, item.width)),
+        float(cast(float, item.height)),
+    )
 
 
 def normalize_transcript_ocr(
@@ -121,6 +173,7 @@ def normalize_transcript_ocr(
                     unintelligible=raw.unintelligible,
                     needs_review=raw.unintelligible
                     or confidence < LOW_CONFIDENCE_THRESHOLD,
+                    speech_kind=normalize_speech_kind(raw.speech_kind),
                 )
             )
         except ValidationError:
@@ -131,9 +184,13 @@ def normalize_transcript_ocr(
     for item in wire.on_screen_text[:_MAX_TEXT]:
         start, end = _bounds(item.start_ms, item.end_ms, duration_ms)
         text = item.text.strip()
-        x, y = _clamp01(item.x), _clamp01(item.y)
-        width = min(_clamp01(item.width), 1.0 - x)
-        height = min(_clamp01(item.height), 1.0 - y)
+        raw_box = _box_from_wire(item)
+        if raw_box is None:
+            dropped += 1
+            continue
+        x, y = _clamp01(raw_box[0]), _clamp01(raw_box[1])
+        width = min(_clamp01(raw_box[2]), 1.0 - x)
+        height = min(_clamp01(raw_box[3]), 1.0 - y)
         if not text or end <= start or width <= 0 or height <= 0:
             dropped += 1
             continue
@@ -154,18 +211,27 @@ def normalize_transcript_ocr(
             dropped += 1
     boxes.sort(key=lambda b: (b.start_ms, b.y, b.x))
 
+    # Sung lyrics never leave N03 as speech: the legacy transcript and
+    # low-confidence spans carry non-singing segments only.
+    spoken = [s for s in segments if s.speech_kind != "singing"]
     spans = [
         SpeechSpan(
             start_ms=s.start_ms, end_ms=s.end_ms, text=s.text, confidence=s.confidence
         )
-        for s in segments
+        for s in spoken
     ]
-    low = [span for span, seg in zip(spans, segments, strict=True) if seg.needs_review]
+    low = [span for span, seg in zip(spans, spoken, strict=True) if seg.needs_review]
+    kinds: dict[str, int] = {}
+    for s in segments:
+        kinds[s.speech_kind] = kinds.get(s.speech_kind, 0) + 1
+    lyrics_present = "singing" in kinds
     warnings: list[str] = []
     if dropped:
         warnings.append(f"{dropped} provider item(s) dropped as invalid.")
-    if wire.speech_present and not spans:
+    if wire.speech_present and not segments:
         warnings.append("Speech reported present but no valid segments returned.")
+    if lyrics_present:
+        warnings.append(LYRICS_WARNING)
     if not boxes:
         warnings.append("No on-screen text was detected.")
     if low:
@@ -181,8 +247,10 @@ def normalize_transcript_ocr(
     return NormalizedTranscriptOcr(
         core=core,
         speech_segments=segments,
-        speech_present=wire.speech_present,
+        speech_present=bool(spoken),
         music_present=wire.music_present,
+        speech_kinds=kinds,
+        lyrics_present=lyrics_present,
         dropped_items=dropped,
     )
 
@@ -197,6 +265,8 @@ IssueCategory = Literal[
     "cultural",
     "visual",
     "audio",
+    "unjustified_change",
+    "replacement_defect",
 ]
 _SEVERITIES: set[str] = {"critical", "major", "minor"}
 _CATEGORIES: set[str] = {
@@ -207,6 +277,8 @@ _CATEGORIES: set[str] = {
     "cultural",
     "visual",
     "audio",
+    "unjustified_change",
+    "replacement_defect",
 }
 
 
@@ -247,6 +319,39 @@ class NormalizedRenderReview(BaseModel):
     issues: list[RenderReviewIssue]
     warnings: list[str]
     advisory_only: Literal[True] = True
+
+
+# C4: N23 category -> resolver (N24) issue code. Categories not listed keep
+# their own name as the code.
+RESOLVER_CODE_BY_CATEGORY: dict[str, str] = {
+    "replacement_defect": "source_text_visible",
+}
+_RESOLVER_SEVERITY: dict[str, str] = {
+    # N23 is advisory: nothing is sent to N24 as ``critical``.
+    "critical": "warning",
+    "major": "warning",
+    "minor": "info",
+}
+
+
+def to_resolver_issue(issue: RenderReviewIssue) -> dict[str, Any]:
+    """Map a rich N23 issue to the ``SemanticReviewIssue`` shape N24 validates (C4)."""
+    if issue.confidence >= 0.8:
+        confidence = "high"
+    elif issue.confidence >= 0.5:
+        confidence = "medium"
+    else:
+        confidence = "low"
+    return {
+        "code": RESOLVER_CODE_BY_CATEGORY.get(issue.category, issue.category),
+        "severity": _RESOLVER_SEVERITY[issue.severity],
+        "description": issue.description,
+        "confidence": confidence,
+        "frame_timestamp_ms": issue.time_ms,
+        "scene_index": None,
+        "evidence": issue.evidence,
+        "recommended_action": issue.recommended_action,
+    }
 
 
 def normalize_render_review(

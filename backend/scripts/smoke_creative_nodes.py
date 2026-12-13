@@ -170,6 +170,31 @@ _CANNED: dict[str, dict[str, Any]] = {
         "rationale": "Travel framing and EUR price for Bulgarian fans.",
         "evidence_ids": ["ev-bg-travel-1", "made-up-id"],
     },
+    "TextLocalizationResponse": {
+        "items": [
+            {
+                "evidence_id": "ocr-1",
+                "action": "change",
+                "kind": "message",
+                "text": "POV: e iulie 2027 și Ken Carson face show pe scena Beach, Please!",
+            },
+            {"evidence_id": "ocr-2", "action": "keep", "kind": "logo"},
+            {
+                "evidence_id": "ocr-3",
+                "action": "change",
+                "kind": "message",
+                "text": "ANUNȚ OFICIAL ARTIST",
+            },
+            {"evidence_id": "ocr-4", "action": "keep", "kind": "artist_name"},
+            {
+                "evidence_id": "ocr-5",
+                "action": "change",
+                "kind": "message",
+                "text": "IA-ȚI BILETUL ACUM BEACH-PLEASE.RO",
+            },
+        ],
+        "rationale": "Fake: localize message text, keep logo and artist name.",
+    },
     "EditBriefResponse": {
         "sequence": [
             {
@@ -513,9 +538,15 @@ def summarize(node: str, payload: dict[str, Any]) -> None:
         out(f"  cta: {payload.get('call_to_action')}")
         out(f"  hook: {payload.get('on_screen_hook')}")
         out(f"  captions: {payload.get('caption_lines')}")
-        out(f"  voiceover: {payload.get('voiceover_text')}")
+        out(f"  voiceover: {payload.get('voiceover_text')!r}")
+        out(f"  voiceover_required={payload.get('voiceover_required')}")
+        audio = payload.get("audio_plan") or {}
+        if audio:
+            out(
+                f"  audio plan: {audio.get('reason')} kinds={audio.get('speech_kinds')}"
+            )
         vo = payload.get("voiceover_budget") or {}
-        if vo:
+        if vo and vo.get("action") != "not_required":
             out(
                 f"  voiceover budget: target={vo['target_duration_ms']}ms "
                 f"budget={vo['budget_ms']}ms max_words={vo['max_words']} "
@@ -526,10 +557,11 @@ def summarize(node: str, payload: dict[str, Any]) -> None:
             )
         out(f"  issues: {[i['code'] for i in payload.get('issues', [])]}")
         LocalizedCampaignDraft.model_validate(payload["legacy_campaign_draft"])
-        LocalizedShortDraft.model_validate(payload["legacy_short_draft"])
-        out(
-            f"  legacy drafts valid; short title: {payload['legacy_short_draft']['localized_name']}"
-        )
+        if payload.get("legacy_short_draft"):
+            LocalizedShortDraft.model_validate(payload["legacy_short_draft"])
+            out(
+                f"  legacy drafts valid; short title: {payload['legacy_short_draft']['localized_name']}"
+            )
     elif node == "N15":
         edl_raw = payload.get("edit_decision_list")
         if edl_raw:
@@ -542,6 +574,17 @@ def summarize(node: str, payload: dict[str, Any]) -> None:
                 out(
                     f"   - {s.output_start_ms:>6}ms {s.operation:<8} src {s.source_in_ms}-{s.source_out_ms} audio={s.audio_action}{text}"
                 )
+                for r in s.text_replacements:
+                    b = r.box
+                    out(
+                        f"       replace {r.evidence_ids} {r.start_ms}-{r.end_ms}ms ({r.reason}) "
+                        f"box=({b.x:.3f},{b.y:.3f},{b.width:.3f}x{b.height:.3f}) "
+                        f"{r.source_text!r} -> {r.text!r}"
+                    )
+            total = sum(s.source_out_ms - s.source_in_ms for s in edl.scenes)
+            out(
+                f"  kept duration={total}ms end_card={any(s.operation == 'end_card' for s in edl.scenes)}"
+            )
         summarize_edit_rules(payload)
         out(f"  plan_validation={payload.get('plan_validation')}")
         out(f"  self_check={payload.get('self_check')}")
@@ -567,7 +610,7 @@ def summarize(node: str, payload: dict[str, Any]) -> None:
             out(f"  revised headline: {revised.get('headline')}")
             out(f"  revised cta: {revised.get('call_to_action')}")
             out(f"  revised captions: {revised.get('caption_lines')}")
-        if revised.get("voiceover_budget"):
+        if (revised.get("voiceover_budget") or {}).get("budget_ms"):
             vo = revised["voiceover_budget"]
             out(
                 f"  revised voiceover: {vo['estimated_ms']}ms <= budget {vo['budget_ms']}ms "
@@ -589,6 +632,30 @@ def summarize(node: str, payload: dict[str, Any]) -> None:
 def summarize_edit_rules(payload: dict[str, Any]) -> None:
     rules = payload.get("edit_rules") or {}
     if not rules:
+        return
+    if rules.get("mode") == "minimal_change":
+        out(
+            f"  minimal_change no_change={rules['no_change']} "
+            f"output={rules['output_duration_ms']}ms source={rules['source_duration_ms']}ms"
+        )
+        audio = rules["audio_plan"]
+        out(f"  audio: required_vo={audio['voiceover_required']} {audio['reason']}")
+        out(f"  speech kinds: {audio.get('speech_kinds')}")
+        card = rules.get("end_card") or {}
+        out(
+            f"  end card: decision={card.get('decision')} benefit={card.get('benefit')} "
+            f"reason={card.get('reason')}"
+        )
+        for d in rules["on_screen_decisions"]:
+            out(
+                f"   {d['evidence_id']} {d['action']:<6} ({d['reason']}) "
+                f"{d['source_text'][:60]!r} -> {d['localized_text']!r}"
+            )
+        for c in rules["strategy_conflicts"]:
+            out(
+                f"   FLAG {c['evidence_id']} {c['action']} '{c['text'][:60]}' ({c['reason']})"
+            )
+        out(f"  warnings: {payload.get('warnings')}")
         return
     out(
         f"  output={rules['output_duration_ms']}ms target={rules['target_output_ms']}ms "

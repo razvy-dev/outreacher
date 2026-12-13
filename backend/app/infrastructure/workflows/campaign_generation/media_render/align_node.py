@@ -5,6 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from app.infrastructure.workflows.campaign_generation.media_render.captions import (
+    CANVAS_HEIGHT,
+    CANVAS_WIDTH,
+    FONT_FILE,
     build_caption_plan,
 )
 from app.infrastructure.workflows.campaign_generation.media_render.common import (
@@ -19,6 +22,12 @@ from app.infrastructure.workflows.campaign_generation.media_render.compiler impo
     VOICEOVER_MAX_TEMPO,
     decide_scene_audio,
     fit_voiceover,
+)
+from app.infrastructure.workflows.campaign_generation.media_render.font_metrics import (
+    load_font_metrics,
+)
+from app.infrastructure.workflows.campaign_generation.media_render.replacements import (
+    check_replacements,
 )
 from app.infrastructure.workflows.campaign_generation.nodes.align_audio_and_captions import (
     AudioAlignmentIssue,
@@ -41,6 +50,33 @@ def build_align_audio_and_captions_graph_node(deps: CampaignGraphDeps) -> GraphN
             voiceover = n19.get("audio") if n19.get("status") == "succeeded" else None
             plan = build_caption_plan(edl, safe_zone=placement_safe_zone(state))
             extra_issues: list[AudioAlignmentIssue] = []
+            # Minimal-change plans ("keep" everywhere) never request narration:
+            # no voiceover fitting, no voiceover warnings, source audio untouched.
+            # N14 ``voiceover_required=False`` means no narration was planned.
+            # N19 absent (routed around) or "skipped" also means no narration
+            # (contract C7); only "unavailable" means a needed VO failed.
+            # ``mute`` is not a narration request (X12).
+            n14 = state.get("node_outputs", {}).get("N14") or {}
+            n19_raw = state.get("node_outputs", {}).get("N19")
+            n19_skipped = not n19_raw or n19_raw.get("status") == "skipped"
+            voiceover_requested = (
+                n14.get("voiceover_required") is not False
+                and not n19_skipped
+                and any(
+                    s.audio_action in {"replace_voiceover", "mix_approved"}
+                    for s in edl.scenes
+                )
+            )
+            if not voiceover_requested:
+                voiceover = None
+                n19 = {**n19, "reason": n19.get("reason") or "not_requested"}
+            replacement_findings, replacement_layouts = check_replacements(
+                edl, load_font_metrics(FONT_FILE), CANVAS_WIDTH, CANVAS_HEIGHT
+            )
+            extra_issues.extend(
+                AudioAlignmentIssue(code=code, severity=severity, message=message)
+                for code, severity, message in replacement_findings
+            )
             fit = None
             vo_ms = n19.get("voiceover_duration_ms")
             if voiceover is not None and isinstance(vo_ms, int) and vo_ms > 0:
@@ -73,12 +109,22 @@ def build_align_audio_and_captions_graph_node(deps: CampaignGraphDeps) -> GraphN
             ]
             if voiceover is None:
                 mode = "keep_source_audio"
-                label = (
-                    "Voiceover unavailable "
-                    f"({n19.get('reason', 'not_run')}); source audio is kept and "
-                    "localized text is delivered as burned-in captions."
+                text_note = (
+                    "localized text is replaced in place over the source text"
+                    if replacement_layouts
+                    else "localized text is delivered as burned-in captions"
+                    if plan.cues
+                    else "the video is otherwise unchanged"
                 )
-                if fallback:
+                label = (
+                    "No voiceover requested; source audio is kept untouched and "
+                    f"{text_note}."
+                    if not voiceover_requested
+                    else "Voiceover unavailable "
+                    f"({n19.get('reason', 'not_run')}); source audio is kept and "
+                    f"{text_note}."
+                )
+                if fallback and voiceover_requested:
                     warnings.append(
                         "Scenes requested a voiceover that is unavailable; "
                         f"source audio kept for scenes {fallback}."
@@ -155,6 +201,7 @@ def build_align_audio_and_captions_graph_node(deps: CampaignGraphDeps) -> GraphN
                     for cue in plan.cues
                 ],
                 "caption_plan": plan.model_dump(mode="json"),
+                "text_replacements": replacement_layouts,
                 "output_duration_ms": plan.output_duration_ms,
                 "issues": [i.model_dump(mode="json") for i in all_issues],
                 "warnings": warnings,

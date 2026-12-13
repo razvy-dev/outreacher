@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from sqlmodel import Session
 
 from app.core.exceptions import AppError
+from app.infrastructure.research import openai_web_search
 from app.infrastructure.research.wikipedia import (
     ADAPTER_VERSION,
     WikipediaClient,
@@ -195,3 +196,72 @@ class ResearchService:
             if payload is not None and payload.source_id == record.id:
                 detail.latest_payload = payload_to_public(payload)
         return detail
+
+    def record_web_citations(
+        self,
+        *,
+        current_user: User,
+        organization_id: uuid.UUID,
+        result: openai_web_search.WebSearchResult,
+    ) -> list[SourceRecord]:
+        """Persist cited web pages as fetched sources with an immutable payload.
+
+        Each citation becomes (or re-points) one organization-private
+        ``source_record`` keyed by canonical URL; the cited passage, query,
+        provider/model and retrieval time are stored in ``raw_payload``.
+        """
+        organization = self._get_organization(organization_id, current_user)
+        request = result.request
+        records: list[SourceRecord] = []
+        for citation in result.citations:
+            record = self.repository.get_source_by_url(
+                organization_id=organization.id, url=citation.url
+            )
+            if record is None:
+                record = SourceRecord(
+                    organization_id=organization.id,
+                    source_type=SourceType.WEB,
+                    url=citation.url,
+                    external_key=citation.content_hash,
+                    title=citation.title,
+                    publisher=citation.publisher,
+                    language_tag=request.language_code or "und",
+                    country_code=request.country_code,
+                    category=request.area,
+                    status=SourceStatus.FOUND,
+                )
+                self.repository.add_source(record)
+            raw_payload = RawPayload(
+                source_id=record.id,
+                request_params={
+                    "area": request.area,
+                    "query": request.query,
+                    "country_code": request.country_code,
+                    "provider": openai_web_search.PROVIDER,
+                    "model": result.model,
+                },
+                adapter_version=openai_web_search.ADAPTER_VERSION,
+                content_type="application/json",
+                content={
+                    "url": citation.url,
+                    "title": citation.title,
+                    "excerpt": citation.excerpt,
+                    "years": list(citation.years),
+                    "answer_hash": result.raw_answer_hash,
+                },
+                content_hash=citation.content_hash,
+                excerpt=citation.excerpt,
+                retrieved_at=result.retrieved_at,
+            )
+            self.repository.add_payload(raw_payload)
+            record.retrieved_at = result.retrieved_at
+            record.content_hash = citation.content_hash
+            record.status = SourceStatus.FETCHED
+            record.latest_payload_id = raw_payload.id
+            record.updated_at = _get_datetime_utc()
+            self.session.add(record)
+            records.append(record)
+        self.session.commit()
+        for record in records:
+            self.session.refresh(record)
+        return records

@@ -31,6 +31,12 @@ const STATUS_STYLES: Record<
   ready: { label: "Ready", tone: "success", Icon: CheckCircle2 },
   available: { label: "Available", tone: "success", Icon: CheckCircle2 },
   blocked: { label: "Blocked", tone: "danger", Icon: AlertCircle },
+  no_change: { label: "No change", tone: "neutral", Icon: CircleDashed },
+  review_required: {
+    label: "Review required",
+    tone: "brand",
+    Icon: AlertCircle,
+  },
 };
 
 const TONE_CLASSES: Record<StatusTone, string> = {

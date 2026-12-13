@@ -16,9 +16,20 @@ Parallel groups (LangGraph supersteps, explicit joins):
   counts as success).
 
 Everything else is sequential: N12 -> N13 gate -> N14 -> N15 (consumes N14
-captions) -> N16 -> N17 -> N18 once -> (N16 -> N17) -> N19 -> N20 -> N21 ->
-N22 -> N23 -> N24 -> at most one rerender re-check (N22 -> N23) -> N25 gate ->
-N26 -> END.
+captions) -> N16 -> N17 -> N18 once -> (N16 -> N17) -> render -> N25 gate ->
+N26 -> END. The render segment has three shapes, chosen from ``node_outputs``
+by ``render_gates`` (minimal-change localization, default is KEEP):
+
+- full (a voiceover is needed: direct-address speech, no singing, script and
+  audio plan agree): N19 -> N20 -> N21 -> N22 -> N23 -> N24 -> at most one
+  rerender re-check (N22 -> N23) -> N25.
+- no voice (text replacement only, or nothing to say): N19 is routed around,
+  N17/N18 go straight to N20 -> N21 -> N22 -> N23 -> N24 -> N25.
+- no change (``edit_rules.no_change`` and no voice): passthrough re-mux,
+  N20 -> N21 -> N22 -> N25. N23/N24 are skipped (nothing to review or fix), so
+  the "second failed technical check ends the run" rule cannot apply.
+
+``render_gates.voice_mode`` is the single seam for a future dubbing node.
 
 Text-only runs (no source Short) skip N02-N04 and N15/N16/N19-N26:
 N14 -> N17 -> N18 once -> N17 -> END. The final-output gate and export need a
@@ -36,6 +47,10 @@ from uuid import UUID
 from langgraph.graph import END, START, StateGraph
 
 from app.core.exceptions import AppError
+from app.infrastructure.workflows.campaign_generation.render_gates import (
+    is_no_change,
+    voice_mode,
+)
 from app.infrastructure.workflows.campaign_generation.state import (
     CampaignGenerationState,
 )
@@ -83,6 +98,11 @@ AWAITING_STAGES = frozenset({"awaiting_strategy_approval", "awaiting_final_revie
 
 def _n(node_id: str) -> str:
     return NODE_NAMES[node_id]
+
+
+def _render_entry(state: CampaignGenerationState) -> str:
+    """N19 only when a TTS voiceover is needed, else straight to N20."""
+    return _n("N19") if voice_mode(state) == "tts_mix" else _n("N20")
 
 
 def has_video(state: CampaignGenerationState) -> bool:
@@ -260,7 +280,7 @@ def route_after_n17(state: CampaignGenerationState) -> str:
         return _n("N18")  # N18 decides not_needed vs revised (at most once)
     if _status(state, "N17") == "blocked":
         return END  # unresolved critical defects block rendering
-    return _n("N19") if has_video(state) else END
+    return _render_entry(state) if has_video(state) else END
 
 
 def route_after_n18(state: CampaignGenerationState) -> str:
@@ -275,7 +295,7 @@ def route_after_n18(state: CampaignGenerationState) -> str:
     # re-check -- but never render a plan that preflight blocked.
     if not has_video(state):
         return END
-    return END if _status(state, "N16") == "blocked" else _n("N19")
+    return END if _status(state, "N16") == "blocked" else _render_entry(state)
 
 
 def route_after_n22(state: CampaignGenerationState) -> str:
@@ -283,7 +303,7 @@ def route_after_n22(state: CampaignGenerationState) -> str:
         return END
     if state.get("rerender_count", 0) >= 1 and _status(state, "N22") == "failed":
         return END  # the single rerender did not pass technical QA
-    return _n("N23")
+    return _n("N25") if is_no_change(state) else _n("N23")
 
 
 def route_after_n23(state: CampaignGenerationState) -> str:
@@ -361,10 +381,10 @@ def compose_campaign_graph(
     )
     builder.add_conditional_edges(_n("N16"), route_after_n16, [_n("N17"), END])
     builder.add_conditional_edges(
-        _n("N17"), route_after_n17, [_n("N18"), _n("N19"), END]
+        _n("N17"), route_after_n17, [_n("N18"), _n("N19"), _n("N20"), END]
     )
     builder.add_conditional_edges(
-        _n("N18"), route_after_n18, [_n("N16"), _n("N17"), _n("N19"), END]
+        _n("N18"), route_after_n18, [_n("N16"), _n("N17"), _n("N19"), _n("N20"), END]
     )
     # Render and verify.
     builder.add_conditional_edges(
@@ -376,7 +396,9 @@ def compose_campaign_graph(
     builder.add_conditional_edges(
         _n("N21"), _next_or_end("N21", _n("N22")), [_n("N22"), END]
     )
-    builder.add_conditional_edges(_n("N22"), route_after_n22, [_n("N23"), END])
+    builder.add_conditional_edges(
+        _n("N22"), route_after_n22, [_n("N23"), _n("N25"), END]
+    )
     builder.add_conditional_edges(
         _n("N23"), route_after_n23, [_n("N24"), _n("N25"), END]
     )

@@ -49,7 +49,13 @@ class NormalizedBox(BaseModel):
 class EvidenceReference(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    kind: Literal["source", "knowledge_passage", "interest_role", "placement_rule"]
+    kind: Literal[
+        "source",
+        "knowledge_passage",
+        "interest_role",
+        "placement_rule",
+        "product_record",
+    ]
     reference_id: str = Field(min_length=1, max_length=128)
     content_hash: str | None = Field(default=None, max_length=128)
 
@@ -63,6 +69,33 @@ class ClaimReference(BaseModel):
     statement_hash: str = Field(min_length=64, max_length=64)
     status: Literal["approved", "verified", "hypothesis", "unknown"]
     evidence_ids: list[str] = Field(default_factory=list, max_length=50)
+
+
+class TextReplacement(BaseModel):
+    """Localize one burned-in source text region in place (minimal-change edit).
+
+    The renderer paints an opaque cover over ``box`` for the scene-relative
+    window ``[start_ms, end_ms)`` and writes ``text`` inside it, fitted to the
+    box. ``source_text`` is the OCR text being replaced (provenance only).
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    text: str = Field(min_length=1, max_length=500)
+    source_text: str = Field(default="", max_length=500)
+    box: NormalizedBox
+    start_ms: int = Field(ge=0)
+    end_ms: int = Field(gt=0)
+    reason: Literal[
+        "source_language_message", "price_currency", "url", "phone", "legal", "cta"
+    ]
+    evidence_ids: list[str] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def valid_window(self) -> TextReplacement:
+        if self.end_ms <= self.start_ms:
+            raise ValueError("text replacement end_ms must be after start_ms")
+        return self
 
 
 class EditScene(BaseModel):
@@ -84,6 +117,11 @@ class EditScene(BaseModel):
     ] = "unknown"
     evidence_ids: list[str] = Field(default_factory=list, max_length=50)
     rationale: str = Field(min_length=1, max_length=2000)
+    # Schema "1" extension (optional, backwards compatible): in-place
+    # localization of several text regions within one kept scene.
+    text_replacements: list[TextReplacement] = Field(
+        default_factory=list, max_length=20
+    )
 
     @model_validator(mode="after")
     def valid_source_range(self) -> EditScene:

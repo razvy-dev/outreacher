@@ -145,6 +145,11 @@ class SourceText:
     on_screen: list[dict[str, Any]]
     detected_language: str | None
     available: bool
+    # N03 audio flags/notes (e.g. "Concert performance audio with vocals").
+    music_present: bool | None = None
+    speech_present: bool | None = None
+    notes: list[str] = field(default_factory=list)
+    lyrics_present: bool = False
 
 
 def _box(item: dict[str, Any]) -> dict[str, float] | None:
@@ -182,6 +187,11 @@ def read_source_text(state: CampaignGenerationState) -> SourceText:
                 "end_ms": end,
                 "language": item.get("language"),
                 "confidence": item.get("confidence"),
+                # N03 v1.1: direct_address | dialogue | singing | unknown.
+                "speech_kind": item.get("speech_kind")
+                if item.get("speech_kind")
+                in ("direct_address", "dialogue", "singing", "unknown")
+                else "unknown",
             }
         )
     on_screen: list[dict[str, Any]] = []
@@ -202,8 +212,19 @@ def read_source_text(state: CampaignGenerationState) -> SourceText:
             }
         )
     language = n03.get("detected_language")
+    flags = {
+        key: n03.get(key) if isinstance(n03.get(key), bool) else None
+        for key in ("music_present", "speech_present")
+    }
     return SourceText(
-        speech[:500], on_screen[:500], str(language)[:8] if language else None, True
+        speech[:500],
+        on_screen[:500],
+        str(language)[:8] if language else None,
+        True,
+        music_present=flags["music_present"],
+        speech_present=flags["speech_present"],
+        notes=[str(item)[:300] for item in as_list(n03.get("warnings"))[:20]],
+        lyrics_present=n03.get("lyrics_present") is True,
     )
 
 

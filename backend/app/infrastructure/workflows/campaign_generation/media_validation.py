@@ -211,6 +211,44 @@ class CampaignMediaValidationService:
                     f"A scene range exceeds source asset {asset.id} bounds."
                 )
 
+        replacement_problems: list[str] = []
+        replacement_count = 0
+        for index, scene in enumerate(plan.scenes):
+            duration = scene.source_out_ms - scene.source_in_ms
+            for r_index, replacement in enumerate(scene.text_replacements):
+                replacement_count += 1
+                where = f"Scene {index} text replacement {r_index}"
+                box = replacement.box
+                if (
+                    box.width <= 0
+                    or box.height <= 0
+                    or box.x + box.width > 1.0
+                    or box.y + box.height > 1.0
+                ):
+                    replacement_problems.append(f"{where} box leaves the canvas.")
+                if not replacement.text.strip():
+                    replacement_problems.append(f"{where} has empty localized text.")
+                if replacement.start_ms >= duration or replacement.end_ms > duration:
+                    replacement_problems.append(
+                        f"{where} window {replacement.start_ms}-{replacement.end_ms} ms "
+                        f"is outside the {duration} ms scene."
+                    )
+        if replacement_count:
+            blockers.extend(replacement_problems)
+            checks.append(
+                ValidationCheck(
+                    key="text_replacements",
+                    status="failed" if replacement_problems else "passed",
+                    message=(
+                        "; ".join(replacement_problems)[:1000]
+                        if replacement_problems
+                        else f"{replacement_count} in-place text replacement(s) have "
+                        "in-canvas boxes, in-scene windows and non-empty text; the "
+                        "compiler fits them deterministically with the pinned font."
+                    ),
+                )
+            )
+
         if text_scenes:
             # Integration decision (razvan, 2026-12-12): no pre-render text
             # measurement service exists; overflow is checked on the rendered
@@ -365,6 +403,36 @@ class CampaignMediaValidationService:
                             "Text overlays extend outside the verified safe zones."
                             if outside_safe_zone
                             else "Text overlays fit within a verified placement safe zone."
+                        ),
+                    )
+                )
+            # In-place replacements must cover the source text wherever it is,
+            # so a box outside the safe zone is advisory only, never a blocker.
+            replacement_boxes = [
+                replacement.box
+                for scene in plan.scenes
+                for replacement in scene.text_replacements
+            ]
+            if replacement_boxes and safe_zones:
+                outside = sum(
+                    1
+                    for box in replacement_boxes
+                    if not any(_box_inside(box, zone) for zone in safe_zones)
+                )
+                if outside:
+                    warnings.append(
+                        f"{outside} in-place text replacement(s) sit outside the "
+                        "placement safe zone because the source text does."
+                    )
+                checks.append(
+                    ValidationCheck(
+                        key="text_replacement_safe_zone",
+                        status="warning" if outside else "passed",
+                        message=(
+                            f"{outside} replacement box(es) follow source text outside "
+                            "the safe zone (advisory; not a blocker)."
+                            if outside
+                            else "Text replacement boxes fit within a placement safe zone."
                         ),
                     )
                 )
@@ -674,6 +742,15 @@ class CampaignMediaValidationService:
             critical.append("Video stream dimensions are invalid.")
         placement = outputs.get("N11", {})
         placement_unverified = placement.get("status") != "verified"
+        # X10: an untouched passthrough keeps the source's own shape; placement
+        # aspect/duration mismatches are reviewer warnings, not QA failures.
+        passthrough = any(
+            (outputs.get(node) or {}).get("video_asset_id") == str(asset_id)
+            and ((outputs.get(node) or {}).get("render") or {}).get("passthrough")
+            is True
+            for node in ("N21", "N24")
+        )
+        placement_warnings: list[str] = []
         if placement_unverified:
             # Same integration decision as N16: campaigns do not capture a
             # platform/placement yet, so this is surfaced as a warning (check
@@ -710,23 +787,42 @@ class CampaignMediaValidationService:
                 )
             else:
                 aspect_ratio = probe.video.width / probe.video.height
-                aspect_ok = abs(aspect_ratio - float(required_ratio)) <= 0.01
+                ratio = float(required_ratio) if required_ratio is not None else 0.0
+                min_ms = min_duration_ms if isinstance(min_duration_ms, int) else 0
+                max_ms = max_duration_ms if isinstance(max_duration_ms, int) else 0
+                aspect_ok = abs(aspect_ratio - ratio) <= 0.01
                 duration_ok = (
                     probe.duration_ms is not None
-                    and min_duration_ms <= probe.duration_ms <= max_duration_ms
+                    and min_ms <= probe.duration_ms <= max_ms
                 )
-                if not aspect_ok:
-                    critical.append(
+                placement_findings = (
+                    []
+                    if aspect_ok
+                    else [
                         "Rendered aspect ratio violates selected placement requirements."
-                    )
-                if not duration_ok:
-                    critical.append(
-                        "Rendered duration violates selected placement requirements."
-                    )
+                    ]
+                ) + (
+                    []
+                    if duration_ok
+                    else ["Rendered duration violates selected placement requirements."]
+                )
+                if passthrough:
+                    placement_warnings += [
+                        f"{f} (untouched passthrough of the source; reviewer decides)"
+                        for f in placement_findings
+                    ]
+                else:
+                    critical.extend(placement_findings)
                 checks.append(
                     ValidationCheck(
                         key="placement_requirements",
-                        status="passed" if aspect_ok and duration_ok else "failed",
+                        status=(
+                            "passed"
+                            if aspect_ok and duration_ok
+                            else "warning"
+                            if passthrough
+                            else "failed"
+                        ),
                         message=(
                             f"Rendered aspect ratio {aspect_ratio:.4f} and duration "
                             f"{probe.duration_ms} ms were checked against verified placement rules."
@@ -772,6 +868,7 @@ class CampaignMediaValidationService:
             checks=checks,
             critical_issues=critical,
             warnings=[
+                *placement_warnings,
                 *(
                     [
                         "Selected placement requirements are unverified; aspect and "

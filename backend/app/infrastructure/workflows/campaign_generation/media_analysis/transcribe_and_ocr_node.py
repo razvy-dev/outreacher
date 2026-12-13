@@ -17,6 +17,7 @@ from app.core.exceptions import AppError
 from app.infrastructure.workflows.campaign_generation.artifacts import canonical_hash
 from app.infrastructure.workflows.campaign_generation.media_analysis.contracts import (
     LOW_CONFIDENCE_THRESHOLD,
+    OCR_BOX_FORMAT,
     WireTranscriptOcr,
     normalize_transcript_ocr,
 )
@@ -51,8 +52,8 @@ logger = logging.getLogger(__name__)
 
 NODE_ID = "N03"
 PROMPT_ID = "campaign_generation.transcribe_and_ocr"
-PROMPT_VERSION = "1.0"
-SERVICE_VERSION = f"media_analysis.transcribe_ocr.1+gemini.{GEMINI_SERVICE_VERSION}"
+PROMPT_VERSION = "1.1"
+SERVICE_VERSION = f"media_analysis.transcribe_ocr.2+gemini.{GEMINI_SERVICE_VERSION}"
 
 
 def build_transcribe_and_ocr_graph_node(
@@ -134,6 +135,9 @@ def build_transcribe_and_ocr_graph_node(
                 ],
                 "speech_present": normalized.speech_present,
                 "music_present": normalized.music_present,
+                "speech_kinds": normalized.speech_kinds,
+                "lyrics_present": normalized.lyrics_present,
+                "ocr_box_format": OCR_BOX_FORMAT,
                 "low_confidence_threshold": LOW_CONFIDENCE_THRESHOLD,
                 "provider": result.provider,
                 "model_version": result.model_version,

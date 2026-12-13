@@ -37,7 +37,9 @@ from app.infrastructure.workflows.campaign_generation.state import (
 
 NODE_ID = "N17"
 SCHEMA_VERSION = "n17-draft-evaluation-v1"
-INPUT_NODES = ["N04", "N11", "N12", "N14", "N15", "N16"]
+# N02/N03/N10 feed only the deterministic fact checks (duration, music, OCR,
+# cited research values).
+INPUT_NODES = ["N02", "N03", "N04", "N10", "N11", "N12", "N14", "N15", "N16"]
 
 
 def placement_checks(edit: dict[str, Any], preflight: dict[str, Any]) -> list[str]:
@@ -102,6 +104,9 @@ def build_evaluate_draft_graph_node(
                 critical_issues=critical_upstream_issues(copy, edit),
                 copy_artifact_id=copy_id,
                 edit_artifact_id=edit_id,
+                source_text=generation_input.original_text,
+                research_payload=output(state, "N10"),
+                source_media={"N02": output(state, "N02"), "N03": output(state, "N03")},
             )
             outcome = await run_evaluation(
                 llm, draft_input=draft_input, video=video_context(edit, preflight)

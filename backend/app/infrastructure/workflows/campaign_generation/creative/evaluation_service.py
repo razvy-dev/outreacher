@@ -2,10 +2,23 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal, cast
 from uuid import UUID
 
+from pydantic import PrivateAttr
+
+from app.infrastructure.workflows.campaign_generation.creative.fact_checks import (
+    REVIEWER_ONLY_CODES,
+    FactCheckInputs,
+    FactCheckReport,
+    copy_fields,
+    lineup_unannounced,
+    media_inputs,
+    research_texts,
+    run_fact_checks,
+    video_fields,
+)
 from app.infrastructure.workflows.campaign_generation.creative.inputs import (
     ApprovedStrategy,
     as_dict,
@@ -28,7 +41,9 @@ from app.infrastructure.workflows.campaign_generation.nodes.evaluate_draft impor
 
 STRATEGY_CHANGE_CODE = "strategy_change_required"
 # Issues a copy/EDL revision cannot fix (they need evidence, rules or services).
-_NOT_REVISABLE = frozenset({"unverified_placement"})
+# fact_source_artist_visible: names in the unchanged source footage are allowed
+# by the minimal-change rule; they go to human review, not to N18.
+_NOT_REVISABLE = frozenset({"unverified_placement", *REVIEWER_ONLY_CODES})
 _TASK = "Follow the Task section of the system prompt for this input."
 
 
@@ -43,6 +58,17 @@ _INFRA_PREFIXES = (
     "rights",
     "attestation",
 )
+
+
+class _FactCheckedDraftInput(EvaluationDraftInput):
+    """EvaluationDraftInput carrying the deterministic fact-check inputs.
+
+    The extra data is a private attribute: it is not serialized, so the model
+    context is unchanged, but ``run_evaluation`` (shared by N17 and N18) can run
+    the validators without the caller passing anything new.
+    """
+
+    _fact_inputs: FactCheckInputs | None = PrivateAttr(default=None)
 
 
 def _issue(item: DraftIssueResponse) -> DraftIssue:
@@ -106,10 +132,12 @@ class LLMDraftEvaluator:
         *,
         video_context: dict[str, Any],
         prior_issue_codes: list[str] | None = None,
+        fact_checks: FactCheckReport | None = None,
     ) -> None:
         self.llm = llm
         self.video_context = video_context
         self.prior_issue_codes = prior_issue_codes
+        self.fact_checks = fact_checks
         self.raw: DraftEvaluation | None = None
 
     async def evaluate_draft(self, draft: EvaluationDraftInput) -> DraftEvaluation:
@@ -119,6 +147,16 @@ class LLMDraftEvaluator:
         }
         if self.prior_issue_codes:
             context["previous_issue_codes"] = self.prior_issue_codes[:60]
+        if self.fact_checks is not None:
+            # Authoritative deterministic findings (prompt v1.2): the model must
+            # not re-raise or contradict them.
+            context["deterministic_fact_checks"] = [
+                {"code": i.code, "severity": i.severity, "message": i.message}
+                for i in self.fact_checks.issues
+                # Reviewer-only notes stay out of the model context: the model
+                # escalated them into its own critical in the live run.
+                if i.code not in REVIEWER_ONLY_CODES
+            ]
         response = await self.llm.generate(
             task=_TASK, context=context, response_model=DraftEvaluationResponse
         )
@@ -140,7 +178,13 @@ def build_evaluation_input(
     copy_artifact_id: UUID | None,
     edit_artifact_id: UUID | None,
     product_facts: list[str] | None = None,
+    source_text: str | None = None,
+    research_payload: dict[str, Any] | None = None,
+    source_media: dict[str, Any] | None = None,
 ) -> EvaluationDraftInput:
+    """Build the N17 input. ``source_text`` (original copy), ``research_payload``
+    (N10) and ``source_media`` (``{"N02": ..., "N03": ...}``) only feed the
+    deterministic fact checks; they are optional so N18 keeps working."""
     result = strategy.result
     observations = (
         source_analysis.get("observations")
@@ -162,7 +206,7 @@ def build_evaluation_input(
         status = "verified"
     elif placement_status == "unverified":
         status = "unverified"
-    return EvaluationDraftInput(
+    draft = _FactCheckedDraftInput(
         objective=(objective or "unspecified")[:500],
         audience=result.audience[:2000],
         culture_and_market_context=culture[:4000],
@@ -189,6 +233,31 @@ def build_evaluation_input(
         copy_artifact_id=copy_artifact_id,
         edit_plan_artifact_id=edit_artifact_id,
     )
+    facts = [f for f in (product_facts or []) if f]
+    strategy_texts = [
+        *result.brand_constraints,
+        *result.unresolved_claims,
+        *result.objections,
+        result.positioning,
+        result.hook,
+    ]
+    media = media_inputs(
+        (source_media or {}).get("N02"), (source_media or {}).get("N03")
+    )
+    draft._fact_inputs = FactCheckInputs(
+        target_language_code=str(
+            copy.get("target_language_code") or language_name or ""
+        ),
+        fields=copy_fields(copy),
+        product_facts=facts,
+        source_texts=[source_text] if source_text else [],
+        research_texts=research_texts(research_payload),
+        strategy_texts=strategy_texts,
+        target_country=target_country,
+        lineup_unannounced=lineup_unannounced([*facts, *strategy_texts]),
+        **media,
+    )
+    return draft
 
 
 def video_context(edit: dict[str, Any], preflight: dict[str, Any]) -> dict[str, Any]:
@@ -204,6 +273,8 @@ def video_context(edit: dict[str, Any], preflight: dict[str, Any]) -> dict[str, 
                 "source_out_ms": s.get("source_out_ms"),
                 "overlay_text": s.get("overlay_text"),
                 "audio_action": s.get("audio_action"),
+                "evidence_ids": s.get("evidence_ids") or [],
+                "text_replacements": s.get("text_replacements") or [],
             }
             for s in scenes
             if isinstance(s, dict)
@@ -237,6 +308,8 @@ def _source_text_handling(edit: dict[str, Any]) -> dict[str, Any]:
             {
                 "evidence_id": c.get("evidence_id"),
                 "text": c.get("text"),
+                "start_ms": c.get("start_ms"),
+                "end_ms": c.get("end_ms"),
                 "action": c.get("action"),
                 "reason": c.get("reason"),
             }
@@ -275,10 +348,13 @@ class EvaluationOutcome:
     actionable_issues: list[str]
     needs_revision: bool
     strategy_change_required: bool
+    fact_checks: dict[str, Any] = field(default_factory=dict)
 
 
 def summarize(
-    evaluation: DraftEvaluation, provider: DraftEvaluation
+    evaluation: DraftEvaluation,
+    provider: DraftEvaluation,
+    fact_checks: dict[str, Any] | None = None,
 ) -> EvaluationOutcome:
     actionable: list[str] = []
     for finding in evaluation.rubric:
@@ -304,6 +380,7 @@ def summarize(
         actionable_issues=actionable[:40],
         needs_revision=bool(actionable) and not strategy_change,
         strategy_change_required=strategy_change,
+        fact_checks=fact_checks or {},
     )
 
 
@@ -314,12 +391,55 @@ async def run_evaluation(
     video: dict[str, Any],
     prior_issue_codes: list[str] | None = None,
 ) -> EvaluationOutcome:
+    report = fact_check_draft(draft_input, video)
     evaluator = LLMDraftEvaluator(
-        llm, video_context=video, prior_issue_codes=prior_issue_codes
+        llm,
+        video_context=video,
+        prior_issue_codes=prior_issue_codes,
+        fact_checks=report,
     )
     evaluation = await evaluate_draft(draft_input, evaluator=evaluator)
     assert evaluator.raw is not None
-    return summarize(evaluation, evaluator.raw)
+    if report is None:
+        return summarize(evaluation, evaluator.raw)
+    return summarize(
+        apply_fact_checks(evaluation, report), evaluator.raw, report.payload()
+    )
+
+
+def fact_check_draft(
+    draft_input: EvaluationDraftInput, video: dict[str, Any]
+) -> FactCheckReport | None:
+    """Run the deterministic validators (copy fields + EDL text/scenes)."""
+    inputs = getattr(draft_input, "_fact_inputs", None)
+    if not isinstance(inputs, FactCheckInputs):
+        return None
+    handling = as_dict(video.get("source_text_handling"))
+    inputs = FactCheckInputs(
+        **{
+            **inputs.__dict__,
+            "fields": [*inputs.fields, *video_fields(video)],
+            "scenes": [s for s in as_list(video.get("scenes")) if isinstance(s, dict)],
+            "strategy_conflicts": [
+                c
+                for c in as_list(handling.get("strategy_conflicts"))
+                if isinstance(c, dict)
+            ],
+        }
+    )
+    return run_fact_checks(inputs)
+
+
+def apply_fact_checks(
+    evaluation: DraftEvaluation, report: FactCheckReport
+) -> DraftEvaluation:
+    """Deterministic findings go first (never dropped by caps); any critical one
+    blocks, the same rule ``evaluate_draft`` applies to its own gates."""
+    issues = [*report.issues, *evaluation.issues][:200]
+    status = evaluation.overall_status
+    if any(i.severity == "critical" for i in report.issues):
+        status = "blocked"
+    return evaluation.model_copy(update={"issues": issues, "overall_status": status})
 
 
 def evaluation_payload(
@@ -352,5 +472,6 @@ def evaluation_payload(
         if edit_artifact_id
         else None,
         "preflight_status": preflight_status,
+        "fact_checks": outcome.fact_checks,
         "performance_note": "Rubric scores are qualitative review aids, not CTR/ROAS forecasts.",
     }

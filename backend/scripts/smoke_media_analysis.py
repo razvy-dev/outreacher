@@ -258,6 +258,7 @@ async def dry_run() -> None:
                     "text": "Salut",
                     "language": "ro",
                     "confidence": 0.9,
+                    "speech_kind": "direct_address",
                 },
                 {"start_ms": 1500, "end_ms": 1400, "text": "bad", "confidence": 0.9},
                 {
@@ -266,6 +267,14 @@ async def dry_run() -> None:
                     "text": "[unintelligible]",
                     "confidence": 0.2,
                     "unintelligible": True,
+                },
+                {
+                    "start_ms": 3000,
+                    "end_ms": 5000,
+                    "text": "Get your tickets tonight",
+                    "language": "en",
+                    "confidence": 0.9,
+                    "speech_kind": "singing",
                 },
             ],
             "on_screen_text": [
@@ -292,6 +301,14 @@ async def dry_run() -> None:
         norm.dropped_items,
         "dropped, box width",
         round(norm.core.on_screen_text[0].width, 3),
+        "| transcript",
+        len(norm.core.transcript),
+        "speech_kinds",
+        norm.speech_kinds,
+        "lyrics_present",
+        norm.lyrics_present,
+        "speech_present",
+        norm.speech_present,
     )
     review = normalize_render_review(
         WireRenderReview.model_validate(
@@ -409,7 +426,11 @@ async def live(
                     f"speech_segments={len(n03.get('speech_segments', []))} "
                     f"on_screen_text={len(n03.get('on_screen_text', []))} "
                     f"low_confidence={len(n03.get('low_confidence_spans', []))} "
-                    f"speech={n03.get('speech_present')} music={n03.get('music_present')}"
+                    f"speech={n03.get('speech_present')} music={n03.get('music_present')} "
+                    f"speech_kinds={n03.get('speech_kinds')} "
+                    f"lyrics={n03.get('lyrics_present')} "
+                    f"box_format={n03.get('ocr_box_format')} "
+                    f"prompt={n03.get('prompt_id')}@v{n03.get('prompt_version')}"
                 )
                 print(f"  warnings={n03.get('warnings')}")
 

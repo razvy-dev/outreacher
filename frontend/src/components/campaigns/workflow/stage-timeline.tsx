@@ -18,7 +18,9 @@ import {
   formatElapsed,
   isRedactedKey,
   nodeLabel,
+  stageOutcomeTags,
   type NodeStage,
+  type OutcomeTag,
 } from "@/components/campaigns/workflow/workflow-utils";
 
 type StageAttempt = NodeStage["attempts"][number];
@@ -140,11 +142,14 @@ function AttemptRow({
 function StageRow({
   stage,
   outputStatus,
+  outcomeTags,
   onViewArtifact,
 }: {
   stage: NodeStage;
   /** Domain status carried by the output payload (e.g. N01 ready/blocked). */
   outputStatus: string | null;
+  /** Minimal-change outcome chips (no change, passthrough, kept music...). */
+  outcomeTags: OutcomeTag[];
   onViewArtifact: (artifactId: string) => void;
 }) {
   const latest = stage.attempts.at(-1);
@@ -175,6 +180,14 @@ function StageRow({
         <div className="flex shrink-0 flex-wrap items-center gap-3 text-xs text-ink-muted">
           <StatusBadge status={latest.status} />
           {outputStatus && <StatusBadge status={outputStatus} />}
+          {outcomeTags.map((tag) => (
+            <Tag
+              key={tag.label}
+              tone={tag.tone}
+            >
+              {tag.label}
+            </Tag>
+          ))}
           <span data-numeric>
             {stage.attempts.length} attempt
             {stage.attempts.length === 1 ? "" : "s"}
@@ -223,6 +236,11 @@ export function StageTimeline({
       : undefined;
     return status === "blocked" || status === "ready" ? status : null;
   };
+  const outcomeTags = (stage: NodeStage): OutcomeTag[] => {
+    const outputId = stage.attempts.at(-1)?.output_artifact_ids[0];
+    const payload = outputId ? artifactsById.get(outputId)?.payload : undefined;
+    return stageOutcomeTags(stage.nodeId, payload);
+  };
   return (
     <section
       aria-label="Stage history"
@@ -241,6 +259,7 @@ export function StageTimeline({
               key={stage.nodeId}
               stage={stage}
               outputStatus={outputStatus(stage)}
+              outcomeTags={outcomeTags(stage)}
               onViewArtifact={onViewArtifact}
             />
           ))}

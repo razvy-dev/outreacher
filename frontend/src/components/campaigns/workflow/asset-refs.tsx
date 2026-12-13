@@ -41,7 +41,7 @@ function AssetPlayer({ assetId, mime }: { assetId: string; mime: string }) {
         controls
         preload="metadata"
         src={url.data.url}
-        className="aspect-[9/16] max-h-[28rem] w-full max-w-xs rounded-xl bg-black"
+        className="h-auto max-h-[28rem] w-auto max-w-full rounded-xl bg-black sm:max-w-xs"
       >
         <track kind="captions" />
       </video>

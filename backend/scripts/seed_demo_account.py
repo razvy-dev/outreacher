@@ -274,10 +274,18 @@ PRODUCTS = [
     {
         "name": "Beach, Please! 2027",
         "description": (
-            "Festivalul hip-hop Beach, Please! la NIBIRU, 7–11 iulie 2027, pe malul "
-            "Mării Negre. Line-up-ul se anunță în curând. Bilete pe "
-            "tickets.beach-please.ro, de la 189 EUR (prețul minim afișat pe "
-            "beach-please.ro în decembrie 2026). Acces de la 14 ani."
+            # Verified on beach-please.ro (JSON-LD + page data) on 2026-12-13;
+            # see docs/reports/2026-12-13-research-data-audit.md, Annex A.
+            "Festivalul hip-hop Beach, Please! la NIBIRU, Costinești, 7–11 iulie "
+            "2027, pe malul Mării Negre. Line-up 2027 anunțat: Lil Uzi Vert, Yeat, "
+            "Swae Lee, Trippie Redd, Ken Carson; încă 3 artiști vor fi anunțați în "
+            "curând. Line-up-ul poate suferi modificări. Bilete doar pe "
+            "tickets.beach-please.ro (și bilete.beach-please.ro), în EUR: General "
+            "Access 5 zile 189 EUR (redus de la 229 EUR), GA Plus 199 EUR, VIP 299 "
+            "EUR (sold out), Golden Circle 349 EUR, Ultra VIP 429 EUR, Ultra VIP + "
+            "Golden Circle 559 EUR (prețuri verificate pe beach-please.ro la 13 "
+            "decembrie 2026). Accesul este interzis sub 14 ani; tinerii sub 15 ani "
+            "intră doar însoțiți de un părinte sau tutore cu bilet valid."
         ),
         "price": "189",
         "event_start": "2027-07-07",

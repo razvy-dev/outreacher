@@ -31,7 +31,7 @@ from app.infrastructure.workflows.campaign_generation.persistence import (
 )
 
 NODE_ID = "N07"
-SERVICE_VERSION = "campaign-evidence-n07-v1"
+SERVICE_VERSION = "campaign-evidence-n07-v2"
 
 
 def _n06_output(state: EvidenceNodeState) -> ResearchPlanResult:

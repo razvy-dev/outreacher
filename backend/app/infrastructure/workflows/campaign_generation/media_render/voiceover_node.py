@@ -28,9 +28,14 @@ from app.infrastructure.workflows.campaign_generation.nodes.generate_voiceover i
     VoiceoverRequest,
     generate_voiceover,
 )
+from app.infrastructure.workflows.campaign_generation.render_gates import (
+    audio_plan,
+    voice_mode,
+    voiceover_script,
+    voiceover_skip_reason,
+)
 from app.infrastructure.workflows.campaign_generation.runtime import (
     CampaignGraphDeps,
-    focus_short,
 )
 from app.infrastructure.workflows.campaign_generation.state import (
     CampaignGenerationState,
@@ -42,7 +47,6 @@ AI_VOICE_DISCLOSURE = (
     "AI-generated synthetic voice (generic stock voice, not a recording or clone "
     "of any real person)."
 )
-_SCRIPT_KEYS = ("voiceover_script", "voiceover_text")
 
 
 class _RecordingSynthesizer:
@@ -108,25 +112,24 @@ class _VoiceoverAssetWriter:
             return None
 
 
-def _approved_script(state: CampaignGenerationState) -> tuple[str, UUID] | None:
-    """Approved localized narration + the artifact (or Short) it comes from."""
-    outputs = state.get("node_outputs", {})
+def _script_artifact_id(state: CampaignGenerationState) -> UUID | None:
+    """Artifact that carries the script: N14 (where the gate reads it), else N18."""
     artifact_ids = state.get("workflow_artifact_ids", {})
-    for node_id in ("N18", "N14"):
-        payload = outputs.get(node_id) or {}
-        for key in _SCRIPT_KEYS:
-            text = payload.get(key)
-            if isinstance(text, str) and text.strip() and node_id in artifact_ids:
-                return text.strip(), artifact_ids[node_id]
-    short = focus_short(state)
-    if short is None:
-        return None
-    draft = (state.get("short_drafts") or {}).get(short.source_short_id) or (
-        short.saved_draft
-    )
-    if draft is not None and draft.voiceover_text.strip():
-        return draft.voiceover_text.strip(), short.generation_id
+    for node_id in ("N14", "N18"):
+        if node_id in artifact_ids:
+            return artifact_ids[node_id]
     return None
+
+
+def _skipped_payload(state: CampaignGenerationState) -> dict[str, Any]:
+    """C7 payload: the source audio is kept, no TTS provider was touched."""
+    reason = audio_plan(state).get("reason")
+    return {
+        "status": "skipped",
+        "audio_action": "keep_source_audio",
+        "reason": voiceover_skip_reason(state),
+        "message": reason if isinstance(reason, str) and reason.strip() else None,
+    }
 
 
 @dataclass(frozen=True)
@@ -174,6 +177,9 @@ def build_generate_voiceover_graph_node(deps: CampaignGraphDeps) -> GraphNode:
         state: CampaignGenerationState,
     ) -> dict[str, Any]:
         async def body() -> NodeResult:
+            # D6: gate first, before any provider setting is read or client built.
+            if voice_mode(state) == "none":
+                return NodeResult(payload=_skipped_payload(state))
             chain = _provider_chain()
             unavailable_extra = {
                 "audio_action": "keep_source_audio",
@@ -194,14 +200,14 @@ def build_generate_voiceover_graph_node(deps: CampaignGraphDeps) -> GraphNode:
                     "Target language is unknown; cannot pick a voice.",
                     **unavailable_extra,
                 )
-            script = _approved_script(state)
-            if script is None:
+            text = voiceover_script(state)
+            script_artifact_id = _script_artifact_id(state)
+            if text is None or script_artifact_id is None:
                 raise NodeUnavailable(
                     "no_approved_script",
                     "No approved localized voiceover script is available.",
                     **unavailable_extra,
                 )
-            text, script_artifact_id = script
             writer = _VoiceoverAssetWriter(deps, generation_input.organization_id)
             attempts: list[dict[str, Any]] = []
             result = None
@@ -244,7 +250,11 @@ def build_generate_voiceover_graph_node(deps: CampaignGraphDeps) -> GraphNode:
                 errors = [a["error"] for a in attempts]
                 if all(e in {"not_configured", "voice_not_generic"} for e in errors):
                     reason = "tts_not_configured"
-                    message = "No licensed text-to-speech provider is configured."
+                    message = (
+                        "No licensed text-to-speech provider is configured. "
+                        "Direct-address speech stays in the source language; "
+                        "reviewer decision needed."
+                    )
                 elif "auth" in errors:
                     reason = "tts_provider_unauthorized"
                     message = f"Voiceover synthesis failed (attempts: {errors})."
@@ -282,7 +292,7 @@ def build_generate_voiceover_graph_node(deps: CampaignGraphDeps) -> GraphNode:
             deps=deps,
             state=state,
             node_id=NODE_ID,
-            input_node_ids=("N14", "N18", "N15"),
+            input_node_ids=("N03", "N14", "N18", "N15"),
             body=body,
         )
 

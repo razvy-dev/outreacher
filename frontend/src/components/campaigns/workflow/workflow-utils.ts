@@ -262,3 +262,78 @@ export function apiErrorCode(error: unknown): string | undefined {
 export function apiErrorStatus(error: unknown): number | undefined {
   return error instanceof ApiError ? error.status : undefined;
 }
+
+/* ---------------------------------------------------------------------------
+ * Loose JSON readers. node_outputs payloads are schemaless and old runs lack
+ * newer fields, so everything below reads defensively and never throws.
+ * ------------------------------------------------------------------------ */
+
+export type JsonRecord = Record<string, unknown>;
+
+export function asRecord(value: unknown): JsonRecord | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as JsonRecord)
+    : null;
+}
+
+export function asRecordList(value: unknown): JsonRecord[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is JsonRecord => asRecord(item) !== null);
+}
+
+export function asText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+export function asBool(value: unknown): boolean | null {
+  return typeof value === "boolean" ? value : null;
+}
+
+export function asMs(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** "12.4s" for a millisecond timestamp, or null when absent. */
+export function formatMs(value: unknown): string | null {
+  const ms = asMs(value);
+  return ms === null ? null : `${(ms / 1000).toFixed(1)}s`;
+}
+
+export type OutcomeTone = "neutral" | "brand" | "success" | "danger" | "info";
+
+export type OutcomeTag = { label: string; tone: OutcomeTone };
+
+/**
+ * Minimal-change chips for a node's latest output payload. Only the nodes that
+ * carry an outcome decision produce chips; everything else returns [].
+ */
+export function stageOutcomeTags(
+  nodeId: string,
+  payloadValue: unknown,
+): OutcomeTag[] {
+  const payload = asRecord(payloadValue);
+  if (!payload) return [];
+  const tags: OutcomeTag[] = [];
+  if (nodeId === "N15") {
+    const rules = asRecord(payload.edit_rules);
+    if (payload.status === "no_change" || rules?.no_change === true) {
+      tags.push({ label: "No change needed", tone: "neutral" });
+    }
+    if (payload.status === "review_required") {
+      tags.push({ label: "Needs review", tone: "brand" });
+    }
+  } else if (nodeId === "N19") {
+    if (payload.status === "skipped") {
+      tags.push({ label: "Voiceover not required", tone: "neutral" });
+    }
+  } else if (nodeId === "N21" || nodeId === "N24") {
+    if (asRecord(payload.render)?.passthrough === true) {
+      tags.push({ label: "Original video (untouched)", tone: "neutral" });
+    }
+  } else if (nodeId === "N03") {
+    if (payload.lyrics_present === true) {
+      tags.push({ label: "Music / singing: kept", tone: "info" });
+    }
+  }
+  return tags;
+}

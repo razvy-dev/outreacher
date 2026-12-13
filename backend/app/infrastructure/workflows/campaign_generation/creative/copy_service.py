@@ -23,9 +23,14 @@ from app.infrastructure.workflows.campaign_generation.creative.llm import (
 )
 from app.infrastructure.workflows.campaign_generation.creative.support import fit_text
 from app.infrastructure.workflows.campaign_generation.creative.timing import (
+    SENTENCE_PAUSE_MS,
+    VOICEOVER_FILL,
     VoiceoverBudget,
+    active_tts_provider,
     cut_to_budget,
     estimate_speech_ms,
+    sentences,
+    voiceover_budget,
     word_count,
 )
 from app.infrastructure.workflows.campaign_generation.nodes.draft_localized_copy import (
@@ -62,6 +67,7 @@ class CopyGeneration:
     legacy_short_draft: LocalizedShortDraft | None
     warnings: list[str]
     voiceover_check: dict[str, Any] | None = None
+    audio_plan: dict[str, Any] | None = None
 
 
 def build_copy_context(
@@ -161,6 +167,7 @@ def build_copy_extra_context(
     source_on_screen: list[dict[str, Any]],
     previous_draft: dict[str, Any] | None = None,
     voiceover_budget: VoiceoverBudget | None = None,
+    audio_plan: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     result = strategy.result
     context: dict[str, Any] = {
@@ -197,13 +204,26 @@ def build_copy_extra_context(
         },
     }
     if short is not None:
+        # Sung segments (lyrics) never reach the copywriter (prompt v1.2).
+        kinds = {
+            item["evidence_id"]: item["kind"]
+            for item in (audio_plan or {}).get("speech", [])
+        }
+        transcript = [
+            {
+                "text": s["text"],
+                "start_ms": s["start_ms"],
+                "end_ms": s["end_ms"],
+                "kind": kinds.get(s.get("evidence_id", ""), "unknown"),
+            }
+            for s in source_speech[:80]
+            if kinds.get(s.get("evidence_id", "")) != "singing"
+        ]
         context["source_video"] = {
             "name": short.name,
-            "transcript": [
-                {"text": s["text"], "start_ms": s["start_ms"], "end_ms": s["end_ms"]}
-                for s in source_speech[:80]
-            ]
-            or short.transcript,
+            "transcript": transcript
+            if audio_plan is not None
+            else transcript or short.transcript,
             "on_screen_text_to_replace": [
                 {"text": s["text"], "start_ms": s["start_ms"], "end_ms": s["end_ms"]}
                 for s in source_on_screen[:40]
@@ -212,9 +232,56 @@ def build_copy_extra_context(
         if voiceover_budget is not None:
             context["voiceover_budget"] = voiceover_budget.prompt_context()
             context["field_limits"]["voiceover_text"] = voiceover_budget.max_characters
+    if audio_plan is not None:
+        context["audio_plan"] = {
+            key: audio_plan.get(key)
+            for key in ("voiceover_required", "reason", "speech_kinds")
+        }
     if previous_draft:
         context["previous_draft"] = previous_draft
     return context
+
+
+_CTA_URL = re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,6}\b", re.IGNORECASE)
+_TICKET = re.compile(r"(bilet|билет|ticket|karte)", re.IGNORECASE)
+
+
+def cta_elements(cta: str) -> list[str]:
+    """Tokens that must survive in the voiceover: URL/domain and multi-digit
+    numbers (price) of the CTA; a ticket keyword when the CTA has neither."""
+    found = [m.group(0).lower() for m in _CTA_URL.finditer(cta)]
+    found += re.findall(r"\d{2,}", cta)
+    return list(dict.fromkeys(found))
+
+
+def has_cta(text: str, elements: list[str]) -> bool:
+    lowered = text.lower()
+    if elements:
+        return any(element in lowered for element in elements)
+    return bool(_TICKET.search(text))
+
+
+def _join(parts: list[str]) -> str:
+    return " ".join(p for p in parts if p).strip()
+
+
+def _trim_cta_sentence(
+    sentence: str, elements: list[str], budget: VoiceoverBudget, language_code: str
+) -> str:
+    """Shorten (never drop) the CTA sentence: remove words that carry no CTA
+    element from the front until it fits."""
+    words = sentence.split()
+    index = 0
+    while estimate_speech_ms(
+        " ".join(words), language_code
+    ) > budget.budget_ms and index < len(words):
+        word = words[index]
+        if any(e in word.lower() for e in elements) or _TICKET.search(word):
+            index += 1
+            continue
+        words.pop(index)
+    result = " ".join(words)
+    return result if result[-1:] in ".!?…" else result.rstrip(",;:") + "."
 
 
 async def fit_voiceover(
@@ -224,55 +291,85 @@ async def fit_voiceover(
     budget: VoiceoverBudget,
     language_code: str,
     language_name: str,
+    cta: str = "",
 ) -> tuple[str, dict[str, Any]]:
-    """Keep the voiceover within its duration budget.
+    """Keep the voiceover within its duration budget without losing the CTA.
 
-    Estimate the spoken duration; when over budget make one bounded shortening
-    call, then cut at a sentence boundary if it is still too long.
+    The closing CTA sentence (the last sentence with the CTA's URL/price, else
+    the last sentence) is always kept: only the body before it is shortened
+    (one bounded LLM call on the body), then body sentences are cut from the
+    end (the opening hook stays). A CTA sentence that alone exceeds the budget
+    is shortened, never dropped.
     """
+    provider = active_tts_provider()
     initial_ms = estimate_speech_ms(text, language_code)
+    elements = cta_elements(cta)
     report: dict[str, Any] = {
         **budget.as_dict(),
         "language_code": language_code,
+        "tts_provider": provider,
         "initial_estimated_ms": initial_ms,
         "initial_word_count": word_count(text),
+        "cta_elements": elements,
         "action": "within_budget",
     }
     final = text
     if initial_ms > budget.budget_ms:
-        report["action"] = "llm_shortened"
-        try:
-            shortened = await llm.generate(
-                task=_SHORTEN_TASK.format(
-                    language_name=language_name, language_code=language_code
-                ),
-                context={
-                    "shorten_voiceover": {
-                        "voiceover_text": text,
-                        "max_words": budget.max_words,
-                        "max_characters": budget.max_characters,
-                        "target_duration_ms": budget.target_duration_ms,
-                    }
-                },
-                response_model=VoiceoverShorteningResponse,
-                max_tokens=4_000,
-            )
-            final = " ".join(shortened.voiceover_text.split())
-        except CreativeProviderError as exc:
-            report["shortening_error"] = exc.code
+        parts = sentences(text)
+        with_cta = [i for i, p in enumerate(parts) if has_cta(p, elements)]
+        cta_index = with_cta[-1] if with_cta else len(parts) - 1
+        cta_sentence = parts[cta_index] if parts else ""
+        body = parts[:cta_index]
+        cta_ms = estimate_speech_ms(cta_sentence, language_code)
+        body_ms = budget.budget_ms - cta_ms - SENTENCE_PAUSE_MS
+        report["action"] = "body_shortened_cta_kept"
+        if body and body_ms >= 1_000:
+            body_budget = voiceover_budget(int(body_ms / VOICEOVER_FILL), language_code)
+            body_text = _join(body)
+            if estimate_speech_ms(body_text, language_code) > body_ms:
+                try:
+                    shortened = await llm.generate(
+                        task=_SHORTEN_TASK.format(
+                            language_name=language_name, language_code=language_code
+                        ),
+                        context={
+                            "shorten_voiceover": {
+                                "voiceover_text": body_text,
+                                "max_words": body_budget.max_words,
+                                "max_characters": body_budget.max_characters,
+                                "target_duration_ms": body_budget.target_duration_ms,
+                                "note": "Opening part only; the closing CTA "
+                                "sentence is appended by code.",
+                            }
+                        },
+                        response_model=VoiceoverShorteningResponse,
+                        max_tokens=4_000,
+                    )
+                    body = sentences(" ".join(shortened.voiceover_text.split()))
+                except CreativeProviderError as exc:
+                    report["shortening_error"] = exc.code
+            # Cut body sentences from the end (keep the hook) until it all fits.
+            while body and (
+                estimate_speech_ms(_join([*body, cta_sentence]), language_code)
+                > budget.budget_ms
+            ):
+                body.pop()
+            if not body:
+                report["action"] = "cta_only"
+        else:
+            body = []
+            report["action"] = "cta_only"
+        final = _join([*body, cta_sentence])
         if estimate_speech_ms(final, language_code) > budget.budget_ms:
-            final = cut_to_budget(final, budget, language_code) or cut_to_budget(
-                text, budget, language_code
-            )
-            report["action"] = (
-                "llm_shortened_then_sentence_cut"
-                if "shortening_error" not in report
-                else "sentence_cut"
-            )
+            final = _trim_cta_sentence(cta_sentence, elements, budget, language_code)
+            report["action"] = "cta_shortened"
+        if not final:
+            final = cut_to_budget(text, budget, language_code)
     report["estimated_ms"] = estimate_speech_ms(final, language_code)
     report["word_count"] = word_count(final)
     report["character_count"] = len(final)
     report["within_budget"] = report["estimated_ms"] <= budget.budget_ms
+    report["cta_present"] = has_cta(final, elements)
     return final, report
 
 
@@ -285,6 +382,7 @@ async def generate_localized_copy(
     short: CountryShortInput | None,
     previous_issues: list[str] | None = None,
     voiceover_budget: VoiceoverBudget | None = None,
+    audio_plan: dict[str, Any] | None = None,
 ) -> CopyGeneration:
     drafter = LLMCopyDrafter(
         llm, language_name=language_name, extra_context=extra_context
@@ -331,7 +429,17 @@ async def generate_localized_copy(
     )
     legacy_short = None
     voiceover_check: dict[str, Any] | None = None
-    if short is not None:
+    # No audio plan -> no voiceover (missing keys never mean "narrate").
+    voiceover_required = bool((audio_plan or {}).get("voiceover_required", False))
+    if short is not None and not voiceover_required:
+        # Minimal change: the source audio (music/singing, or speech without an
+        # offer) is kept; no localized narration is produced.
+        voiceover_check = {
+            "action": "not_required",
+            "reason": (audio_plan or {}).get("reason"),
+            "estimated_ms": None,
+        }
+    elif short is not None:
         voiceover = response.voiceover_text[:4000]
         if voiceover_budget is not None:
             voiceover, voiceover_check = await fit_voiceover(
@@ -340,7 +448,13 @@ async def generate_localized_copy(
                 budget=voiceover_budget,
                 language_code=copy_context.target_language_code,
                 language_name=language_name,
+                cta=draft.call_to_action,
             )
+            if not voiceover_check["cta_present"]:
+                warnings.append(
+                    "Voiceover does not contain the CTA "
+                    f"({', '.join(voiceover_check['cta_elements']) or 'ticket action'})."
+                )
             if voiceover_check["action"] != "within_budget":
                 warnings.append(
                     "Voiceover shortened to fit the video "
@@ -348,11 +462,14 @@ async def generate_localized_copy(
                     f"{voiceover_check['estimated_ms']} ms estimated, budget "
                     f"{voiceover_budget.budget_ms} ms)."
                 )
-        legacy_short = LocalizedShortDraft(
-            localized_name=fit_text(response.short_title, 255),
-            voiceover_text=voiceover,
-            rationale=fit_text(draft.rationale, 2000),
-        )
+        if voiceover.strip():
+            legacy_short = LocalizedShortDraft(
+                localized_name=fit_text(response.short_title, 255),
+                voiceover_text=voiceover,
+                rationale=fit_text(draft.rationale, 2000),
+            )
+        else:
+            warnings.append("A voiceover is required but the model returned none.")
     return CopyGeneration(
         status=validated.status,
         validated=validated,
@@ -361,6 +478,7 @@ async def generate_localized_copy(
         legacy_short_draft=legacy_short,
         warnings=warnings,
         voiceover_check=voiceover_check,
+        audio_plan=audio_plan,
     )
 
 
@@ -439,6 +557,11 @@ def copy_payload(
             if generation.voiceover_check
             else None
         ),
+        # False: keep the source audio; N19 must not synthesize narration.
+        "voiceover_required": generation.legacy_short_draft is not None,
+        # Localized Short title, also when no voiceover (legacy_short_draft null).
+        "short_title": response.short_title,
+        "audio_plan": generation.audio_plan,
         "rationale": generation.validated.draft.rationale,
         "claim_refs": list(generation.validated.draft.approved_claim_ids),
         "evidence_ids": list(generation.validated.draft.evidence_ids),

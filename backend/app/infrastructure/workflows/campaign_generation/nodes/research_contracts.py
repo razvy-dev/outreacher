@@ -51,7 +51,13 @@ class EvidenceItem(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     evidence_id: str = Field(min_length=1, max_length=128)
-    kind: Literal["source", "knowledge_passage", "interest_role", "placement_rule"]
+    kind: Literal[
+        "source",
+        "knowledge_passage",
+        "interest_role",
+        "placement_rule",
+        "product_record",
+    ]
     title: str = Field(min_length=1, max_length=512)
     summary: str = Field(default="", max_length=4000)
     content_hash: str | None = Field(default=None, max_length=128)

@@ -165,7 +165,47 @@ def smoke_edl(asset_id: uuid.UUID) -> EditDecisionList:
     )
 
 
-def placement_n11() -> dict[str, Any]:
+def n15_for(args: argparse.Namespace, source_asset_id: uuid.UUID) -> dict[str, Any]:
+    """N15 payload: built-in EDL, a bare ``--edl-json`` EDL, or a full N15 payload.
+
+    A full payload (with ``edit_decision_list``) keeps ``edit_rules`` so the box
+    snap sees the KEEP decisions. VO mode marks the audio plan as needing a voice.
+    """
+    payload: dict[str, Any] = {}
+    if args.edl_json:
+        raw = json.loads(Path(args.edl_json).read_text(encoding="utf-8"))
+        if "edit_decision_list" in raw:
+            payload = dict(raw)
+    payload["edit_decision_list"] = edl_for(args, source_asset_id)
+    if not args.no_voiceover:
+        rules = dict(payload.get("edit_rules") or {})
+        rules["audio_plan"] = {
+            **(rules.get("audio_plan") or {}),
+            "voiceover_required": True,
+        }
+        payload["edit_rules"] = rules
+    return payload
+
+
+def edl_for(args: argparse.Namespace, source_asset_id: uuid.UUID) -> dict[str, Any]:
+    """Built-in smoke EDL, or ``--edl-json`` with every scene bound to the source."""
+    if not args.edl_json:
+        return smoke_edl(source_asset_id).model_dump(mode="json")
+    raw = json.loads(Path(args.edl_json).read_text(encoding="utf-8"))
+    raw = raw.get("edit_decision_list", raw)
+    for scene in raw["scenes"]:
+        scene["source_asset_id"] = str(source_asset_id)
+    raw.setdefault("strategy_id", str(uuid.uuid4()))
+    # The smoke's fake N11 is rule set "smoke-v1"; bind the plan to it so N16
+    # checks layout instead of failing on a rule-version mismatch.
+    raw["placement_rule_version"] = "smoke-v1"
+    return EditDecisionList.model_validate(raw).model_dump(mode="json")
+
+
+SMOKE_SAFE_ZONE = {"x": 0.05, "y": 0.15, "width": 0.9, "height": 0.7}
+
+
+def placement_n11(safe_zone: dict[str, float] | None = None) -> dict[str, Any]:
     return {
         "status": "verified",
         "placement": "short_form_vertical",
@@ -173,7 +213,7 @@ def placement_n11() -> dict[str, Any]:
         "aspect_ratio": 0.5625,
         "min_duration_ms": 1000,
         "max_duration_ms": 60000,
-        "constraints": [],
+        "constraints": [{"safe_zone": safe_zone}] if safe_zone else [],
     }
 
 
@@ -298,13 +338,14 @@ async def live_run(args: argparse.Namespace) -> None:
             "workflow_run_id": uuid.uuid4(),
             "workflow_artifact_ids": {"N14": uuid.uuid4()},
             "node_outputs": {
-                "N14": {"voiceover_text": args.voiceover_text},
-                "N11": placement_n11(),
-                "N15": {
-                    "edit_decision_list": smoke_edl(source_asset.id).model_dump(
-                        mode="json"
-                    )
+                "N14": {
+                    "voiceover_text": args.voiceover_text,
+                    "voiceover_required": not args.no_voiceover,
                 },
+                "N11": placement_n11(
+                    safe_zone=SMOKE_SAFE_ZONE if args.edl_json else None
+                ),
+                "N15": n15_for(args, source_asset.id),
             },
         }
         persistence = MemoryPersistence()
@@ -333,8 +374,22 @@ async def live_run(args: argparse.Namespace) -> None:
                 }
 
             try:
+                preflight = await CampaignMediaValidationService(
+                    session
+                ).preflight_render(state)
+                print(
+                    f"[N16] status={preflight.status} blockers={preflight.blockers} "
+                    f"warnings={preflight.warnings}"
+                )
+                for check in preflight.checks:
+                    print(f"  check {check.key:28} {check.status:8} {check.message}")
+                # --no-voiceover: N19 is routed around (absent), as in the graph.
                 for node_id, factory in (
-                    ("N19", build_generate_voiceover_graph_node),
+                    *(
+                        ()
+                        if args.no_voiceover
+                        else (("N19", build_generate_voiceover_graph_node),)
+                    ),
                     ("N20", build_align_audio_and_captions_graph_node),
                     ("N21", build_compile_video_graph_node),
                 ):
@@ -365,6 +420,14 @@ async def live_run(args: argparse.Namespace) -> None:
                 print(
                     f"  N21 video: {n21['video']} drift={n21['render']['audio_video_drift_ms']}ms"
                 )
+                print(
+                    f"  N21 passthrough={n21['render'].get('passthrough')} "
+                    f"audio_copied={n21['render'].get('audio_copied')}"
+                )
+                for item in n21["render"].get("box_snaps") or []:
+                    print(f"  snap {json.dumps(item)}")
+                for item in n21["render"].get("text_replacements") or []:
+                    print(f"  replacement {json.dumps(item, ensure_ascii=False)}")
 
                 started = time.monotonic()
                 qa = await CampaignMediaValidationService(
@@ -432,6 +495,16 @@ def main() -> None:
         "--voiceover-text",
         default=DEFAULT_VOICEOVER_TEXT,
         help="Localized (Bulgarian) narration fed to N19 as N14's voiceover_text.",
+    )
+    parser.add_argument(
+        "--edl-json",
+        help="EDL JSON file to render instead of the built-in smoke EDL; every "
+        "scene's source_asset_id is rebound to the selected Short's asset.",
+    )
+    parser.add_argument(
+        "--no-voiceover",
+        action="store_true",
+        help="Skip N19 (minimal-change plans request no narration).",
     )
     parser.add_argument("--stop-after", choices=["N19", "N20"], default=None)
     args = parser.parse_args()

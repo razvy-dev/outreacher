@@ -54,6 +54,9 @@ from app.infrastructure.workflows.campaign_generation.creative.llm import (
     CreativeLLM,
     load_prompt,
 )
+from app.infrastructure.workflows.campaign_generation.creative.minimal_edit import (
+    classify_audio,
+)
 from app.infrastructure.workflows.campaign_generation.creative.plan_video_edit_node import (
     SCHEMA_VERSION as EDIT_SCHEMA_VERSION,
 )
@@ -174,9 +177,10 @@ def build_revise_draft_once_graph_node(
             ]
             short = focus_short(state)
             text = read_source_text(state)
+            audio = classify_audio(text, language_code)
             budget = (
                 voiceover_budget_for(state, language_code)
-                if short is not None
+                if short is not None and audio.voiceover_required
                 else None
             )
             extra = build_copy_extra_context(
@@ -186,6 +190,7 @@ def build_revise_draft_once_graph_node(
                 short=short,
                 source_speech=text.speech,
                 source_on_screen=text.on_screen,
+                audio_plan=audio.report(),
                 previous_draft={
                     key: copy.get(key)
                     for key in (
@@ -213,6 +218,7 @@ def build_revise_draft_once_graph_node(
                 short=short,
                 previous_issues=issues_to_fix,
                 voiceover_budget=budget,
+                audio_plan=audio.report(),
             )
             revised_copy = copy_payload(
                 copy_generation,
@@ -313,6 +319,12 @@ def build_revise_draft_once_graph_node(
                 draft_input=build_evaluation_input(
                     objective=generation_input.objective,
                     product_facts=list(generation_input.product_context),
+                    source_text=generation_input.original_text,
+                    research_payload=output(state, "N10"),
+                    source_media={
+                        "N02": output(state, "N02"),
+                        "N03": output(state, "N03"),
+                    },
                     strategy=strategy,
                     target_country=generation_input.target_country_name,
                     language_name=language_name,

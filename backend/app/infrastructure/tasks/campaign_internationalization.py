@@ -531,6 +531,15 @@ def _apply_run_results(run_id: UUID) -> None:
                     short_row.localized_name = short_draft.localized_name
                     short_row.voiceover_text = short_draft.voiceover_text
                     short_row.rationale = short_draft.rationale
+                else:
+                    # Minimal-change runs (music reels) carry no voiceover, so
+                    # no legacy Short draft: keep the localized title anyway.
+                    title = str(copy.get("short_title") or "").strip()
+                    if title:
+                        short_row.localized_name = title[:255]
+                    rationale = str(copy.get("rationale") or "").strip()
+                    if rationale:
+                        short_row.rationale = rationale[:2000]
                 video_id = render_asset_id(outputs.get("N24")) or render_asset_id(
                     outputs.get("N21")
                 )

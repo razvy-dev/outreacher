@@ -22,6 +22,9 @@ from app.infrastructure.workflows.campaign_generation.creative.llm import (
     CreativeLLM,
     load_prompt,
 )
+from app.infrastructure.workflows.campaign_generation.creative.minimal_edit import (
+    classify_audio,
+)
 from app.infrastructure.workflows.campaign_generation.creative.support import (
     NodeRecorder,
     input_artifact_ids,
@@ -92,9 +95,10 @@ def build_draft_localized_copy_graph_node(
                 )
             short = focus_short(state)
             text = read_source_text(state)
+            audio = classify_audio(text, language_code)
             budget = (
                 voiceover_budget_for(state, language_code)
-                if short is not None
+                if short is not None and audio.voiceover_required
                 else None
             )
             copy_context = build_copy_context(
@@ -111,6 +115,7 @@ def build_draft_localized_copy_graph_node(
                 short=short,
                 source_speech=text.speech,
                 source_on_screen=text.on_screen,
+                audio_plan=audio.report(),
                 voiceover_budget=budget,
             )
             generation = await generate_localized_copy(
@@ -120,6 +125,7 @@ def build_draft_localized_copy_graph_node(
                 extra_context=extra,
                 short=short,
                 voiceover_budget=budget,
+                audio_plan=audio.report(),
             )
             payload = copy_payload(
                 generation, strategy=strategy, language_name=language_name, revision=0

@@ -39,7 +39,7 @@ from app.modules.assets.models import Asset
 
 logger = logging.getLogger(__name__)
 
-MEDIA_RENDER_SERVICE_VERSION = "campaign-media-render-v1"
+MEDIA_RENDER_SERVICE_VERSION = "campaign-media-render-v2"
 SCHEMA_VERSION = "1.0"
 
 GraphNode = Callable[[CampaignGenerationState], Awaitable[dict[str, Any]]]

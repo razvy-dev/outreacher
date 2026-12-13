@@ -3,6 +3,7 @@
 import type { CampaignWorkflowArtifactPublic } from "@/lib/api/generated/types.gen";
 import { AssetRefs } from "@/components/campaigns/workflow/asset-refs";
 import { PayloadView } from "@/components/campaigns/workflow/payload-view";
+import { VideoEditOutcome } from "@/components/campaigns/workflow/video-edit-outcome";
 import { SnapshotSummary } from "@/components/campaigns/workflow/snapshot-summary";
 import {
   HashText,
@@ -123,6 +124,11 @@ export function ArtifactDetails({
       {artifact.node_id === "N01" && (
         <SnapshotSummary payload={artifact.payload} />
       )}
+
+      <VideoEditOutcome
+        nodeId={artifact.node_id}
+        payload={artifact.payload}
+      />
 
       <ReferenceList
         title="Evidence"

@@ -26,6 +26,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.infrastructure.generate_video.probe import probe_media
+from app.infrastructure.generate_video.types import MediaProbe
 from app.infrastructure.workflows.campaign_generation.artifacts import (
     EditDecisionList,
     EditScene,
@@ -39,13 +40,20 @@ from app.infrastructure.workflows.campaign_generation.media_render.captions impo
     scene_duration_ms,
     timeline_problems,
 )
+from app.infrastructure.workflows.campaign_generation.media_render.font_metrics import (
+    load_font_metrics,
+)
+from app.infrastructure.workflows.campaign_generation.media_render.replacements import (
+    ReplacementLayout,
+    layout_replacement,
+)
 from app.infrastructure.workflows.campaign_generation.nodes.compile_video import (
     CompiledVideoMetadata,
 )
 
 logger = logging.getLogger(__name__)
 
-COMPILER_VERSION = "edl-ffmpeg-compiler-v1"
+COMPILER_VERSION = "edl-ffmpeg-compiler-v2"
 SUPPORTED_OPERATIONS = frozenset(
     {"keep", "trim", "reorder", "overlay", "caption", "end_card"}
 )
@@ -67,6 +75,9 @@ DUCKING_DESCRIPTION = (
     f"source audio at {SOURCE_BED_VOLUME}x, sidechain-compressed by the narration "
     f"(ratio {DUCK_RATIO}:1, attack {DUCK_ATTACK_MS} ms, release {DUCK_RELEASE_MS} ms)"
 )
+# Passthrough / audio stream copy only for containers and codecs MP4 can carry.
+PASSTHROUGH_VIDEO_CODECS = frozenset({"h264"})
+COPYABLE_AUDIO_CODECS = frozenset({"aac"})
 _SAFE_PATH = re.compile(r"^[A-Za-z0-9_./-]+$")
 
 EffectiveAudio = Literal["keep", "mute", "voiceover", "mix"]
@@ -110,6 +121,13 @@ class CompiledRender(BaseModel):
     options: CompileOptions
     scene_order: list[int]
     cues_burned: int = Field(ge=0)
+    # Minimal-change rendering metadata.
+    passthrough: bool = False
+    audio_copied: bool = False
+    # No-change plan that could not be stream-copied (codec/container): the
+    # output is re-encoded and no longer bit-identical to the source (X11).
+    reencoded_without_changes: bool = False
+    text_replacements: list[dict[str, object]] = Field(default_factory=list)
 
 
 def unsupported_scene_problems(edl: EditDecisionList) -> list[str]:
@@ -177,6 +195,12 @@ def decide_scene_audio(
     ducked source audio. ``replace_voiceover`` is narration only, and a muted scene
     keeps no source audio so it carries the narration alone.
     """
+    # A plan that only says "keep" never asked for narration: the source audio
+    # (often music) stays untouched even if a voiceover happens to exist.
+    voiceover_requested = any(
+        s.audio_action in {"replace_voiceover", "mix_approved", "mute"}
+        for s in edl.scenes
+    )
     decisions: list[SceneAudioDecision] = []
     for index, scene in ordered_scenes(edl):
         requested = scene.audio_action
@@ -187,7 +211,7 @@ def decide_scene_audio(
             effective = "voiceover" if voiceover_available else "keep"
         elif requested == "mute":
             effective = "mute"
-        elif voiceover_available:
+        elif voiceover_available and voiceover_requested:
             effective = "mix"
         else:
             effective = "keep"
@@ -197,6 +221,35 @@ def decide_scene_audio(
             )
         )
     return decisions
+
+
+def _covers_full_source(
+    ordered: list[tuple[int, EditScene]],
+    audio: dict[int, SceneAudioDecision],
+    source_duration_ms: int | None,
+) -> bool:
+    """Scenes are the whole source, contiguous, in order, with source audio kept."""
+    if not ordered or source_duration_ms is None:
+        return False
+    if len({scene.source_asset_id for _, scene in ordered}) != 1:
+        return False
+    cursor = 0
+    for index, scene in ordered:
+        decision = audio.get(index)
+        if decision is not None and decision.effective != "keep":
+            return False
+        if scene.operation == "end_card" or scene.source_in_ms != cursor:
+            return False
+        cursor = scene.source_out_ms
+    return abs(cursor - source_duration_ms) <= DURATION_TOLERANCE_MS
+
+
+def _stream_copy_safe(probe: MediaProbe) -> bool:
+    if probe.video is None or probe.video.codec not in PASSTHROUGH_VIDEO_CODECS:
+        return False
+    if "mp4" not in probe.format_name and "mov" not in probe.format_name:
+        return False
+    return probe.audio is None or probe.audio.codec in COPYABLE_AUDIO_CODECS
 
 
 def _seconds(ms: int) -> str:
@@ -227,7 +280,13 @@ class FfmpegEdlCompiler:
         audio: list[SceneAudioDecision],
         work_dir: Path,
         voiceover_path: Path | None = None,
+        replacement_expand: dict[tuple[int, int], float] | None = None,
     ) -> CompiledRender:
+        """Render the EDL.
+
+        ``replacement_expand`` maps (scene index, replacement index) to a box
+        growth factor; N24 uses it for its single collision-repair recompile.
+        """
         problems = unsupported_scene_problems(edl)
         if problems:
             raise MediaCompileError("unsupported_edit_operation", "; ".join(problems))
@@ -246,6 +305,43 @@ class FfmpegEdlCompiler:
         decisions = {d.scene_index: d for d in audio}
         ordered = ordered_scenes(edl)
         total_ms = sum(scene_duration_ms(scene) for _, scene in ordered)
+        layouts = await self._layout_replacements(
+            ordered, source_path, replacement_expand or {}
+        )
+        full_source = _covers_full_source(ordered, decisions, source_probe.duration_ms)
+        no_changes = (
+            full_source
+            and not cues
+            and not layouts
+            and all(s.operation == "keep" and not s.overlay_text for _, s in ordered)
+        )
+        if no_changes and _stream_copy_safe(source_probe):
+            return await self._passthrough(
+                source_path=source_path,
+                output_path=output_path,
+                source_duration_ms=source_probe.duration_ms or total_ms,
+                ordered=ordered,
+            )
+        if full_source:
+            rendered = await self._render_full_source(
+                source_path=source_path,
+                output_path=output_path,
+                job_dir=job_dir,
+                total_ms=total_ms,
+                cues=cues,
+                layouts=layouts,
+                ordered=ordered,
+                copy_audio=(
+                    source_probe.audio is not None
+                    and source_probe.audio.codec in COPYABLE_AUDIO_CODECS
+                ),
+                has_audio=source_probe.has_audio,
+            )
+            if no_changes:
+                rendered = rendered.model_copy(
+                    update={"reencoded_without_changes": True}
+                )
+            return rendered
         if voiceover_path is not None and any(
             d.effective in {"voiceover", "mix"} for d in audio
         ):
@@ -301,7 +397,9 @@ class FfmpegEdlCompiler:
         filters.append(
             "".join(concat_inputs) + f"concat=n={len(ordered)}:v=1:a=1[vcat][acat]"
         )
-        text_filters = self._text_filters(cues, job_dir)
+        text_filters = self._replacement_filters(layouts, job_dir) + self._text_filters(
+            cues, job_dir
+        )
         if text_filters:
             filters.append("[vcat]" + ",".join(text_filters) + "[vout]")
         else:
@@ -347,6 +445,25 @@ class FfmpegEdlCompiler:
             _checked(output_path),
         ]
         await self._run(args)
+        return await self._finish(
+            output_path=output_path,
+            total_ms=total_ms,
+            ordered=ordered,
+            cues=cues,
+            layouts=layouts,
+        )
+
+    async def _finish(
+        self,
+        *,
+        output_path: Path,
+        total_ms: int,
+        ordered: list[tuple[int, EditScene]],
+        cues: list[CaptionCue],
+        layouts: list[ReplacementLayout],
+        passthrough: bool = False,
+        audio_copied: bool = False,
+    ) -> CompiledRender:
         if not output_path.is_file() or output_path.stat().st_size == 0:
             raise MediaCompileError("render_output_missing", "FFmpeg produced no file.")
         if output_path.stat().st_size > self.options.max_output_bytes:
@@ -358,7 +475,11 @@ class FfmpegEdlCompiler:
             raise MediaCompileError(
                 "render_probe_failed", "Output has no video stream."
             )
-        if (probe.video.width, probe.video.height) != (CANVAS_WIDTH, CANVAS_HEIGHT):
+        # A passthrough is the untouched source, so it keeps the source size.
+        if not passthrough and (probe.video.width, probe.video.height) != (
+            CANVAS_WIDTH,
+            CANVAS_HEIGHT,
+        ):
             raise MediaCompileError(
                 "render_dimensions_mismatch", "Output is not 1080x1920."
             )
@@ -384,7 +505,281 @@ class FfmpegEdlCompiler:
             options=self.options,
             scene_order=[index for index, _ in ordered],
             cues_burned=len(cues),
+            passthrough=passthrough,
+            audio_copied=audio_copied,
+            text_replacements=[layout.summary() for layout in layouts],
         )
+
+    async def _passthrough(
+        self,
+        *,
+        source_path: Path,
+        output_path: Path,
+        source_duration_ms: int,
+        ordered: list[tuple[int, EditScene]],
+    ) -> CompiledRender:
+        """Nothing to change: re-mux the original streams into MP4, no re-encode."""
+        args = [
+            "ffmpeg",
+            "-nostdin",
+            "-hide_banner",
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            _checked(source_path),
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a:0?",
+            "-c",
+            "copy",
+            "-movflags",
+            "+faststart",
+            "-f",
+            "mp4",
+            _checked(output_path),
+        ]
+        await self._run(args)
+        return await self._finish(
+            output_path=output_path,
+            total_ms=source_duration_ms,
+            ordered=ordered,
+            cues=[],
+            layouts=[],
+            passthrough=True,
+            audio_copied=True,
+        )
+
+    async def _render_full_source(
+        self,
+        *,
+        source_path: Path,
+        output_path: Path,
+        job_dir: Path,
+        total_ms: int,
+        cues: list[CaptionCue],
+        layouts: list[ReplacementLayout],
+        ordered: list[tuple[int, EditScene]],
+        copy_audio: bool,
+        has_audio: bool,
+    ) -> CompiledRender:
+        """Whole source kept in order: one video re-encode, source audio copied."""
+        total_s = _seconds(total_ms)
+        video = [
+            f"[0:v]fps={OUTPUT_FPS}",
+            (
+                f"scale={CANVAS_WIDTH}:{CANVAS_HEIGHT}:"
+                "force_original_aspect_ratio=decrease:flags=lanczos"
+            ),
+            f"pad={CANVAS_WIDTH}:{CANVAS_HEIGHT}:(ow-iw)/2:(oh-ih)/2:color=black",
+            "setsar=1",
+            "format=yuv420p",
+            "tpad=stop_mode=clone:stop_duration=1",
+            f"trim=duration={total_s}",
+            "setpts=PTS-STARTPTS",
+            *self._replacement_filters(layouts, job_dir),
+            *self._text_filters(cues, job_dir),
+        ]
+        filters = [",".join(video) + "[vout]"]
+        audio_args: list[str]
+        if has_audio and copy_audio:
+            audio_args = ["-map", "0:a:0", "-c:a", "copy"]
+        else:
+            if has_audio:
+                filters.append(
+                    f"[0:a]aresample={AUDIO_RATE},"
+                    "aformat=sample_fmts=fltp:channel_layouts=stereo,"
+                    f"apad=whole_dur={total_s},atrim=duration={total_s}[aout]"
+                )
+            else:
+                filters.append(
+                    f"anullsrc=r={AUDIO_RATE}:cl=stereo,atrim=duration={total_s}[aout]"
+                )
+            audio_args = [
+                "-map",
+                "[aout]",
+                "-c:a",
+                "aac",
+                "-b:a",
+                f"{self.options.audio_bitrate_k}k",
+                "-ar",
+                str(AUDIO_RATE),
+                "-ac",
+                "2",
+            ]
+        args = [
+            "ffmpeg",
+            "-nostdin",
+            "-hide_banner",
+            "-v",
+            "error",
+            "-y",
+            "-filter_complex_threads",
+            str(self.options.threads),
+            "-i",
+            _checked(source_path),
+            "-filter_complex",
+            ";".join(filters),
+            "-map",
+            "[vout]",
+            *audio_args,
+            "-c:v",
+            "libx264",
+            "-preset",
+            self.options.preset,
+            "-crf",
+            str(self.options.crf),
+            "-profile:v",
+            "high",
+            "-pix_fmt",
+            "yuv420p",
+            "-r",
+            str(OUTPUT_FPS),
+            "-threads",
+            str(self.options.threads),
+            "-t",
+            total_s,
+            "-movflags",
+            "+faststart",
+            _checked(output_path),
+        ]
+        await self._run(args)
+        return await self._finish(
+            output_path=output_path,
+            total_ms=total_ms,
+            ordered=ordered,
+            cues=cues,
+            layouts=layouts,
+            audio_copied=has_audio and copy_audio,
+        )
+
+    async def _layout_replacements(
+        self,
+        ordered: list[tuple[int, EditScene]],
+        source_path: Path,
+        expand: dict[tuple[int, int], float],
+    ) -> list[ReplacementLayout]:
+        if not any(scene.text_replacements for _, scene in ordered):
+            return []
+        metrics = load_font_metrics(FONT_FILE)
+        frames: dict[int, bytes | None] = {}
+        layouts: list[ReplacementLayout] = []
+        output_cursor = 0
+        for scene_index, scene in ordered:
+            duration = scene_duration_ms(scene)
+            for r_index, replacement in enumerate(scene.text_replacements):
+                if replacement.start_ms >= duration:
+                    raise MediaCompileError(
+                        "text_replacement_out_of_scene",
+                        f"scene {scene_index} replacement {r_index} starts after the scene ends",
+                    )
+                # Sample the fill mid-window: the first frame is often a cut or
+                # cross-fade that is unrepresentative of the covered region.
+                visible_end = min(replacement.end_ms, duration)
+                source_ms = (
+                    scene.source_in_ms + (replacement.start_ms + visible_end) // 2
+                )
+                if source_ms not in frames:
+                    frames[source_ms] = await self._canvas_frame(source_path, source_ms)
+                try:
+                    layouts.append(
+                        layout_replacement(
+                            replacement,
+                            scene_index=scene_index,
+                            replacement_index=r_index,
+                            scene_output_start_ms=output_cursor,
+                            scene_duration_ms=duration,
+                            metrics=metrics,
+                            frame=frames[source_ms],
+                            canvas_w=CANVAS_WIDTH,
+                            canvas_h=CANVAS_HEIGHT,
+                            expand=expand.get((scene_index, r_index), 1.0),
+                        )
+                    )
+                except ValueError as exc:
+                    raise MediaCompileError(
+                        "text_replacement_unfittable", str(exc)
+                    ) from exc
+            output_cursor += duration
+        return layouts
+
+    async def _canvas_frame(self, source_path: Path, source_ms: int) -> bytes | None:
+        """One source frame scaled/padded exactly like the render, as rgb24."""
+        args = [
+            "ffmpeg",
+            "-nostdin",
+            "-hide_banner",
+            "-v",
+            "error",
+            "-ss",
+            _seconds(source_ms),
+            "-i",
+            _checked(source_path),
+            "-frames:v",
+            "1",
+            "-vf",
+            (
+                f"scale={CANVAS_WIDTH}:{CANVAS_HEIGHT}:"
+                "force_original_aspect_ratio=decrease:flags=lanczos,"
+                f"pad={CANVAS_WIDTH}:{CANVAS_HEIGHT}:(ow-iw)/2:(oh-ih)/2:color=black,"
+                "format=rgb24"
+            ),
+            "-f",
+            "rawvideo",
+            "pipe:1",
+        ]
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *args,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=30)
+        except FileNotFoundError, TimeoutError:
+            logger.warning("canvas frame sample failed at %s ms", source_ms)
+            return None
+        expected = CANVAS_WIDTH * CANVAS_HEIGHT * 3
+        return stdout[:expected] if len(stdout) >= expected else None
+
+    @staticmethod
+    def _replacement_filters(
+        layouts: list[ReplacementLayout], job_dir: Path
+    ) -> list[str]:
+        """Opaque cover box + fitted localized text per replacement."""
+        filters: list[str] = []
+        font = _checked(Path(FONT_FILE))
+        for n, layout in enumerate(layouts):
+            enable = (
+                f"enable='gte(t,{_seconds(layout.start_ms)})*"
+                f"lt(t,{_seconds(layout.end_ms)})'"
+            )
+            fill = "0x{:02X}{:02X}{:02X}".format(*layout.fill)
+            ink = "0x{:02X}{:02X}{:02X}".format(*layout.text_color)
+            filters.append(
+                f"drawbox=x={layout.x}:y={layout.y}:w={layout.w}:h={layout.h}:"
+                f"color={fill}@1.0:t=fill:{enable}"
+            )
+            block_h = layout.line_height_px * len(layout.lines)
+            top = layout.y + (layout.h - block_h) // 2
+            for line_no, line in enumerate(layout.lines):
+                text_file = job_dir / f"repl-{n:03d}-{line_no:02d}.txt"
+                text_file.write_text(line, encoding="utf-8")
+                filters.append(
+                    ":".join(
+                        [
+                            f"drawtext=fontfile={font}",
+                            f"textfile={_checked(text_file)}",
+                            "expansion=none",
+                            f"fontsize={layout.font_px}",
+                            f"fontcolor={ink}",
+                            f"x={layout.x}+({layout.w}-text_w)/2",
+                            f"y={top + line_no * layout.line_height_px}",
+                            enable,
+                        ]
+                    )
+                )
+        return filters
 
     async def _fit_voiceover(
         self, voiceover_path: Path, *, total_ms: int, job_dir: Path
