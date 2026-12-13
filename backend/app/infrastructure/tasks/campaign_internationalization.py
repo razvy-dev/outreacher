@@ -939,6 +939,21 @@ def _block_short_for_cultural_risk(run_id: UUID) -> None:
         )
 
 
+async def _apply_post_run_guardrails(run_id: UUID) -> None:
+    """Post-run check after results are applied; failures only log."""
+    try:
+        blocked = await _post_run_guardrails(run_id)
+    except Exception:
+        logger.warning(
+            "Cultural/calendar post-run guardrails failed run=%s",
+            run_id,
+            exc_info=True,
+        )
+        return
+    if blocked:
+        _block_short_for_cultural_risk(run_id)
+
+
 def _campaign_is_live(session: Session, campaign_id: UUID) -> bool:
     campaign = session.get(Campaign, campaign_id)
     if campaign is None or campaign.source_campaign_id is None:
@@ -973,7 +988,17 @@ async def _run_short(
             _set_short_generation_status(
                 short.generation_id, CampaignCountryGenerationStatus.RUNNING
             )
-        guard_ids, guard_outputs = await _pre_run_guardrails(run_id, run_input, short)
+        try:
+            guard_ids, guard_outputs = await _pre_run_guardrails(
+                run_id, run_input, short
+            )
+        except Exception:
+            logger.warning(
+                "Cultural/calendar pre-run guardrails failed run=%s",
+                run_id,
+                exc_info=True,
+            )
+            guard_ids, guard_outputs = {}, {}
         outcome = await _execute_run(
             run_id,
             {
@@ -987,11 +1012,9 @@ async def _run_short(
             },
             ai,
         )
-    blocked = outcome.status != "skipped" and await _post_run_guardrails(run_id)
     if outcome.status != "skipped":
         _apply_run_results(run_id)
-    if blocked:
-        _block_short_for_cultural_risk(run_id)
+        await _apply_post_run_guardrails(run_id)
     return outcome
 
 
@@ -1083,10 +1106,8 @@ async def resume_workflow_run(run_id: UUID) -> RunOutcome:
         generation_id = run.generation_id
     outcome = await _execute_run(run_id, state, _ai_client())
     if outcome.status != "skipped":
-        blocked = await _post_run_guardrails(run_id)
         _apply_run_results(run_id)
-        if blocked:
-            _block_short_for_cultural_risk(run_id)
+        await _apply_post_run_guardrails(run_id)
         _refresh_country_status(generation_id)
     return outcome
 

@@ -31,8 +31,7 @@ guardrails into it (no `graph.py` edit).
 
 ## Checks
 
-- `import app.main` OK; ruff check/format clean on touched files; mypy shows no errors in touched files
-  (pre-existing errors elsewhere unchanged).
+- `import app.main` OK; ruff check/format clean on touched files; mypy reports no errors in touched files.
 - `tsc --noEmit` (frontend) clean.
 - `eval_cultural_calendar_guardrails.py --dry-run`, `check_creative_facts.py`,
   `check_minimal_change_routing.py`, `check_render_review_contract.py --dry-run`,
@@ -45,4 +44,10 @@ guardrails into it (no `graph.py` edit).
 - N14 sees the guardrails as an extra context key; the copy prompt files do not mention it yet (would need
   a new prompt version).
 - Guardrail approvals (`cultural_guardrail` / `calendar_guardrail`) are recorded but do not resume a run.
+- Guardrail assessment failures only log a warning (pre-check: run continues without guardrails;
+  post-check: Short not blocked); they never strand a Short or abort sibling Shorts.
+- The campaign-level assessment now runs per Short run (before + after), not once per country.
+- If N17 is `blocked` only by guardrail status and N18 returns `not_needed`, `route_after_n18` can still
+  render; the post-run check then marks the Short FAILED (`cultural_risk_blocked`) but the rendered asset
+  stays attached. Topology change left to Razvan.
 - Raise to Razvan: guardrail artifacts are written by the Taskiq task on the run, not by a graph node.
