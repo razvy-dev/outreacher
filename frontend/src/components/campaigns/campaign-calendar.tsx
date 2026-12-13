@@ -755,6 +755,47 @@ export function CampaignCalendar({
     return grouped;
   }, [dayItems.data, localizedShorts, shorts.data]);
 
+  const videoEntries = useMemo(() => {
+    const list: {
+      id: string;
+      title: string;
+      dayKey: string;
+      assetId: string;
+      status?: string;
+    }[] = [];
+    if (localizedShorts) {
+      for (const short of localizedShorts) {
+        if (!short.video_asset_id) continue;
+        list.push({
+          id: short.id,
+          title: short.localized_name || short.source_name,
+          dayKey: dayKeyFromShortDate(short.source_date),
+          assetId: short.video_asset_id,
+          status: short.status,
+        });
+      }
+    } else {
+      for (const short of shorts.data?.data ?? []) {
+        list.push({
+          id: short.id,
+          title: short.name,
+          dayKey: dayKeyFromShortDate(short.date),
+          assetId: short.asset_id,
+        });
+      }
+    }
+    return list.sort((a, b) => a.dayKey.localeCompare(b.dayKey));
+  }, [localizedShorts, shorts.data]);
+
+  const jumpToDay = (dayKey: string) => {
+    const { year: targetYear, month: targetMonth } = parseKey(dayKey);
+    const idx =
+      (targetYear - first.year) * 12 + (targetMonth - first.month);
+    if (idx >= 0 && idx < shown) {
+      setMonthIndex(idx);
+    }
+  };
+
   const runAction = async (action: () => Promise<unknown>): Promise<boolean> => {
     setActionError(null);
     try {
@@ -935,6 +976,37 @@ export function CampaignCalendar({
         <p className="text-sm text-ink-muted">
           Showing the first {shown} months of {totalMonths}.
         </p>
+      )}
+
+      {!isLoading && !loadError && videoEntries.length > 0 && (
+        <div className="space-y-3 border-t border-border-subtle pt-4">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <Video size={16} aria-hidden="true" className="text-brand" />
+            Campaign videos ({videoEntries.length})
+          </h3>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {videoEntries.map((entry) => (
+              <div
+                key={entry.id}
+                className="space-y-2 rounded-xl border border-border-subtle bg-surface-strong/25 p-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate text-sm font-medium text-ink">
+                    {entry.title}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => jumpToDay(entry.dayKey)}
+                    className="shrink-0 cursor-pointer text-xs font-medium text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand"
+                  >
+                    {formatLongDate(entry.dayKey)}
+                  </button>
+                </div>
+                <ShortVideoPreview assetId={entry.assetId} />
+              </div>
+            ))}
+          </div>
+        </div>
       )}
 
       <PickerPopover
