@@ -26,8 +26,14 @@ _INLINE_LIMIT_BYTES = 18 * 1024 * 1024
 _MAX_VIDEO_BYTES = 200 * 1024 * 1024
 _FILE_POLL_INTERVAL_S = 2.0
 _FILE_POLL_TIMEOUT_S = 120.0
-_MAX_TRANSIENT_RETRIES = 4
+_MAX_TRANSIENT_RETRIES = 5
 _MAX_JSON_ATTEMPTS = 2
+
+
+def _retry_delay(code: str, attempt: int) -> float:
+    if code == "provider_rate_limited":
+        return float(min(60.0, 10.0 * (2.0**attempt)))
+    return float(min(20.0, 2.0 * (2.0**attempt)))
 
 
 class MediaAnalysisError(Exception):
@@ -168,7 +174,7 @@ class GeminiMediaAnalysisService:
                     mapped.code in {"provider_rate_limited", "provider_error"}
                     and attempt < _MAX_TRANSIENT_RETRIES
                 ):
-                    delay = min(16.0, 2.0 * (2**attempt))
+                    delay = _retry_delay(mapped.code, attempt)
                     logger.warning(
                         "gemini_file_upload_retry code=%s attempt=%s delay=%s",
                         mapped.code,
@@ -233,7 +239,7 @@ class GeminiMediaAnalysisService:
                 )
             except TimeoutError:
                 if transient_attempts < max_transient_attempts:
-                    delay = min(16.0, 2.0 * (2**transient_attempts))
+                    delay = _retry_delay("provider_timeout", transient_attempts)
                     transient_attempts += 1
                     logger.warning(
                         "gemini_media_timeout; retry attempt=%s delay=%s model=%s",
@@ -250,7 +256,7 @@ class GeminiMediaAnalysisService:
                 mapped = _api_error(exc)
                 if mapped.code in {"provider_rate_limited", "provider_error"}:
                     if transient_attempts < max_transient_attempts:
-                        delay = min(16.0, 2.0 * (2**transient_attempts))
+                        delay = _retry_delay(mapped.code, transient_attempts)
                         transient_attempts += 1
                         if self._fallback_models:
                             self._model = self._fallback_models.pop(0)
